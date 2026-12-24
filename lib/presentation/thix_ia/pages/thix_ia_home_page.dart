@@ -20,7 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:thix_id/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
 
 import '../core/constants/thix_ia_routes.dart';
 import '../models/thix_project.dart';
