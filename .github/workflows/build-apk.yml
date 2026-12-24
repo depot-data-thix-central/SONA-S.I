@@ -1,23 +1,9 @@
-# ═══════════════════════════════════════════════════════════════════════
-# THIX ID — BUILD QA (NON-OTA)
-#
-# ⚠️⚠️ Ces APK sont construits avec `flutter build` (PAS shorebird release).
-# Ils ne recevront JAMAIS de patch OTA. Réservés aux tests internes :
-#   - installables par-dessus l'app prod (même keystore)
-#   - split-per-ABI via build.gradle (artefacts de test uniquement)
-#
-# Distribution aux utilisateurs (Play Store + GitHub Release) :
-#   → workflow « Shorebird Release (OTA) » (tag v*)
-# Hotfix Dart sans store :
-#   → workflow « Shorebird Patch (OTA) »
-# ═══════════════════════════════════════════════════════════════════════
-name: Build QA APK (non-OTA)
+name: Build QA APK
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    # ⚠️ Plus de trigger tags v* : les releases passent par shorebird-release.yml
 
 concurrency:
   group: build-apk-${{ github.ref }}
@@ -81,7 +67,7 @@ jobs:
         continue-on-error: true
 
   build:
-    name: Build QA APKs (non-OTA, obfuscated)
+    name: Build QA APKs (obfuscated)
     runs-on: ubuntu-latest
     needs: test-and-analyze
     timeout-minutes: 40
@@ -180,7 +166,7 @@ jobs:
             exit 1
           fi
           if [ -z "${STORE_PASSWORD}" ] || [ -z "${KEY_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ]; then
-            echo "Missing ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD or ANDROID_KEY_ALIAS."
+            echo "Missing ANDROID_KEYSTORE_PASSWORD, ANDROID_KEYSTORE_PASSWORD or ANDROID_KEY_ALIAS."
             exit 1
           fi
 
@@ -203,7 +189,6 @@ jobs:
           sed -i 's/^[[:space:]]*//' android/key.properties
           echo "Keystore configured ($(wc -c < android/app/keystore.jks) bytes)"
 
-      # Version lue UNIQUEMENT depuis pubspec.yaml (plus de dérive via tag).
       - name: Extract version from pubspec
         id: version
         run: |
@@ -211,11 +196,8 @@ jobs:
           BUILD_NUMBER=$(grep "^version:" pubspec.yaml | awk '{print $2}' | cut -d'+' -f2)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "QA build: $VERSION (build $BUILD_NUMBER) — NON-OTA"
+          echo "QA build: $VERSION (build $BUILD_NUMBER)"
 
-      # ✅ Build APKs avec splits ABI gérés par build.gradle
-      # Les splits { abi { ... } } dans build.gradle génèrent automatiquement
-      # des APKs séparés (armeabi-v7a, arm64-v8a) sans besoin de --split-per-abi
       - name: Build QA APKs (Obfuscated, ABI splits via gradle)
         run: |
           flutter build apk --release \
@@ -255,13 +237,13 @@ jobs:
             sha256sum build/app/outputs/symbols.tar.gz > build/app/outputs/symbols.tar.gz.sha256
             ls -lh build/app/outputs/symbols.tar.gz
           else
-            echo "⚠️ WARNING: No symbols found in $SYMBOLS_DIR"
+            echo "WARNING: No symbols found in $SYMBOLS_DIR"
           fi
 
       - name: Upload QA APKs
         uses: actions/upload-artifact@v4
         with:
-          name: qa-apks-split-NON-OTA
+          name: qa-apks-split
           path: |
             build/app/outputs/flutter-apk/*.apk
             build/app/outputs/flutter-apk/checksums.sha256
@@ -278,16 +260,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Warning summary
+      - name: Build summary
         if: always()
         run: |
           {
-            echo "## ⚠️ Build QA — NON-OTA"
+            echo "## Build QA APK"
             echo ""
-            echo "Ces APK (\`flutter build\`) **ne reçoivent aucun patch Shorebird**."
-            echo "Usage : tests internes uniquement."
-            echo ""
-            echo "Distribution utilisateurs → workflow **Shorebird Release (OTA)** (tag v*)."
+            echo "Artefacts générés via \`flutter build apk --release\`."
           } >> "$GITHUB_STEP_SUMMARY"
 
   notify:
