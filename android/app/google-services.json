@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "311992604589",
+    "project_id": "thixid",
+    "storage_bucket": "thixid.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:311992604589:android:44246a2eb9f107fba17324",
+        "android_client_info": {
+          "package_name": "com.thixhub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCDxaIYxwP9kKIg_GofKwxnmf0PzAqnIRs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
