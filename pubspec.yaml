@@ -25,6 +25,8 @@ dependencies:
   flutter_markdown: ^0.7.4
   flutter_animate: ^4.5.2
   url_launcher: ^6.3.0
+  pdf: ^3.10.10
+  printing: ^5.13.0
 
   # STATE MANAGEMENT
   flutter_riverpod: ^2.6.1
