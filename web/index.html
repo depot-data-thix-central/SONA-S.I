@@ -4,11 +4,12 @@
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="THIX ID Central">
-  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="description" content="SONA A.I — Module intelligent THIX">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0A2F5C">
-  <title>THIX ID CENTRAL</title>
+  <title>SONA A.I</title>
   <link rel="manifest" href="manifest.json">
 
   <style>
@@ -16,7 +17,8 @@
     #startup {
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 16px;
-      color: #fff; font-family: system-ui, sans-serif; text-align: center; padding: 24px;
+      color: #fff; font-family: system-ui, -apple-system, sans-serif;
+      text-align: center; padding: 24px;
     }
     #startup .spinner {
       width: 42px; height: 42px; border-radius: 50%;
@@ -31,7 +33,6 @@
     }
   </style>
 
-  <!-- ✅ Capture les erreurs JS AVANT le bootstrap (affichées au lieu d'écran gris) -->
   <script>
     window.addEventListener('error', function (e) {
       var el = document.getElementById('startup-error');
@@ -42,24 +43,24 @@
       }
       if (msg) msg.textContent = 'Échec du chargement';
     }, true);
+
     window.addEventListener('unhandledrejection', function (e) {
       var el = document.getElementById('startup-error');
+      var reason = e.reason;
       if (el) {
         el.style.display = 'block';
-        el.textContent = 'Erreur async :\n' + (e.reason && e.reason.message ? e.reason.message : e.reason);
+        el.textContent = 'Erreur async :\n' + (reason && reason.message ? reason.message : reason);
       }
     });
   </script>
 </head>
 <body>
-  <!-- ✅ Loader visible pendant le bootstrap (remplace l'écran gris) -->
   <div id="startup">
     <div class="spinner"></div>
-    <div id="startup-msg">Chargement de THIX ID…</div>
+    <div id="startup-msg">Chargement de SONA A.I…</div>
     <div id="startup-error"></div>
   </div>
 
-  <!-- ✅ Masque le loader au premier frame rendu -->
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('startup');
