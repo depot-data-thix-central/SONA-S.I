@@ -10,7 +10,6 @@
 //      "Serveur inaccessible" sur tout l'écran
 // ============================================================================
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -37,16 +36,10 @@ import 'package:thix_id/services/push_notification_service.dart';
 import 'package:thix_id/services/notifications/app_badge_sync_service.dart';
 import 'package:thix_id/services/chat/call_permission_helper.dart';
 import 'package:thix_id/services/chat/call_handled_registry.dart';
-import 'package:thix_id/presentation/notifications/widgets/notif_banner_listener.dart';
-import 'package:thix_id/presentation/chat/call/callkit_call_handler.dart';
-import 'package:thix_id/presentation/chat/call/global_call_listener.dart';
-import 'package:thix_id/presentation/thix_sos/widgets/global_sos_listener.dart';
 import 'package:thix_id/widgets/no_connection_overlay.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:thix_id/data/offline/chat_offline_cache.dart';
 import 'package:thix_id/core/security/security_reporter.dart';
-import 'package:thix_id/presentation/chat/status/providers/status_upload_manager.dart';
-import 'package:thix_id/presentation/network/providers/story_upload_manager.dart';
 
 // ============================================================================
 // CONSTANTS
@@ -84,9 +77,6 @@ bool _isNetworkError(String msg) {
 }
 
 bool _isRealNetworkError(Object error) {
-  if (error is SocketException) return true;
-  if (error is HandshakeException) return true;
-  if (error is HttpException) return true;
   return _isNetworkError(error.toString());
 }
 
@@ -105,7 +95,6 @@ Future<void> _tryInitSupabase({required String reason}) async {
     }
   } catch (e) {
     _log('⚠️ Supabase init still failing ($reason): $e');
-    // Plus aucun marquage "backend down" ici
   }
 }
 
@@ -134,23 +123,7 @@ void _openCall(String inviteId, String channelName, bool isVideo) {
   }
 
   _pendingCallId = null;
-  _log('📞 Appel accepté → ouverture de l\'appel');
-  unawaited(_acceptWithRetry(inviteId));
-}
-
-Future<void> _acceptWithRetry(String inviteId) async {
-  for (var attempt = 1; attempt <= _kCallRetries; attempt++) {
-    try {
-      await CallKitCallHandler.accept(inviteId);
-      return;
-    } catch (e) {
-      _log('⚠️ CallKit accept $attempt/$_kCallRetries: $e');
-      if (attempt < _kCallRetries) {
-        await Future.delayed(Duration(seconds: 2 * attempt));
-      }
-    }
-  }
-  _log('❌ CallKit accept abandonné: $inviteId');
+  _log('📞 Appel accepté (CallKit retiré)');
 }
 
 Future<void> _rejectInvite(String inviteId) async {
@@ -309,10 +282,7 @@ void _handleLocalNotificationTap(
   }
 
   if (payload.startsWith('call:')) {
-    final parts = payload.split(':');
-    if (parts.length >= 2) {
-      unawaited(CallKitCallHandler.showIncoming(parts[1]));
-    }
+    _log('Appel notif ignoré (CallKit retiré)');
     return;
   }
 
@@ -334,16 +304,18 @@ Future<void> main() async {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
 
-      try {
-        await JustAudioBackground.init(
-          androidNotificationChannelId: 'com.thix.info.channel.audio',
-          androidNotificationChannelName: 'THIX Info Lecture',
-          androidNotificationIcon: 'mipmap/ic_launcher',
-          androidNotificationOngoing: true,
-        ).timeout(_kInitTimeout);
-        _log('✓ JustAudioBackground OK');
-      } catch (e) {
-        _log('⚠️ JustAudioBackground: $e');
+      if (!kIsWeb) {
+        try {
+          await JustAudioBackground.init(
+            androidNotificationChannelId: 'com.thix.info.channel.audio',
+            androidNotificationChannelName: 'THIX Info Lecture',
+            androidNotificationIcon: 'mipmap/ic_launcher',
+            androidNotificationOngoing: true,
+          ).timeout(_kInitTimeout);
+          _log('✓ JustAudioBackground OK');
+        } catch (e) {
+          _log('⚠️ JustAudioBackground: $e');
+        }
       }
 
       try {
@@ -654,7 +626,9 @@ class _ThixAppState extends ConsumerState<ThixApp> with WidgetsBindingObserver {
         _log('✓ Badge Realtime started for ${_maskUid(uid)}');
       }
 
-      if (!_startupPermissionsRequested && Platform.isAndroid && mounted) {
+      final isAndroid =
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      if (!_startupPermissionsRequested && isAndroid && mounted) {
         _startupPermissionsRequested = true;
         unawaited(_requestStartupPermissions());
       }
@@ -745,18 +719,7 @@ class _ThixAppState extends ConsumerState<ThixApp> with WidgetsBindingObserver {
         builder: (context, child) {
           return Directionality(
             textDirection: localeController.textDirection,
-            child: NotifBannerListener(
-              child: GlobalSosListener(
-                child: GlobalCallListener(
-                  navigatorKey: rootNavigatorKey,
-                  child: StatusUploadListener(
-                    child: StoryUploadListener(
-                      child: child ?? const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            child: child ?? const SizedBox.shrink(),
           );
         },
       ),
