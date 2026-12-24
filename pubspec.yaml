@@ -154,7 +154,6 @@ dependencies:
   # OTA — MISES À JOUR OVER-THE-AIR (Shorebird)
   # Patchs du code Dart sans passer par le Play Store ni réinstaller l'APK.
   # Utilisé par lib/services/ota_update_service.dart
-  shorebird_code_push: ^2.0.7
 
 dev_dependencies:
   flutter_test:
@@ -178,8 +177,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    # OTA : généré par `shorebird init` (app_id). Une seule occurrence suffit.
-    - shorebird.yaml
     - assets/images/
     - assets/icons/
     - assets/sounds/ringtone.mp3
