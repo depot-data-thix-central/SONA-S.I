@@ -1,482 +1,296 @@
-// lib/presentation/thix_ia/pages/strategy_page.dart
-//
-// StrategyPage — "Monochrome Glass" (Production Enterprise)
-//
-// Design : 2 couleurs uniquement (blanc #FFF + encre #0B1220)
-// Glassmorphism pur, logique 100% préservée.
-//
-// ANTI-ERREURS APPLIQUÉES :
-// - Jamais args: {} dans l10n.t() (remplacement manuel si besoin)
-// - Pas de const sur widgets utilisant _IaPalette (getters non-const)
-// - Pas de strings FR hardcodés
-// - Throttling + logs + Semantics + HapticFeedback
-import 'dart:ui';
+// SONA S.I — Strategic Planner (White Frosted Glass).
+// Correctif majeur : lance une analyse 'strategy' réellement typée via thix_ai
+// (AiService.call), persistée par analysisRepository. L'ancien code créait une
+// analyse 'finance' invisible dans le filtre 'strategy', et affichait des cartes
+// opportunités/risques STATIQUES (textes l10n codés en dur) → supprimées (AC-13).
+// Logique préservée : throttle 400ms, framework SWOT + Porter + Lean Canvas.
+// Refonte 100 % : suppression de la palette monochrome sombre _IaPalette.
+import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
-import 'package:sona_ai/core/theme/thix_design_policy.dart';
-import 'package:sona_ai/l10n/app_localizations.dart';
-
+import 'package:sona_ai/core/theme/sona_glass.dart';
+import '../models/project_analysis.dart';
 import '../providers/analysis_provider.dart';
-import '../widgets/opportunity_card.dart';
-import '../widgets/risk_card.dart';
-import '../widgets/insight_card.dart';
+import '../providers/project_memory_provider.dart';
+import '../providers/thix_ia_provider.dart';
+import '../services/ai_service.dart';
+import 'analysis_report_page.dart';
 
-// ============================================================================
-// PALETTE MONOCHROME
-// ============================================================================
-
-class _IaPalette {
-  _IaPalette._();
-
-  static const Color ink = Color(0xFF0B1220);
-  static const Color white = Color(0xFFFFFFFF);
-
-  static Color get glassStrong => white.withValues(alpha: 0.14);
-  static Color get glass => white.withValues(alpha: 0.08);
-  static Color get glassSoft => white.withValues(alpha: 0.05);
-  static Color get glassBorder => white.withValues(alpha: 0.16);
-  static Color get glassBorderSoft => white.withValues(alpha: 0.10);
-
-  static Color get textPrimary => white;
-  static Color get textSecondary => white.withValues(alpha: 0.62);
-  static Color get textMuted => white.withValues(alpha: 0.40);
-}
-
-// ============================================================================
-// CONSTANTS
-// ============================================================================
-
-const double _kGlassBlur = kIsWeb ? 8 : 14;
-const double _kOrbBlur = kIsWeb ? 40 : 70;
-const Duration _kTapThrottle = Duration(milliseconds: 400);
-
-// ============================================================================
-// LOGGING
-// ============================================================================
-
-class _StrategyLogger {
-  static const _tag = 'Strategy';
-  static void info(String m, [Map<String, dynamic>? d]) => _log('INFO', m, d);
-  static void warn(String m, [Map<String, dynamic>? d]) => _log('WARN', m, d);
-  static void error(String m, [Map<String, dynamic>? d]) => _log('ERROR', m, d);
-  static void _log(String l, String m, Map<String, dynamic>? d) {
-    if (!kDebugMode && l == 'INFO') return;
-    final data = d != null
-        ? ' ${d.entries.map((e) => '${e.key}=${e.value}').join(', ')}'
-        : '';
-    debugPrint('[$_tag] [$l] $m$data');
-  }
-}
-
-// ============================================================================
-// GLASS SURFACE
-// ============================================================================
-
-class _Glass extends StatelessWidget {
-  final Widget child;
-  final double radius;
-  final double alpha;
-  final double blur;
-  final EdgeInsetsGeometry? padding;
-  final bool bordered;
-
-  const _Glass({
-    required this.child,
-    this.radius = 24,
-    this.alpha = 0.08,
-    this.blur = _kGlassBlur,
-    this.padding,
-    this.bordered = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: _IaPalette.white.withValues(alpha: alpha),
-            borderRadius: BorderRadius.circular(radius),
-            border: bordered
-                ? Border.all(color: _IaPalette.glassBorderSoft, width: 1)
-                : null,
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
-// ============================================================================
-// PAGE
-// ============================================================================
+String _s(BuildContext c, String fr, String en) =>
+    Localizations.localeOf(c).languageCode.toLowerCase() == 'fr' ? fr : en;
 
 class StrategyPage extends ConsumerStatefulWidget {
   const StrategyPage({super.key, required this.projectCode});
   final String projectCode;
-
   @override
   ConsumerState<StrategyPage> createState() => _StrategyPageState();
 }
 
 class _StrategyPageState extends ConsumerState<StrategyPage> {
   DateTime? _lastTap;
-  bool _isGenerating = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _StrategyLogger.info('Page initialized',
-        {'projectCode': widget.projectCode});
-  }
+  bool _generating = false;
+  Timer? _poll;
+  List<ProjectAnalysis> _last = const [];
 
   bool _throttle() {
     final now = DateTime.now();
-    if (_lastTap != null && now.difference(_lastTap!) < _kTapThrottle) {
-      _StrategyLogger.warn('Tap throttled');
-      return false;
-    }
+    if (_lastTap != null && now.difference(_lastTap!) < const Duration(milliseconds: 400)) return false;
     _lastTap = now;
     return true;
   }
 
-  // ════════════════════════════════════════════════════════════════════
-  // LANCER STRATÉGIE (logique préservée)
-  // ════════════════════════════════════════════════════════════════════
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() async {
+      await ref.read(activeProjectProvider.notifier).setActive(widget.projectCode);
+      await ref.read(analysesProvider.notifier).refresh();
+      if (mounted) _syncPolling(ref.read(analysesProvider).value ?? const []);
+    });
+  }
 
-  Future<void> _startStrategy() async {
-    if (!_throttle()) return;
-    if (_isGenerating) return;
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
 
-    HapticFeedback.mediumImpact();
-    _StrategyLogger.info('Strategy analysis started');
-
-    setState(() => _isGenerating = true);
-
-    try {
-      await ref.read(analysesProvider.notifier).startFinanceAnalysis(
-            inputs: <String, dynamic>{
-              'type': 'strategy',
-              'framework': 'SWOT + Porter + Lean Canvas',
-            },
-          );
-
-      if (mounted) {
-        final l10n = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(l10n.t('strategy_started')),
-          backgroundColor: _IaPalette.white,
-          behavior: SnackBarBehavior.floating,
-        ));
-      }
-      _StrategyLogger.info('Strategy analysis launched successfully');
-    } catch (e) {
-      _StrategyLogger.error('Strategy analysis failed', {'error': '$e'});
-      if (mounted) {
-        final l10n = AppLocalizations.of(context);
-        final errorMsg =
-            l10n.t('strategy_error_generic').replaceAll('{error}', '$e');
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(errorMsg,
-              style: const TextStyle(color: _IaPalette.white)),
-          backgroundColor: _IaPalette.ink,
-          behavior: SnackBarBehavior.floating,
-        ));
-      }
-    } finally {
-      if (mounted) setState(() => _isGenerating = false);
+  void _syncPolling(List<ProjectAnalysis> list) {
+    final running = list.any((a) => a.isRunning);
+    if (running && _poll == null) {
+      _poll = Timer.periodic(const Duration(seconds: 8), (_) {
+        if (mounted) ref.read(analysesProvider.notifier).refresh();
+      });
+    } else if (!running && _poll != null) {
+      _poll!.cancel();
+      _poll = null;
     }
   }
 
-  // ════════════════════════════════════════════════════════════════════
-  // BUILD
-  // ════════════════════════════════════════════════════════════════════
+  void _toast(String m, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(m, style: SonaGlass.body(size: 12.5, c: Colors.white)),
+        backgroundColor: error ? SonaGlass.danger : SonaGlass.deep,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SonaGlass.rSm)),
+        margin: const EdgeInsets.all(16),
+      ));
+  }
+
+  String _context() {
+    final p = ref.read(activeProjectProvider).value;
+    final facts = ref.read(projectFactsProvider).take(10);
+    final b = StringBuffer();
+    if (p != null) {
+      b.writeln('Projet : ${p.name} · Secteur : ${p.sector} · Pays : ${p.country}');
+      if (p.summary != null && p.summary!.isNotEmpty) b.writeln('Idée : ${p.summary}');
+    }
+    if (facts.isNotEmpty) {
+      b.writeln('Faits connus :');
+      for (final f in facts) {
+        b.writeln('- ${f.content}');
+      }
+    }
+    return b.toString();
+  }
+
+  /// Lance une analyse 'strategy' via thix_ai (même Edge Function que les autres modules).
+  Future<void> _startStrategy() async {
+    if (!_throttle() || _generating) return;
+    setState(() => _generating = true);
+    HapticFeedback.mediumImpact();
+    final repo = ref.read(analysisRepositoryProvider);
+    final ai = ref.read(aiServiceProvider);
+    ProjectAnalysis? row;
+    try {
+      row = await repo.startAnalysis(
+        projectCode: widget.projectCode,
+        type: 'strategy',
+        title: _s(context, 'Stratégie — SWOT · Porter · Lean Canvas', 'Strategy — SWOT · Porter · Lean Canvas'),
+        payload: {'engine': 'thix_ai', 'framework': 'SWOT + Porter + Lean Canvas'},
+      );
+      await ref.read(analysesProvider.notifier).refresh();
+
+      final res = await ai.call(
+        action: ThixAiAction.businessPlan,
+        projectCode: widget.projectCode,
+        provider: ThixAiProvider.auto,
+        temperature: 0.4,
+        maxTokens: 4096,
+        systemPrompt:
+            'Tu es un stratège d\'entreprise senior pour l\'Afrique de l\'Est et centrale. '
+            'Produis une analyse stratégique structurée : (1) SWOT (forces/faiblesses/opportunités/menaces), '
+            '(2) 5 forces de Porter, (3) Lean Canvas synthétique, (4) objectifs SMART et plan '
+            '30/90/180/365 jours avec priorités. Distingue clairement faits, hypothèses et données '
+            'manquantes. N\'invente ni chiffres ni traction. Réponds en markdown structuré, en français.',
+        message: 'Contexte du projet :\n${_context()}\n\n'
+            'Génère l\'analyse stratégique complète (SWOT, Porter, Lean Canvas, objectifs SMART, plan 30/90/180/365 j).',
+      );
+
+      if (res.success && (res.content?.trim().isNotEmpty ?? false)) {
+        await repo.completeAnalysis(analysisId: row.id, result: {
+          'content': res.content,
+          'provider': res.provider,
+          'model': res.model,
+          'engine': 'thix_ai',
+        });
+        _toast(_s(context, 'Stratégie générée', 'Strategy generated'));
+      } else {
+        await repo.failAnalysis(analysisId: row.id, error: res.error ?? 'Réponse IA vide');
+        _toast(_s(context, 'Échec : ${res.error ?? "réponse vide"}', 'Failed: ${res.error ?? "empty response"}'), error: true);
+      }
+      await ref.read(analysesProvider.notifier).refresh();
+    } catch (e) {
+      if (row != null) {
+        try { await repo.failAnalysis(analysisId: row.id, error: '$e'); } catch (_) {}
+      }
+      _toast(_s(context, 'Erreur : $e', 'Error: $e'), error: true);
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Future<void> _delete(ProjectAnalysis a) async {
+    try {
+      await ref.read(analysesProvider.notifier).deleteAnalysis(a.id);
+      _toast(_s(context, 'Analyse supprimée', 'Analysis deleted'));
+    } catch (e) {
+      _toast('$e', error: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final strategy = ref.watch(analysesByTypeProvider('strategy'));
+    final async = ref.watch(analysesProvider);
+    final project = ref.watch(activeProjectProvider).value;
+    final live = async.value;
+    if (live != null) _last = live;
+    final strategy = (live ?? _last).where((a) => a.type == 'strategy').toList()
+      ..sort((a, b) => (b.createdAt ?? DateTime(2000)).compareTo(a.createdAt ?? DateTime(2000)));
+    ref.listen(analysesProvider, (_, n) => _syncPolling(n.value ?? const []));
 
     return Scaffold(
-      backgroundColor: _IaPalette.ink,
-      extendBodyBehindAppBar: true,
+      backgroundColor: SonaGlass.bg,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        leading: Semantics(
-          button: true,
-          label: l10n.t('common_back'),
-          child: IconButton(
-            icon: Icon(Icons.arrow_back_ios_rounded,
-                color: _IaPalette.textPrimary),
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              Navigator.of(context).maybePop();
-            },
-          ),
-        ),
-        flexibleSpace: ClipRRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: _kGlassBlur, sigmaY: _kGlassBlur),
-            child: Container(
-              color: _IaPalette.ink.withValues(alpha: 0.55),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: _IaPalette.glassBorderSoft),
-                ),
-              ),
-            ),
-          ),
-        ),
-        title: Text(l10n.t('strategy_page_title'),
-            style: TextStyle(
-                fontWeight: FontWeight.w900,
-                color: _IaPalette.textPrimary,
-                fontSize: 16,
-                letterSpacing: -0.5)),
-      ),
-      body: Stack(
-        children: [
-          // Orbes monochromes
-          Positioned(
-              top: -60,
-              right: -110,
-              child: _buildOrb(_IaPalette.white.withValues(alpha: 0.10), 340)),
-          Positioned(
-              bottom: 180,
-              left: -120,
-              child: _buildOrb(_IaPalette.white.withValues(alpha: 0.07), 300)),
-
-          SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [
-                // ══ HERO : STRATÉGIE COMPLÈTE ══
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: _Glass(
-                    radius: 20,
-                    alpha: 0.10,
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 3,
-                              height: 14,
-                              decoration: BoxDecoration(
-                                color: _IaPalette.white,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(l10n.t('strategy_complete'),
-                                style: TextStyle(
-                                    color: _IaPalette.textPrimary,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(l10n.t('strategy_complete_desc'),
-                            style: TextStyle(
-                                color: _IaPalette.textSecondary,
-                                fontSize: 12,
-                                height: 1.4)),
-                        const SizedBox(height: 16),
-                        Semantics(
-                          button: true,
-                          label: l10n.t('strategy_generate'),
-                          child: GestureDetector(
-                            onTap: _isGenerating ? null : _startStrategy,
-                            child: Container(
-                              width: double.infinity,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: _isGenerating
-                                    ? _IaPalette.white.withValues(alpha: 0.5)
-                                    : _IaPalette.white,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Center(
-                                child: _isGenerating
-                                    ? SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: _IaPalette.ink,
-                                        ),
-                                      )
-                                    : Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Icons.rocket_launch_rounded,
-                                              color: _IaPalette.ink, size: 18),
-                                          const SizedBox(width: 8),
-                                          Text(l10n.t('strategy_generate'),
-                                              style: TextStyle(
-                                                  color: _IaPalette.ink,
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 13)),
-                                        ],
-                                      ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // ══ CONTENU ══
-                if (strategy.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: _Glass(
-                      radius: 16,
-                      alpha: 0.08,
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: [
-                          Icon(Icons.lightbulb_outline_rounded,
-                              color: _IaPalette.textSecondary, size: 32),
-                          const SizedBox(height: 12),
-                          Text(l10n.t('strategy_empty'),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  color: _IaPalette.textSecondary,
-                                  fontSize: 12,
-                                  height: 1.4)),
-                        ],
-                      ),
-                    ),
-                  )
-                else ...[
-                  // ── ANALYSES STRATÉGIQUES ──
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                    child: _SectionHeader(
-                        title: l10n.t('strategy_analyses_section')),
-                  ),
-                  ...strategy.map((a) => Padding(
-                        padding:
-                            const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                        child: RepaintBoundary(
-                          child: InsightCard(
-                            title: a.title ?? l10n.t('strategy_default_title'),
-                            content: a.summary ?? '',
-                            confidence: a.confidence,
-                            type: 'strategy',
-                          ),
-                        ),
-                      )),
-
-                  // ── OPPORTUNITÉS ──
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child:
-                        _SectionHeader(title: l10n.t('strategy_opportunities')),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: RepaintBoundary(
-                      child: OpportunityCard(
-                        title: l10n.t('strategy_opp_title'),
-                        description: l10n.t('strategy_opp_desc'),
-                        impact: 'high',
-                        source: l10n.t('strategy_opp_source'),
-                      ),
-                    ),
-                  ),
-
-                  // ── RISQUES ──
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child: _SectionHeader(title: l10n.t('strategy_risks')),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: RepaintBoundary(
-                      child: RiskCard(
-                        title: l10n.t('strategy_risk_title'),
-                        content: l10n.t('strategy_risk_content'),
-                        level: 'high',
-                        source: l10n.t('strategy_risk_source'),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+        backgroundColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0,
+        toolbarHeight: 64, foregroundColor: SonaGlass.ink,
+        flexibleSpace: Container(decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), border: Border(bottom: BorderSide(color: SonaGlass.line)))),
+        titleSpacing: 4,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(_s(context, 'Planification stratégique', 'Strategic planning'), style: SonaGlass.display(size: 16.5)),
+          Text(project?.name ?? widget.projectCode, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 10.5)),
+        ]),
+        actions: [
+          Padding(padding: const EdgeInsets.only(right: 12), child: GlassIconButton(icon: Icons.refresh_rounded, label: 'Refresh', onTap: () => ref.read(analysesProvider.notifier).refresh())),
         ],
       ),
-    );
-  }
-
-  Widget _buildOrb(Color color, double size) {
-    return RepaintBoundary(
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Stack(
-          children: [
-            Container(
-              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-            ),
-            BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: _kOrbBlur, sigmaY: _kOrbBlur),
-              child: Container(color: Colors.transparent),
-            ),
-          ],
-        ),
-      ),
+      body: SonaScene(child: RefreshIndicator(
+        color: SonaGlass.deep,
+        onRefresh: () => ref.read(analysesProvider.notifier).refresh(),
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 36), children: [
+          Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: SonaGlass.maxW), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(width: 34, height: 34, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.flag_rounded, size: 18, color: SonaGlass.deep)),
+                const SizedBox(width: 10),
+                Expanded(child: Text(_s(context, 'Stratégie complète', 'Complete strategy'), style: SonaGlass.display(size: 15.5))),
+              ]),
+              const SizedBox(height: 6),
+              Text(_s(context, 'SWOT, 5 forces de Porter, Lean Canvas, objectifs SMART et plan 30/90/180/365 jours — générés par l\'IA, faits et hypothèses distingués.', 'SWOT, Porter\'s 5 forces, Lean Canvas, SMART goals and 30/90/180/365-day plan — AI-generated, facts and assumptions distinguished.'), style: SonaGlass.body(size: 11.5)),
+              const SizedBox(height: 12),
+              Opacity(opacity: _generating ? 0.6 : 1, child: IgnorePointer(ignoring: _generating, child: GlassButton(label: _generating ? _s(context, 'Génération…', 'Generating…') : _s(context, 'Générer la stratégie', 'Generate strategy'), icon: Icons.rocket_launch_rounded, onTap: _startStrategy, expanded: true))),
+            ])),
+            const SizedBox(height: 18),
+            if (strategy.isEmpty && !_generating)
+              EmptyGlass(icon: Icons.lightbulb_outline_rounded, title: _s(context, 'Aucune stratégie', 'No strategy'), subtitle: _s(context, 'Générez une analyse stratégique complète à partir du contexte projet.', 'Generate a complete strategic analysis from project context.'), actionLabel: _s(context, 'Générer', 'Generate'), onAction: _startStrategy)
+            else ...[
+              SectionTitle(icon: Icons.insights_rounded, title: _s(context, 'Analyses stratégiques', 'Strategic analyses')),
+              const SizedBox(height: 10),
+              for (final a in strategy) ...[
+                _StrategyCard(analysis: a, onRetry: _startStrategy, onDelete: () => _delete(a), onOpen: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnalysisReportPage(analysis: a)))),
+                const SizedBox(height: 12),
+              ],
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: SonaGlass.mist.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.info_outline_rounded, size: 15, color: SonaGlass.blue),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(_s(context, 'Les opportunités et risques sont issus de l\'analyse IA ci-dessus (section SWOT). Aucune donnée statique n\'est présentée comme réelle.', 'Opportunities and risks come from the AI analysis above (SWOT section). No static data is presented as real.'), style: SonaGlass.body(size: 10.5, c: SonaGlass.ink))),
+                ]),
+              ),
+            ],
+          ]))),
+        ]),
+      )),
     );
   }
 }
 
-// ============================================================================
-// SECTION HEADER (réutilisable)
-// ============================================================================
+class _StrategyCard extends StatefulWidget {
+  const _StrategyCard({required this.analysis, required this.onRetry, required this.onDelete, required this.onOpen});
+  final ProjectAnalysis analysis;
+  final VoidCallback onRetry, onDelete, onOpen;
+  @override
+  State<_StrategyCard> createState() => _StrategyCardState();
+}
 
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  const _SectionHeader({required this.title});
-
+class _StrategyCardState extends State<_StrategyCard> {
+  bool _open = false;
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 3,
-          height: 12,
-          decoration: BoxDecoration(
-            color: _IaPalette.white.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
+    final a = widget.analysis;
+    final content = a.resultJson?['content']?.toString() ?? a.summary ?? '';
+    final (label, color) = switch (a.status) {
+      AnalysisStatus.completed => (_s(context, 'Terminé', 'Done'), SonaGlass.success),
+      AnalysisStatus.running || AnalysisStatus.queued => (_s(context, 'En cours', 'Running'), SonaGlass.blue),
+      AnalysisStatus.failed => (_s(context, 'Échec', 'Failed'), SonaGlass.danger),
+      AnalysisStatus.cancelled => (_s(context, 'Annulée', 'Cancelled'), SonaGlass.soft),
+    };
+    final date = a.createdAt == null ? null : DateFormat('dd/MM/yyyy HH:mm').format(a.createdAt!);
+    return GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(width: 30, height: 30, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.flag_rounded, size: 16, color: SonaGlass.deep)),
+        const SizedBox(width: 9),
+        Expanded(child: Text(a.title ?? _s(context, 'Stratégie', 'Strategy'), style: SonaGlass.display(size: 14), maxLines: 2, overflow: TextOverflow.ellipsis)),
         const SizedBox(width: 8),
-        Text(title,
-            style: TextStyle(
-                color: _IaPalette.textSecondary,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-                letterSpacing: 0.3)),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(8)), child: Text(label, style: SonaGlass.label(size: 9.5, c: color, w: FontWeight.w800))),
+      ]),
+      if (date != null) ...[const SizedBox(height: 4), Text(date, style: SonaGlass.body(size: 10))],
+      const SizedBox(height: 10),
+      if (a.isRunning)
+        Row(children: [const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: SonaGlass.blue)), const SizedBox(width: 8), Expanded(child: Text(_s(context, 'Génération IA en cours…', 'AI generating…'), style: SonaGlass.body(size: 12)))])
+      else if (a.isFailed) ...[
+        Text(content.isEmpty ? _s(context, 'La génération a échoué.', 'Generation failed.') : content, style: SonaGlass.body(size: 12.5, c: SonaGlass.ink)),
+        const SizedBox(height: 10),
+        GlassButton(label: _s(context, 'Réessayer', 'Retry'), icon: Icons.refresh_rounded, onTap: widget.onRetry),
+      ] else ...[
+        if (content.isNotEmpty)
+          _open
+              ? MarkdownBody(data: content, selectable: true, shrinkWrap: true, styleSheet: MarkdownStyleSheet(p: SonaGlass.body(size: 13, c: SonaGlass.ink, h: 1.5), a: SonaGlass.body(size: 13, c: SonaGlass.blue, w: FontWeight.w700), listBullet: SonaGlass.body(size: 13, c: SonaGlass.deep), h2: SonaGlass.display(size: 15), h3: SonaGlass.display(size: 14), strong: SonaGlass.body(size: 13, c: SonaGlass.ink, w: FontWeight.w800)))
+              : Text(content, maxLines: 5, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 12.5, c: SonaGlass.ink, h: 1.45))
+        else
+          Text(_s(context, 'Résultat vide.', 'Empty result.'), style: SonaGlass.body(size: 12.5)),
+        if (content.length > 240)
+          Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _open = !_open), child: Text(_open ? _s(context, 'Réduire', 'Collapse') : _s(context, 'Lire la stratégie complète', 'Read full strategy'), style: SonaGlass.label(size: 11.5, c: SonaGlass.blue)))),
+        const SizedBox(height: 10),
+        Row(children: [
+          GlassChip(icon: Icons.open_in_new_rounded, label: _s(context, 'Rapport', 'Report'), onTap: widget.onOpen),
+          const SizedBox(width: 8),
+          GlassChip(icon: Icons.copy_rounded, label: _s(context, 'Copier', 'Copy'), onTap: () { Clipboard.setData(ClipboardData(text: content)); HapticFeedback.selectionClick(); }),
+          const SizedBox(width: 8),
+          GlassChip(icon: Icons.delete_outline_rounded, label: _s(context, 'Supprimer', 'Delete'), onTap: widget.onDelete),
+        ]),
       ],
-    );
+    ]));
   }
 }
