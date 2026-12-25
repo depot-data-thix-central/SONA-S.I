@@ -1,426 +1,261 @@
-// lib/presentation/thix_ia/pages/create_project_page.dart
+// SONA S.I — Création de projet (White Frosted Glass, responsive, i18n FR/EN, monde entier).
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../../core/theme/thix_design_policy.dart';
+import 'package:sona_ai/core/theme/sona_glass.dart';
 import '../core/constants/thix_ia_routes.dart';
 import '../providers/thix_ia_provider.dart';
 
+String _lang(BuildContext c) => Localizations.localeOf(c).languageCode.toLowerCase();
+String _s(BuildContext c, String fr, String en) => _lang(c) == 'fr' ? fr : en;
+
+const List<String> kWorldCountries = [
+  'Afrique du Sud','Albanie','Algérie','Allemagne','Andorre','Angola','Antigua-et-Barbuda','Arabie saoudite','Argentine','Arménie','Australie','Autriche','Azerbaïdjan','Bahamas','Bahreïn','Bangladesh','Barbade','Belgique','Belize','Bénin','Bhoutan','Biélorussie','Birmanie','Bolivie','Bosnie-Herzégovine','Botswana','Brésil','Brunei','Bulgarie','Burkina Faso','Burundi','Cambodge','Cameroun','Canada','Cap-Vert','Chili','Chine','Chypre','Colombie','Comores','Congo (Brazzaville)','Corée du Nord','Corée du Sud','Costa Rica','Côte d\'Ivoire','Croatie','Cuba','Danemark','Djibouti','Dominique','Égypte','Émirats arabes unis','Équateur','Érythrée','Espagne','Eswatini','Estonie','États-Unis','Éthiopie','Fidji','Finlande','France','Gabon','Gambie','Géorgie','Ghana','Grèce','Grenade','Guatemala','Guinée','Guinée-Bissau','Guinée équatoriale','Guyana','Haïti','Honduras','Hongrie','Inde','Indonésie','Irak','Iran','Irlande','Islande','Israël','Italie','Jamaïque','Japon','Jordanie','Kazakhstan','Kenya','Kirghizistan','Kiribati','Koweït','Laos','Lesotho','Lettonie','Liban','Liberia','Libye','Liechtenstein','Lituanie','Luxembourg','Macédoine du Nord','Madagascar','Malaisie','Malawi','Maldives','Mali','Malte','Maroc','Maurice','Mauritanie','Mexique','Micronésie','Moldavie','Monaco','Mongolie','Monténégro','Mozambique','Namibie','Nauru','Népal','Nicaragua','Niger','Nigeria','Norvège','Nouvelle-Zélande','Oman','Ouganda','Ouzbékistan','Pakistan','Palaos','Palestine','Panama','Papouasie-Nouvelle-Guinée','Paraguay','Pays-Bas','Pérou','Philippines','Pologne','Portugal','Qatar','RDC','République centrafricaine','République dominicaine','République tchèque','Roumanie','Royaume-Uni','Russie','Rwanda','Saint-Kitts-et-Nevis','Saint-Vincent-et-les-Grenadines','Sainte-Lucie','Salvador','Samoa','São Tomé-et-Principe','Sénégal','Serbie','Seychelles','Sierra Leone','Singapour','Slovaquie','Slovénie','Somalie','Soudan','Soudan du Sud','Sri Lanka','Suède','Suisse','Suriname','Syrie','Tadjikistan','Tanzanie','Tchad','Thaïlande','Timor oriental','Togo','Tonga','Trinité-et-Tobago','Tunisie','Turkménistan','Turquie','Tuvalu','Ukraine','Uruguay','Vanuatu','Vatican','Venezuela','Viêt Nam','Yémen','Zambie','Zimbabwe',
+];
+
+const List<String> _kSectors = [
+  'AgriTech','Fintech','HealthTech','EdTech','Logistique','Énergie','Commerce / Retail','FoodTech','Mobility / Transport','PropTech / Immobilier','CleanTech / Environnement','Media & Divertissement','Tourisme & Hospitality','Manufacturing / Industrie','Services aux entreprises','Inclusion financière','E-commerce','SaaS / Software','Autre',
+];
+
 class CreateProjectPage extends ConsumerStatefulWidget {
   const CreateProjectPage({super.key});
-
   @override
   ConsumerState<CreateProjectPage> createState() => _CreateProjectPageState();
 }
 
 class _CreateProjectPageState extends ConsumerState<CreateProjectPage> {
-  final _ideaController = TextEditingController();
-  final _cityController = TextEditingController();
-  final _customSectorController = TextEditingController();
-  bool _isLoading = false;
-  bool _quotaReached = false;
-  bool _checkingQuota = true;
-  DateTime? _nextAvailableDate;
-
-  static const List<String> _sectors = [
-    'AgriTech', 'Fintech', 'HealthTech', 'EdTech', 'Logistique', 'Énergie',
-    'Commerce / Retail', 'FoodTech', 'Mobility / Transport', 'PropTech / Immobilier',
-    'CleanTech / Environnement', 'Media & Divertissement', 'Tourisme & Hospitality',
-    'Manufacturing / Industrie', 'Services aux entreprises', 'Inclusion financière',
-    'E-commerce', 'SaaS / Software', 'Autre',
-  ];
-
-  static const List<String> africanCountries = [
-    'Algérie', 'Angola', 'Bénin', 'Botswana', 'Burkina Faso', 'Burundi', 'Cameroun',
-    'Cap-Vert', 'République centrafricaine', 'Tchad', 'Comores', 'Congo (Brazzaville)',
-    'RDC', 'Côte d\'Ivoire', 'Djibouti', 'Égypte', 'Guinée équatoriale', 'Érythrée',
-    'Eswatini', 'Éthiopie', 'Gabon', 'Gambie', 'Ghana', 'Guinée', 'Guinée-Bissau',
-    'Kenya', 'Lesotho', 'Liberia', 'Libye', 'Madagascar', 'Malawi', 'Mali',
-    'Mauritanie', 'Maurice', 'Maroc', 'Mozambique', 'Namibie', 'Niger', 'Nigeria',
-    'Rwanda', 'Sao Tomé-et-Principe', 'Sénégal', 'Seychelles', 'Sierra Leone',
-    'Somalie', 'Afrique du Sud', 'Soudan du Sud', 'Soudan', 'Tanzanie', 'Togo',
-    'Tunisie', 'Ouganda', 'Zambie', 'Zimbabwe',
-  ];
-
-  String _selectedSector = 'AgriTech';
-  String _selectedCountry = 'RDC';
+  final _idea = TextEditingController();
+  final _city = TextEditingController();
+  final _customSector = TextEditingController();
+  bool _loading = false, _quotaReached = false, _checkingQuota = true;
+  String _plan = 'free'; int _limit = 1, _used = 0;
+  DateTime? _nextAvailable;
+  String _sector = 'AgriTech', _country = 'RDC';
 
   @override
-  void initState() {
-    super.initState();
-    _checkQuota();
-  }
+  void initState() { super.initState(); _checkQuota(); }
+
+  @override
+  void dispose() { _idea.dispose(); _city.dispose(); _customSector.dispose(); super.dispose(); }
 
   Future<void> _checkQuota() async {
     setState(() => _checkingQuota = true);
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) { setState(() { _checkingQuota = false; _quotaReached = false; }); return; }
     try {
-      final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) {
-        setState(() {
-          _checkingQuota = false;
-          _quotaReached = false;
-        });
-        return;
-      }
-
-      final since = DateTime.now().subtract(const Duration(days: 7)).toUtc().toIso8601String();
-
-      final response = await Supabase.instance.client
-          .from('projects')
-          .select('created_at')
-          .eq('user_id', user.id) // ← adapte le nom de colonne
-          .gte('created_at', since)
-          .order('created_at', ascending: false)
-          .limit(1);
-
-      if (response.isNotEmpty) {
-        final lastCreated = DateTime.parse(response.first['created_at'] as String);
-        final nextDate = lastCreated.add(const Duration(days: 7));
-        setState(() {
-          _quotaReached = true;
-          _nextAvailableDate = nextDate;
-          _checkingQuota = false;
-        });
-      } else {
-        setState(() {
-          _quotaReached = false;
-          _checkingQuota = false;
-        });
-      }
-    } catch (_) {
-      // En cas d'erreur on laisse passer (le backend bloquera de toute façon)
+      final res = await Supabase.instance.client.rpc('sona_check_quota', params: {'p_user': user.id});
+      final m = Map<String, dynamic>.from(res as Map);
       setState(() {
-        _quotaReached = false;
+        _plan = (m['plan'] ?? 'free').toString();
+        _limit = (m['limit'] ?? 1) as int;
+        _used = (m['used'] ?? 0) as int;
+        _quotaReached = m['allowed'] != true;
         _checkingQuota = false;
       });
-    }
+      return;
+    } catch (_) { /* repli ci-dessous */ }
+    try {
+      final since = DateTime.now().subtract(const Duration(days: 7)).toUtc().toIso8601String();
+      final rows = await Supabase.instance.client.from('projects').select('created_at')
+          .eq('user_id', user.id).gte('created_at', since).order('created_at', ascending: false).limit(1);
+      if (rows.isNotEmpty) {
+        final last = DateTime.parse(rows.first['created_at'] as String);
+        setState(() { _quotaReached = true; _nextAvailable = last.add(const Duration(days: 7)); _checkingQuota = false; });
+      } else { setState(() { _quotaReached = false; _checkingQuota = false; }); }
+    } catch (_) { setState(() { _quotaReached = false; _checkingQuota = false; }); }
   }
 
-  @override
-  void dispose() {
-    _ideaController.dispose();
-    _cityController.dispose();
-    _customSectorController.dispose();
-    super.dispose();
+  Future<void> _pickCountry() async {
+    final sel = await showModalBottomSheet<String>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (_) => _CountrySheet(selected: _country),
+    );
+    if (sel != null && mounted) setState(() => _country = sel);
   }
 
   Future<void> _create() async {
-    if (_isLoading || _quotaReached) return;
-
-    final idea = _ideaController.text.trim();
-    if (idea.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Décrivez votre idée')),
-      );
-      return;
+    if (_loading || _quotaReached) return;
+    final idea = _idea.text.trim();
+    if (idea.isEmpty) { _toast(_s(context, 'Décrivez votre idée', 'Describe your idea'), SonaGlass.warn); return; }
+    var sector = _sector;
+    if (_sector == 'Autre') {
+      final c = _customSector.text.trim();
+      if (c.isEmpty) { _toast(_s(context, 'Indiquez votre secteur', 'Enter your sector'), SonaGlass.warn); return; }
+      sector = c;
     }
-
-    String finalSector = _selectedSector;
-    if (_selectedSector == 'Autre') {
-      final custom = _customSectorController.text.trim();
-      if (custom.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Indiquez votre secteur personnalisé')),
-        );
-        return;
-      }
-      finalSector = custom;
-    }
-
-    setState(() => _isLoading = true);
+    setState(() => _loading = true);
     try {
-      final project =
-          await ref.read(projectsProvider.notifier).createFromIdea(idea);
-
-      final city = _cityController.text.trim();
-
-      await ref.read(projectRepositoryProvider).updateProject(
-        project.projectCode,
-        data: {
-          'sector': finalSector,
-          'country': _selectedCountry,
-          if (city.isNotEmpty) 'city': city,
-          'summary': idea,
-          'name': idea.length > 60 ? '${idea.substring(0, 57)}...' : idea,
-        },
-      );
-
+      final project = await ref.read(projectsProvider.notifier).createFromIdea(idea);
+      final city = _city.text.trim();
+      await ref.read(projectRepositoryProvider).updateProject(project.projectCode, data: {
+        'sector': sector, 'country': _country,
+        if (city.isNotEmpty) 'city': city,
+        'summary': idea,
+        'name': idea.length > 60 ? '${idea.substring(0, 57)}...' : idea,
+      });
       if (!mounted) return;
       context.go(ThixIARoutes.projectDetailPath(project.projectCode));
     } catch (e) {
       if (!mounted) return;
-
-      final msg = e.toString();
-      final isQuota = msg.contains('QUOTA_EXCEEDED') ||
-          msg.contains('un seul projet par semaine') ||
-          (e is PostgrestException && e.code == 'P0001');
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isQuota
-                ? 'Quota atteint : vous ne pouvez créer qu’un seul projet par semaine.'
-                : 'Erreur: $e',
-          ),
-          backgroundColor: isQuota ? Colors.orange.shade800 : Colors.red,
-          duration: const Duration(seconds: 5),
-        ),
-      );
-
-      // Rafraîchir le statut quota
+      final isQuota = e.toString().contains('QUOTA_EXCEEDED') || (e is PostgrestException && e.code == 'P0001');
+      _toast(isQuota ? _s(context, 'Quota atteint pour votre plan $_plan.', 'Quota reached for your $_plan plan.') : _s(context, 'Erreur : $e', 'Error: $e'), isQuota ? SonaGlass.warn : SonaGlass.danger);
       if (isQuota) await _checkQuota();
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+    } finally { if (mounted) setState(() => _loading = false); }
   }
+
+  void _toast(String m, Color c) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), backgroundColor: c, behavior: SnackBarBehavior.floating));
 
   @override
   Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).width;
+    final formMax = w >= 1024 ? 680.0 : (w >= 600 ? 640.0 : w);
+    final wide = w >= 600;
+    final locked = _loading || _quotaReached;
+
     return Scaffold(
-      backgroundColor: ThixPolicy.surface,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: Text('Nouveau Projet', style: ThixPolicy.h3Style),
-      ),
-      body: _checkingQuota
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(ThixPolicy.s20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // ── Bannière Quota ──────────────────────────────────────
-                  if (_quotaReached) ...[
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      margin: const EdgeInsets.only(bottom: 20),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.orange.shade200),
+      backgroundColor: SonaGlass.bg,
+      appBar: _glassAppBar(context, _s(context, 'Nouveau projet', 'New project')),
+      body: SonaScene(
+        child: _checkingQuota
+            ? const Center(child: CircularProgressIndicator(color: SonaGlass.deep))
+            : Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: formMax),
+                  child: ListView(
+                    padding: const EdgeInsets.all(SonaGlass.pad),
+                    children: [
+                      if (_quotaReached) _quotaBanner(),
+                      Text(_s(context, 'Décrivez votre idée', 'Describe your idea'), style: SonaGlass.display(size: 20)),
+                      const SizedBox(height: 6),
+                      Text(_s(context, 'SONA analyse et structure automatiquement votre projet.', 'SONA automatically analyzes and structures your project.'), style: SonaGlass.body()),
+                      const SizedBox(height: 16),
+                      _GlassField(controller: _idea, maxLines: 6, enabled: !locked, hint: _s(context, 'Ex : plateforme de livraison agricole reliant fermiers et restaurants…', 'e.g. agri-delivery platform connecting farmers and restaurants…')),
+                      const SizedBox(height: 20),
+                      Text(_s(context, 'Secteur', 'Sector'), style: SonaGlass.label(size: 12, c: SonaGlass.ink)),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final s in _kSectors)
+                          _ChoiceChip(label: s, selected: s == _sector, enabled: !locked, onTap: () => setState(() { _sector = s; if (s != 'Autre') _customSector.clear(); })),
+                      ]),
+                      if (_sector == 'Autre') ...[
+                        const SizedBox(height: 12),
+                        _GlassField(controller: _customSector, enabled: !locked, hint: _s(context, 'Secteur personnalisé', 'Custom sector')),
+                      ],
+                      const SizedBox(height: 20),
+                      if (wide)
+                        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(child: _countryTile()),
+                          const SizedBox(width: 12),
+                          Expanded(child: _cityField(locked)),
+                        ])
+                      else ...[ _countryTile(), const SizedBox(height: 16), _cityField(locked) ],
+                      const SizedBox(height: 28),
+                      GlassButton(
+                        expanded: true,
+                        label: _quotaReached ? _s(context, 'Quota atteint', 'Quota reached') : (_loading ? _s(context, 'Création…', 'Creating…') : _s(context, 'Créer avec SONA', 'Create with SONA')),
+                        icon: _quotaReached ? Icons.lock_rounded : Icons.auto_awesome_rounded,
+                        onTap: locked ? null : _create,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(Icons.lock_clock_rounded,
-                                  color: Colors.orange.shade800, size: 22),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Quota atteint',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.orange.shade900,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Vous avez déjà créé un projet cette semaine.\n'
-                            'Prochaine création possible le ${_formatDate(_nextAvailableDate)}.',
-                            style: TextStyle(
-                              color: Colors.orange.shade800,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-
-                  // ── Idée ────────────────────────────────────────────────
-                  Text('Décrivez votre idée', style: ThixPolicy.h2Style),
-                  const SizedBox(height: 8),
-                  Text(
-                    'THIX IA va analyser et structurer automatiquement votre projet.',
-                    style: ThixPolicy.bodySmallStyle.copyWith(
-                      color: ThixPolicy.textSecondary,
-                    ),
+                      const SizedBox(height: 24),
+                    ],
                   ),
-                  const SizedBox(height: ThixPolicy.s16),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(ThixPolicy.rMd),
-                      border: Border.all(color: ThixPolicy.border),
-                    ),
-                    child: TextField(
-                      controller: _ideaController,
-                      maxLines: 6,
-                      enabled: !_isLoading && !_quotaReached,
-                      decoration: const InputDecoration(
-                        hintText:
-                            'Ex: Je veux créer une plateforme de livraison de produits agricoles à Kinshasa qui connecte les fermiers aux restaurants...',
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.all(16),
-                      ),
-                      style: ThixPolicy.bodyStyle,
-                    ),
-                  ),
-
-                  const SizedBox(height: ThixPolicy.s20),
-
-                  // ── Secteur ─────────────────────────────────────────────
-                  Text('Secteur', style: ThixPolicy.labelStyle),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _sectors.map((s) {
-                      final selected = s == _selectedSector;
-                      return ChoiceChip(
-                        label: Text(s),
-                        selected: selected,
-                        onSelected: (_isLoading || _quotaReached)
-                            ? null
-                            : (_) => setState(() {
-                                  _selectedSector = s;
-                                  if (s != 'Autre') {
-                                    _customSectorController.clear();
-                                  }
-                                }),
-                        selectedColor: ThixPolicy.primary.withOpacity(0.15),
-                        labelStyle: TextStyle(
-                          color: selected
-                              ? ThixPolicy.primary
-                              : ThixPolicy.textSecondary,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w500,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-
-                  if (_selectedSector == 'Autre') ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _customSectorController,
-                      enabled: !_isLoading && !_quotaReached,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(
-                        labelText: 'Secteur personnalisé',
-                        hintText: 'Ex: Aquaculture, FashionTech, Mining...',
-                        filled: true,
-                        fillColor: Colors.white,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(ThixPolicy.rMd),
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: ThixPolicy.s20),
-
-                  // ── Pays ────────────────────────────────────────────────
-                  Text('Pays', style: ThixPolicy.labelStyle),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    value: _selectedCountry,
-                    isExpanded: true,
-                    items: africanCountries
-                        .map((c) => DropdownMenuItem(
-                              value: c,
-                              child: Text(c, overflow: TextOverflow.ellipsis),
-                            ))
-                        .toList(),
-                    onChanged: (_isLoading || _quotaReached)
-                        ? null
-                        : (v) => setState(() => _selectedCountry = v ?? 'RDC'),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(ThixPolicy.rMd),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: ThixPolicy.s16),
-
-                  // ── Ville ───────────────────────────────────────────────
-                  Text('Ville (optionnel)', style: ThixPolicy.labelStyle),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _cityController,
-                    enabled: !_isLoading && !_quotaReached,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      hintText: 'Ex: Kinshasa, Lagos, Nairobi, Abidjan...',
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(ThixPolicy.rMd),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: ThixPolicy.s32),
-
-                  // ── Bouton ──────────────────────────────────────────────
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: (_isLoading || _quotaReached) ? null : _create,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: ThixPolicy.primary,
-                        disabledBackgroundColor:
-                            ThixPolicy.primary.withOpacity(0.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(ThixPolicy.rMd),
-                        ),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  _quotaReached
-                                      ? Icons.lock_rounded
-                                      : Icons.auto_awesome_rounded,
-                                  color: Colors.white,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  _quotaReached
-                                      ? 'Quota atteint'
-                                      : 'Créer avec THIX IA',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+      ),
     );
   }
 
-  String _formatDate(DateTime? date) {
-    if (date == null) return '—';
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
+  Widget _cityField(bool locked) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_s(context, 'Ville (optionnel)', 'City (optional)'), style: SonaGlass.label(size: 12, c: SonaGlass.ink)),
+        const SizedBox(height: 8),
+        _GlassField(controller: _city, enabled: !locked, hint: _s(context, 'Ex : Kinshasa, Paris, Nairobi…', 'e.g. Kinshasa, Paris, Nairobi…')),
+      ]);
+
+  Widget _countryTile() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_s(context, 'Pays', 'Country'), style: SonaGlass.label(size: 12, c: SonaGlass.ink)),
+        const SizedBox(height: 8),
+        GlassCard(radius: SonaGlass.rMd, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14), onTap: _pickCountry,
+          child: Row(children: [
+            const Icon(Icons.public_rounded, size: 18, color: SonaGlass.deep),
+            const SizedBox(width: 10),
+            Expanded(child: Text(_country, style: SonaGlass.display(size: 14))),
+            const Icon(Icons.expand_more_rounded, color: SonaGlass.soft),
+          ])),
+      ]);
+
+  Widget _quotaBanner() => Padding(padding: const EdgeInsets.only(bottom: 16), child: GlassCard(
+        tint: SonaGlass.warn, radius: SonaGlass.rMd,
+        child: Row(children: [
+          const Icon(Icons.lock_clock_rounded, color: SonaGlass.warn, size: 22),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_s(context, 'Quota atteint', 'Quota reached'), style: SonaGlass.display(size: 14, c: SonaGlass.warn)),
+            const SizedBox(height: 2),
+            Text(_s(context, 'Plan $_plan : $_used/$_limit projet(s) cette semaine.${_nextAvailable != null ? ' Prochaine création le ${_fmt(_nextAvailable)}.', ''}', 'Plan $_plan: $_used/$_used projects this week.'), style: SonaGlass.body(size: 11.5)),
+          ])),
+        ]),
+      ));
+
+  String _fmt(DateTime? d) => d == null ? '—' : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+}
+
+PreferredSizeWidget _glassAppBar(BuildContext context, String title) => AppBar(
+      backgroundColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0,
+      flexibleSpace: ClipRect(child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: Container(color: Colors.white.withValues(alpha: 0.8)))),
+      leading: IconButton(icon: const Icon(Icons.arrow_back_rounded, color: SonaGlass.deep), onPressed: () => context.pop()),
+      title: Text(title, style: SonaGlass.display(size: 17)),
+    );
+
+class _GlassField extends StatelessWidget {
+  const _GlassField({required this.controller, required this.hint, this.maxLines = 1, this.enabled = true});
+  final TextEditingController controller; final String hint; final int maxLines; final bool enabled;
+  @override
+  Widget build(BuildContext context) => GlassCard(radius: SonaGlass.rMd, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: TextField(controller: controller, maxLines: maxLines, enabled: enabled, style: SonaGlass.body(size: 13.5, c: SonaGlass.ink),
+          decoration: InputDecoration(hintText: hint, hintStyle: SonaGlass.body(size: 13), border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(vertical: 12))));
+}
+
+class _ChoiceChip extends StatelessWidget {
+  const _ChoiceChip({required this.label, required this.selected, required this.enabled, required this.onTap});
+  final String label; final bool selected, enabled; final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(11), onTap: enabled ? onTap : null,
+        child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: selected ? SonaGlass.deep.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(11), border: Border.all(color: selected ? SonaGlass.deep : SonaGlass.line)),
+          child: Text(label, style: SonaGlass.label(size: 11.5, c: selected ? SonaGlass.deep : SonaGlass.soft, w: selected ? FontWeight.w800 : FontWeight.w600)))));
+}
+
+class _CountrySheet extends StatefulWidget {
+  const _CountrySheet({required this.selected});
+  final String selected;
+  @override
+  State<_CountrySheet> createState() => _CountrySheetState();
+}
+
+class _CountrySheetState extends State<_CountrySheet> {
+  String _q = '';
+  @override
+  Widget build(BuildContext context) {
+    final list = kWorldCountries.where((c) => c.toLowerCase().contains(_q.toLowerCase())).toList();
+    return DraggableScrollableSheet(initialChildSize: 0.7, minChildSize: 0.4, maxChildSize: 0.92, expand: false,
+      builder: (_, ctrl) => ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(SonaGlass.rXl)),
+        child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20), child: Container(color: Colors.white.withValues(alpha: 0.96),
+          child: Column(children: [
+            const SizedBox(height: 8),
+            Container(width: 38, height: 4, decoration: BoxDecoration(color: SonaGlass.line, borderRadius: BorderRadius.circular(3))),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), child: GlassCard(radius: SonaGlass.rMd, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: TextField(onChanged: (v) => setState(() => _q = v), style: SonaGlass.body(size: 13.5, c: SonaGlass.ink),
+                decoration: InputDecoration(icon: const Icon(Icons.search_rounded, size: 18, color: SonaGlass.soft), hintText: _s(context, 'Rechercher un pays…', 'Search a country…'), hintStyle: SonaGlass.body(size: 13), border: InputBorder.none)))),
+            Expanded(child: ListView.builder(controller: ctrl, itemCount: list.length, itemBuilder: (_, i) {
+              final c = list[i];
+              return ListTile(dense: true, title: Text(c, style: SonaGlass.body(size: 13.5, c: SonaGlass.ink)),
+                trailing: c == widget.selected ? const Icon(Icons.check_circle_rounded, color: SonaGlass.deep, size: 18) : null,
+                onTap: () => Navigator.pop(context, c));
+            })),
+          ])))));
   }
 }
