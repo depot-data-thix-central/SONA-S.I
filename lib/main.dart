@@ -1,41 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:go_router/go_router.dart';
 
-import 'presentation/thix_ia/pages/thix_ia_home_page.dart';
-
-const String _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-const String _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+import 'package:sona_ai/app_router.dart';
+import 'package:sona_ai/auth/auth_controller.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  if (_supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty) {
-    await Supabase.initialize(
-      url: _supabaseUrl,
-      anonKey: _supabaseAnonKey,
-    );
+  try {
+    await SupabaseConfig.initialize();           // lit SUPABASE_URL / ANON_KEY (dart-define)
+    await AuthController.instance.init();        // restaure session + snapshot Hive
+  } catch (e) {
+    debugPrint('[SONA] init backend: $e');       // l'app démarre quand même (mode offline)
   }
-
-  runApp(const ProviderScope(child: SonaAiApp()));
+  runApp(const ProviderScope(child: SonaApp()));
 }
 
-class SonaAiApp extends StatelessWidget {
-  const SonaAiApp({super.key});
-
+class SonaApp extends StatelessWidget {
+  const SonaApp({super.key});
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'SONA AI — Command Center',
+    final router = AppRouter.create(AuthController.instance);
+    return MaterialApp.router(
+      title: 'SONA S.I',
       debugShowCheckedModeBanner: false,
+      routerConfig: router,                      // ✅ GoRouter présent → les clics fonctionnent
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0A1F44),
-          brightness: Brightness.light,
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0A1F44)),
         useMaterial3: true,
       ),
-      home: const ThixIaHomePage(),
     );
   }
 }
