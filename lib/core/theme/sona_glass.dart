@@ -72,7 +72,7 @@ class _Backdrop extends CustomPainter {
 class GlassCard extends StatelessWidget {
   const GlassCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.radius = SonaGlass.rLg, this.tint});
   final Widget child;
-  final EdgeInsets padding;
+  final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
   final double radius;
   final Color? tint;
