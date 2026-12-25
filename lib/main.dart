@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/thix_design_policy.dart';
+import 'l10n/app_localizations.dart';
 import 'presentation/auth/sona_auth_page.dart';
 import 'presentation/thix_ia/thix_ia_routes.dart';
 
@@ -13,18 +16,16 @@ const _key = String.fromEnvironment('SUPABASE_ANON_KEY');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // ✅ Plus jamais de voile gris : toute erreur de build devient un écran lisible.
+  ErrorWidget.builder = (FlutterErrorDetails d) => _SonaErrorScreen(details: d);
+
   if (_url.isNotEmpty && _key.isNotEmpty) {
     await Supabase.initialize(url: _url, anonKey: _key);
   }
-  ErrorWidget.builder = (d) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Material(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Text('${d.exception}\n\n${d.stack}'))));
   runApp(const ProviderScope(child: SonaApp()));
 }
 
-/// Rafraîchit le routeur à chaque login/logout.
 class _AuthRefresh extends ChangeNotifier {
   _AuthRefresh() {
     _sub = Supabase.instance.client.auth.onAuthStateChange.listen((_) => notifyListeners());
@@ -49,9 +50,7 @@ class _SonaAppState extends State<SonaApp> {
       final loggedIn = Supabase.instance.client.auth.currentSession != null;
       final loc = state.matchedLocation;
       final onAuth = loc == '/login' || loc == '/register';
-      if (!loggedIn && !onAuth) {
-        return '/login?from=${Uri.encodeComponent(state.uri.toString())}';
-      }
+      if (!loggedIn && !onAuth) return '/login?from=${Uri.encodeComponent(state.uri.toString())}';
       if (loggedIn && onAuth) {
         final from = state.uri.queryParameters['from'];
         return (from != null && from.isNotEmpty) ? from : '/thix-ia';
@@ -61,11 +60,10 @@ class _SonaAppState extends State<SonaApp> {
     routes: [
       GoRoute(path: '/login',    builder: (_, s) => const SonaAuthPage(mode: AuthMode.signIn)),
       GoRoute(path: '/register', builder: (_, s) => const SonaAuthPage(mode: AuthMode.signUp)),
-      ...ThixIaRouter.routes,   // ✅ vraies pages : home, projects, create, detail, execution…
+      ...ThixIaRouter.routes,
     ],
-    errorBuilder: (_, state) => Scaffold(
-      appBar: AppBar(title: const Text('SONA S.I')),
-      body: Center(child: Text('Route introuvable : ${state.uri}')),
+    errorBuilder: (_, state) => _SonaErrorScreen(
+      message: 'Route introuvable : ${state.uri}',
     ),
   );
 
@@ -76,7 +74,81 @@ class _SonaAppState extends State<SonaApp> {
   Widget build(BuildContext context) => MaterialApp.router(
     title: 'SONA S.I',
     debugShowCheckedModeBanner: false,
-    theme: ThixPolicy.lightTheme(),
     routerConfig: _router,
+    theme: ThixPolicy.lightTheme(),
+    // ✅ Indispensable : sans ceci, AppLocalizations.of() renvoie null → crash gris.
+    locale: const Locale('fr'),
+    supportedLocales: AppLocalizations.supportedLanguages.map((c) => Locale(c)).toList(),
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
   );
+}
+
+/// Frontière d'erreur production : remplace le rectangle gris par un écran diagnostiquable.
+class _SonaErrorScreen extends StatelessWidget {
+  const _SonaErrorScreen({this.details, this.message});
+  final FlutterErrorDetails? details;
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = message ?? details?.exceptionAsString() ?? 'Erreur inattendue';
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Material(
+        color: const Color(0xFFF5F6FB),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: const [
+                      Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 28),
+                      SizedBox(width: 10),
+                      Text('SONA S.I — erreur d’affichage',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF0E1530))),
+                    ]),
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE4E7F1)),
+                      ),
+                      child: SelectableText(text,
+                          style: const TextStyle(fontSize: 12.5, height: 1.45, color: Color(0xFF4B5576))),
+                    ),
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: ThixPolicy.primary),
+                        onPressed: () {
+                          // Recharge l'application proprement (web & mobile).
+                          WidgetsBinding.instance.performReassemble();
+                        },
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Recharger'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
