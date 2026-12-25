@@ -83,7 +83,7 @@ class _ProjectDetailPageState extends ConsumerState<ProjectDetailPage> with Sing
   Future<void> _startFinance() async { if (!_throttle()) return; final p = ref.read(activeProjectProvider).value; if (p == null) return; HapticFeedback.selectionClick(); try { await ref.read(analysesProvider.notifier).startFinanceAnalysis(ideaDescription: _idea(p)); _started(_s(context, 'Analyse financière lancée', 'Finance analysis started')); } catch (e) { _showError(e); } }
   Future<void> _startBusinessPlan() async { if (!_throttle()) return; final p = ref.read(activeProjectProvider).value; if (p == null) return; HapticFeedback.mediumImpact(); final cfg = await showBusinessPlanPreflightSheet(context, projectCode: widget.projectCode); if (cfg == null || !mounted) return; try { await ref.read(analysesProvider.notifier).startBusinessPlanAnalysis(ideaDescription: _idea(p)); _started(_s(context, 'Génération du business plan lancée', 'Business plan generation started')); } catch (e) { _showError(e); } }
 
-  Future<void> _retry(ProjAnalysis a) async {
+  Future<void> _retry(ProjectAnalysis a) async {
     switch (a.type) {
       case 'market': return _startMarket();
       case 'legal': return _startLegal();
@@ -140,7 +140,7 @@ class _ProjectDetailPageState extends ConsumerState<ProjectDetailPage> with Sing
   AppBar _bar(BuildContext context) => AppBar(backgroundColor: Colors.transparent, elevation: 0, leading: IconButton(icon: const Icon(Icons.arrow_back_rounded, color: SonaGlass.deep), onPressed: () => context.go(ThixIARoutes.projects)), title: Text(_Sanitizer.text(widget.projectCode, maxLength: 24), style: SonaGlass.display(size: 14)));
 
   Widget _content(BuildContext context, ThixProject p) {
-    final w = MediaQuery.of(context).width;
+    final w = MediaQuery.sizeOf(context).width;
     final maxW = w >= 1024 ? 1080.0 : (w >= 600 ? 820.0 : w);
     return Scaffold(
       backgroundColor: SonaGlass.bg,

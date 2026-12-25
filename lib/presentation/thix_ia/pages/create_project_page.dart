@@ -205,7 +205,7 @@ class _CreateProjectPageState extends ConsumerState<CreateProjectPage> {
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).width;
+    final w = MediaQuery.sizeOf(context).width;
     final formMax = w >= 1024 ? 680.0 : (w >= 600 ? 640.0 : w);
     final wide = w >= 600;
     final locked = _loading || _quotaReached;

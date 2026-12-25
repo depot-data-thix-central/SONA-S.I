@@ -256,7 +256,7 @@ class _DocumentsPageState extends ConsumerState<DocumentsPage> {
                     const SizedBox(width: 8),
                     GlassIconButton(
                       icon: Icons.upload_file_rounded, label: 'Importer un document',
-                      onTap: _uploading ? null : _pickAndUpload,
+                      onTap: _uploading ? () {} : () { _pickAndUpload(); },
                     ),
                   ]),
                   const SizedBox(height: 10),

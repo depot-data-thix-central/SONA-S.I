@@ -71,7 +71,7 @@ class _AnalysisReportPageState extends ConsumerState<AnalysisReportPage> {
   Widget build(BuildContext context) {
     final content = _extractContent(widget.analysis);
     final sources = _extractSources(widget.analysis);
-    final w = MediaQuery.of(context).width;
+    final w = MediaQuery.sizeOf(context).width;
     final maxW = w >= 1024 ? 900.0 : (w >= 600 ? 760.0 : w);
     final isLegal = widget.analysis.type == 'legal' || widget.analysis.type == 'tax';
 

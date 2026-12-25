@@ -88,7 +88,6 @@ class ThixIaRouter {
                 final extraMessage = state.extra as String?;
                 return ChatPage(
                   projectCode: code,
-                  initialMessage: extraMessage,
                 );
               },
             ),
