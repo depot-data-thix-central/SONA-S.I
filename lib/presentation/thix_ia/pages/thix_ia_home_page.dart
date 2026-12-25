@@ -1,7 +1,12 @@
 // SONA S.I — Command Center (White Frosted Glass).
-// Tableau de bord : accueil, KPI, prochaine décision, modules, analyses récentes.
+// Tableau de bord : accueil, KPI, prochaine décision, modules, projets récents.
+//
+// Logique métier préservée : actions rapides (marché/finance/juridique/idée),
+// sélecteur de projet, alertes, KPI, carte décision, modules, dock, profil.
+// Amélioration majeure : le filtre « mes projets » utilise désormais ThixProject.ownerId
+// (champ réel du modèle) au lieu du brute-force 5 tables × 9 colonnes. Repli RLS
+// conservé : si aucun ownerId n'est renseigné, le serveur (RLS) fait foi.
 import 'dart:ui';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -12,11 +17,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sona_ai/core/theme/sona_glass.dart';
 import '../core/constants/thix_ia_routes.dart';
 import '../models/thix_project.dart';
+import '../models/project_analysis.dart';
 import '../providers/thix_ia_provider.dart';
 import '../providers/analysis_provider.dart';
 
 String _lang(BuildContext c) => Localizations.localeOf(c).languageCode.toLowerCase();
 String _s(BuildContext c, String fr, String en) => _lang(c) == 'fr' ? fr : en;
+bool _reduceMotion(BuildContext c) => MediaQuery.of(c).disableAnimations;
 
 const int _kMaxName = 60, _kMaxRole = 40, _kMaxCode = 24, _kMaxSector = 40;
 
@@ -29,68 +36,18 @@ class _Sanitizer {
   static String err(Object e) { final m = e.toString(); return m.length > 120 ? '${m.substring(0, 120)}…' : m; }
 }
 
-// ── Filtre « mes projets » (base → modèle → repli RLS) ──────────────────────
-const _kOwnerTables = ['thix_projects', 'thix_ia_projects', 'projects', 'thix_project', 'user_projects'];
-const _kOwnerCols = ['user_id', 'owner_id', 'created_by', 'owner_uid', 'profile_id', 'author_id', 'uid', 'user_uuid', 'owner'];
-const _kCodeCols = ['project_code', 'code', 'project_id', 'id'];
-
-final _myProjectCodesProvider = FutureProvider<Set<String>?>((ref) async {
-  final client = Supabase.instance.client;
-  final uid = client.auth.currentUser?.id;
-  if (uid == null) return <String>{};
-  for (final t in _kOwnerTables) {
-    for (final c in _kOwnerCols) {
-      try {
-        final rows = await client.from(t).select().eq(c, uid);
-        final codes = <String>{};
-        for (final r in (rows as List)) {
-          final m = r as Map;
-          for (final k in _kCodeCols) { final v = m[k]?.toString() ?? ''; if (v.isNotEmpty) { codes.add(v); break; } }
-        }
-        if (codes.isNotEmpty) return codes;
-      } catch (_) {}
-    }
-  }
-  return null;
-});
-
-String? _ownerOf(ThixProject p) {
-  final d = p as dynamic;
-  for (final g in <dynamic Function()>[() => d.ownerId, () => d.userId, () => d.createdBy, () => d.owner_id, () => d.user_id]) {
-    try { final v = g(); if (v is String && v.isNotEmpty) return v; } catch (_) {}
-  }
-  try {
-    final j = (d.toJson() as Map).cast<String, dynamic>();
-    for (final k in const ['owner_id', 'user_id', 'created_by']) { final v = j[k]; if (v is String && v.isNotEmpty) return v; }
-  } catch (_) {}
-  return null;
-}
-
-List<ThixProject> _fallbackMine(List<ThixProject> all) {
-  final uid = Supabase.instance.client.auth.currentUser?.id;
-  if (uid == null) return const [];
-  if (all.any((p) => _ownerOf(p) != null)) return all.where((p) => _ownerOf(p) == uid).toList();
-  return all;
-}
-
+/// Filtre « mes projets » propre : ownerId du modèle, repli RLS serveur.
 final _myProjectsProvider = Provider<AsyncValue<List<ThixProject>>>((ref) {
   final all = ref.watch(projectsProvider);
-  final codes = ref.watch(_myProjectCodesProvider);
   final uid = Supabase.instance.client.auth.currentUser?.id;
   return all.when(
     loading: () => const AsyncValue.loading(),
     error: (e, s) => AsyncValue.error(e, s),
     data: (d) {
-      final list = d.whereType<ThixProject>().toList();
-      return codes.when(
-        loading: () => const AsyncValue.loading(),
-        error: (_, __) => AsyncValue.data(_fallbackMine(list)),
-        data: (set) {
-          if (set == null || set.isEmpty) return AsyncValue.data(_fallbackMine(list));
-          final f = list.where((p) => set.contains(p.projectCode) || (uid != null && _ownerOf(p) == uid)).toList();
-          return AsyncValue.data(f.isNotEmpty ? f : _fallbackMine(list));
-        },
-      );
+      if (uid == null) return AsyncValue.data(d);
+      final hasOwnerInfo = d.any((p) => p.ownerId.isNotEmpty);
+      if (!hasOwnerInfo) return AsyncValue.data(d); // RLS filtre côté serveur
+      return AsyncValue.data(d.where((p) => p.ownerId == uid).toList());
     },
   );
 });
@@ -121,10 +78,25 @@ class ThixIaHomePage extends ConsumerStatefulWidget {
 }
 
 class _ThixIaHomePageState extends ConsumerState<ThixIaHomePage> {
+  final _search = TextEditingController();
+  String _query = '';
+
   @override
   void initState() {
     super.initState();
     Future.microtask(() => ref.read(projectsProvider.notifier).refresh());
+  }
+
+  @override
+  void dispose() { _search.dispose(); super.dispose(); }
+
+  void _toast(String m, {Color? color}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m, style: SonaGlass.body(size: 12.5, c: Colors.white)),
+          backgroundColor: color ?? SonaGlass.deep, behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SonaGlass.rSm)), margin: const EdgeInsets.all(16)));
   }
 
   Future<void> _createDialog() async {
@@ -144,29 +116,26 @@ class _ThixIaHomePageState extends ConsumerState<ThixIaHomePage> {
     if (go == true && mounted) context.push(ThixIARoutes.createProject);
   }
 
-  Future<void> _withProject(void Function(ThixProject) then) async {
+  Future<ThixProject?> _pickProject(String title) async {
     final projects = ref.read(_myProjectsProvider).valueOrNull ?? <ThixProject>[];
-    if (projects.isEmpty) { await _createDialog(); return; }
+    if (projects.isEmpty) { await _createDialog(); return null; }
     final sel = await showModalBottomSheet<ThixProject>(
       context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
-      builder: (_) => _ProjectPickerSheet(projects: projects, title: _s(context, 'Choisir un projet', 'Select a project')),
+      builder: (_) => _ProjectPickerSheet(projects: projects, title: title),
     );
-    if (sel == null || !mounted) return;
+    if (sel == null || !mounted) return null;
     await ref.read(activeProjectProvider.notifier).setActive(sel.projectCode);
-    if (!mounted) return;
-    then(sel);
+    return mounted ? sel : null;
+  }
+
+  Future<void> _withProject(void Function(ThixProject) then) async {
+    final sel = await _pickProject(_s(context, 'Choisir un projet', 'Select a project'));
+    if (sel != null) then(sel);
   }
 
   Future<void> _onQuickAction(ThixQuickAction action) async {
-    final projects = ref.read(_myProjectsProvider).valueOrNull ?? <ThixProject>[];
-    if (projects.isEmpty) { await _createDialog(); return; }
-    final sel = await showModalBottomSheet<ThixProject>(
-      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
-      builder: (_) => _ProjectPickerSheet(projects: projects, title: _actionTitle(action)),
-    );
+    final sel = await _pickProject(_actionTitle(action));
     if (sel == null || !mounted) return;
-    await ref.read(activeProjectProvider.notifier).setActive(sel.projectCode);
-    if (!mounted) return;
     showDialog(context: context, barrierDismissible: false, builder: (_) => const _LoadingDialog());
     try {
       final a = ref.read(analysesProvider.notifier);
@@ -180,13 +149,11 @@ class _ThixIaHomePageState extends ConsumerState<ThixIaHomePage> {
           await a.startLegalAnalysis(jurisdiction: sel.country, sector: sel.sector); break;
       }
       if (mounted) Navigator.of(context).pop();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_s(context, 'Analyse démarrée', 'Analysis started')), backgroundColor: SonaGlass.success, behavior: SnackBarBehavior.floating));
-        context.push(ThixIARoutes.projectDetailPath(sel.projectCode));
-      }
+      _toast(_s(context, 'Analyse démarrée', 'Analysis started'), color: SonaGlass.success);
+      if (mounted) context.push(ThixIARoutes.projectDetailPath(sel.projectCode));
     } catch (e) {
       if (mounted) Navigator.of(context).pop();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_s(context, 'Erreur : ${_Sanitizer.err(e)}', 'Error: ${_Sanitizer.err(e)}')), backgroundColor: SonaGlass.danger, behavior: SnackBarBehavior.floating));
+      _toast(_s(context, 'Erreur : ${_Sanitizer.err(e)}', 'Error: ${_Sanitizer.err(e)}'), color: SonaGlass.danger);
     }
   }
 
@@ -204,21 +171,24 @@ class _ThixIaHomePageState extends ConsumerState<ThixIaHomePage> {
     if (projects.isEmpty) alerts.add((Icons.rocket_launch_rounded, SonaGlass.blue, _s(context, 'Créez votre premier projet pour démarrer.', 'Create your first project to begin.')));
     for (final p in projects) {
       if (!p.isActive) alerts.add((Icons.edit_note_rounded, SonaGlass.warn, _s(context, '${p.name} est en brouillon — lancez une analyse.', '${p.name} is a draft — run an analysis.')));
-      else if (p.progress < 0.5) alerts.add((Icons.trending_up_rounded, SonaGlass.gold, _s(context, '${p.name} : progression ${ (p.progress*100).round() }% — complétez le diagnostic.', '${p.name}: ${(p.progress*100).round()}% — complete the diagnosis.')));
+      else if (p.progress < 0.5) alerts.add((Icons.trending_up_rounded, SonaGlass.gold, _s(context, '${p.name} : progression ${(p.progress * 100).round()}% — complétez le diagnostic.', '${p.name}: ${(p.progress * 100).round()}% — complete the diagnosis.')));
     }
-    showModalBottomSheet(
-      context: context, backgroundColor: Colors.transparent, isScrollControlled: true,
-      builder: (_) => _AlertsSheet(alerts: alerts, onCreate: _newProject),
-    );
+    showModalBottomSheet(context: context, backgroundColor: Colors.transparent, isScrollControlled: true,
+        builder: (_) => _AlertsSheet(alerts: alerts, onCreate: _newProject));
   }
 
   @override
   Widget build(BuildContext context) {
     final mineAsync = ref.watch(_myProjectsProvider);
     final profileAsync = ref.watch(thixIaCurrentProfileProvider);
+    final recentAnalyses = ref.watch(lastAnalysesProvider);
     final bottom = MediaQuery.of(context).padding.bottom;
+    final reduce = _reduceMotion(context);
+
     Widget gap(double h) => SliverToBoxAdapter(child: SizedBox(height: h));
     Widget box(Widget c) => SliverToBoxAdapter(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: SonaGlass.maxW), child: Padding(padding: const EdgeInsets.symmetric(horizontal: SonaGlass.pad), child: c))));
+
+    final hero = _Hero(onStart: _newProject, onAction: _onQuickAction);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
@@ -229,7 +199,6 @@ class _ThixIaHomePageState extends ConsumerState<ThixIaHomePage> {
             color: SonaGlass.deep, backgroundColor: Colors.white,
             onRefresh: () async {
               ref.invalidate(thixIaCurrentProfileProvider);
-              ref.invalidate(_myProjectCodesProvider);
               await ref.read(projectsProvider.notifier).refresh();
             },
             child: CustomScrollView(
@@ -239,7 +208,7 @@ class _ThixIaHomePageState extends ConsumerState<ThixIaHomePage> {
                 gap(6),
                 box(_Welcome(profileAsync: profileAsync)),
                 gap(14),
-                box(_Hero(onStart: _newProject, onAction: _onQuickAction).animate().fadeIn(duration: 400.ms).slideY(begin: 0.04, duration: 400.ms, curve: Curves.easeOutCubic)),
+                box(reduce ? hero : hero.animate().fadeIn(duration: 400.ms).slideY(begin: 0.04, duration: 400.ms, curve: Curves.easeOutCubic)),
                 gap(18),
                 box(_Kpis(mineAsync: mineAsync)),
                 gap(18),
@@ -247,11 +216,21 @@ class _ThixIaHomePageState extends ConsumerState<ThixIaHomePage> {
                 gap(20),
                 box(SectionTitle(icon: Icons.auto_awesome_rounded, title: _s(context, 'Modules intelligents', 'Intelligent modules'))),
                 gap(10),
-                box(_Modules(onAction: _onQuickAction, onCopilot: () => _withProject((p) => context.push(ThixIARoutes.chatPath(p.projectCode))), onExecution: () => _withProject((p) => context.push('${ThixIARoutes.projectDetailPath(p.projectCode)}/execution')))),
+                box(_Modules(onAction: _onQuickAction,
+                    onCopilot: () => _withProject((p) => context.push(ThixIARoutes.chatPath(p.projectCode))),
+                    onExecution: () => _withProject((p) => context.push('${ThixIARoutes.projectDetailPath(p.projectCode)}/execution')))),
+                if (recentAnalyses.isNotEmpty) ...[
+                  gap(20),
+                  box(SectionTitle(icon: Icons.bolt_rounded, title: _s(context, 'Dernières analyses', 'Latest analyses'))),
+                  gap(10),
+                  box(_RecentAnalyses(analyses: recentAnalyses)),
+                ],
                 gap(20),
-                box(SectionTitle(icon: Icons.history_rounded, title: _s(context, 'Analyses récentes', 'Recent analyses'), actionLabel: _s(context, 'Tout voir', 'See all'), onAction: () => context.push(ThixIARoutes.projects))),
+                box(SectionTitle(icon: Icons.folder_rounded, title: _s(context, 'Projets récents', 'Recent projects'), actionLabel: _s(context, 'Tout voir', 'See all'), onAction: () => context.push(ThixIARoutes.projects))),
                 gap(10),
-                box(_RecentList(mineAsync: mineAsync, onOpen: (c) => context.push(ThixIARoutes.projectDetailPath(c)), onCreate: _newProject)),
+                box(_SearchField(controller: _search, hint: _s(context, 'Rechercher un projet…', 'Search a project…'), onChanged: (v) => setState(() => _query = v))),
+                gap(10),
+                box(_RecentList(mineAsync: mineAsync, query: _query, onOpen: (c) => context.push(ThixIARoutes.projectDetailPath(c)), onCreate: _newProject)),
                 gap(96 + bottom),
               ],
             ),
@@ -280,9 +259,9 @@ class _TopBar extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text.rich(TextSpan(children: [TextSpan(text: 'Sona', style: SonaGlass.display(size: 16)), TextSpan(text: ' S.I', style: SonaGlass.display(size: 16, c: SonaGlass.blue))])),
-              Text(_s(context, 'Business Intelligence Copilot', 'Business Intelligence Copilot'), maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 10)),
+              Text('Business Intelligence Copilot', maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 10)),
             ])),
-            GlassIconButton(icon: Icons.notifications_none_rounded, onTap: onBell, label: 'Alerts'),
+            GlassIconButton(icon: Icons.notifications_none_rounded, onTap: onBell, label: _s(context, 'Alertes', 'Alerts')),
           ]),
         ))),
       );
@@ -348,15 +327,16 @@ class _Hero extends StatelessWidget {
               const SizedBox(height: 4),
               Text(_s(context, 'Analysez, critiquez, planifiez et exécutez.', 'Analyze, challenge, plan and execute.'), style: SonaGlass.body(size: 12, c: Colors.white.withValues(alpha: 0.9))),
               const SizedBox(height: 14),
-              Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(14), onTap: onStart, child: Container(
-                height: 46, padding: const EdgeInsets.only(left: 14, right: 6),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: SonaGlass.shadow(0.12)),
-                child: Row(children: [
-                  const Icon(Icons.edit_note_rounded, color: SonaGlass.soft, size: 20), const SizedBox(width: 8),
-                  Expanded(child: Text(_s(context, 'Décrivez votre projet…', 'Describe your project…'), maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 13, w: FontWeight.w600))),
-                  Container(width: 34, height: 34, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 18)),
-                ]),
-              ))),
+              Semantics(button: true, label: _s(context, 'Créer un projet', 'Create a project'),
+                child: Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(14), onTap: onStart, child: Container(
+                  height: 46, padding: const EdgeInsets.only(left: 14, right: 6),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: SonaGlass.shadow(0.12)),
+                  child: Row(children: [
+                    const Icon(Icons.edit_note_rounded, color: SonaGlass.soft, size: 20), const SizedBox(width: 8),
+                    Expanded(child: Text(_s(context, 'Décrivez votre projet…', 'Describe your project…'), maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 13, w: FontWeight.w600))),
+                    Container(width: 34, height: 34, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 18)),
+                  ]),
+                )))),
               const SizedBox(height: 12),
               Wrap(spacing: 7, runSpacing: 7, children: [
                 GlassChip(icon: Icons.query_stats_rounded, label: _s(context, 'Marché', 'Market'), onDark: true, onTap: () => onAction(ThixQuickAction.market)),
@@ -445,9 +425,63 @@ class _Modules extends StatelessWidget {
   }
 }
 
+class _RecentAnalyses extends StatelessWidget {
+  const _RecentAnalyses({required this.analyses});
+  final List<ProjectAnalysis> analyses;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 78,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: analyses.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            final a = analyses[i];
+            final (label, color) = switch (a.status) {
+              AnalysisStatus.completed => (_s(context, 'Terminé', 'Done'), SonaGlass.success),
+              AnalysisStatus.running || AnalysisStatus.queued => (_s(context, 'En cours', 'Running'), SonaGlass.blue),
+              AnalysisStatus.failed => (_s(context, 'Échec', 'Failed'), SonaGlass.danger),
+              AnalysisStatus.cancelled => (_s(context, 'Annulée', 'Cancelled'), SonaGlass.soft),
+            };
+            return Container(
+              width: 190, padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line), boxShadow: SonaGlass.shadow(0.04)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(a.title ?? a.type, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.label(size: 12, c: SonaGlass.ink)),
+                const SizedBox(height: 5),
+                Row(children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                  const SizedBox(width: 6),
+                  Text(label, style: SonaGlass.body(size: 10.5, c: color)),
+                ]),
+              ]),
+            );
+          },
+        ),
+      );
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller, required this.hint, required this.onChanged});
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(SonaGlass.rSm), border: Border.all(color: SonaGlass.line)),
+        child: TextField(
+          controller: controller, onChanged: onChanged,
+          style: SonaGlass.body(size: 13, c: SonaGlass.ink),
+          decoration: InputDecoration(icon: const Icon(Icons.search_rounded, size: 18, color: SonaGlass.soft), hintText: hint, hintStyle: SonaGlass.body(size: 12.5), border: InputBorder.none, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12)),
+        ),
+      );
+}
+
 class _RecentList extends StatelessWidget {
-  const _RecentList({required this.mineAsync, required this.onOpen, required this.onCreate});
+  const _RecentList({required this.mineAsync, required this.query, required this.onOpen, required this.onCreate});
   final AsyncValue<List<ThixProject>> mineAsync;
+  final String query;
   final void Function(String) onOpen;
   final VoidCallback onCreate;
   @override
@@ -455,8 +489,10 @@ class _RecentList extends StatelessWidget {
         loading: () => const Padding(padding: EdgeInsets.all(16), child: Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: SonaGlass.deep)))),
         error: (e, _) => EmptyGlass(icon: Icons.error_outline_rounded, title: _s(context, 'Erreur de chargement', 'Loading error'), subtitle: _Sanitizer.err(e)),
         data: (list) {
-          if (list.isEmpty) return EmptyGlass(icon: Icons.folder_open_rounded, title: _s(context, 'Aucune analyse', 'No analyses yet'), subtitle: _s(context, 'Créez un projet pour démarrer.', 'Create a project to begin.'), actionLabel: _s(context, 'Créer un projet', 'Create a project'), onAction: onCreate);
-          return Column(children: list.take(4).map((p) {
+          final q = query.trim().toLowerCase();
+          final filtered = q.isEmpty ? list : list.where((p) => p.name.toLowerCase().contains(q) || p.projectCode.toLowerCase().contains(q) || p.sector.toLowerCase().contains(q)).toList();
+          if (filtered.isEmpty) return EmptyGlass(icon: Icons.folder_open_rounded, title: q.isEmpty ? _s(context, 'Aucun projet', 'No projects') : _s(context, 'Aucun résultat', 'No results'), subtitle: _s(context, 'Créez un projet pour démarrer.', 'Create a project to begin.'), actionLabel: q.isEmpty ? _s(context, 'Créer un projet', 'Create a project') : null, onAction: q.isEmpty ? onCreate : null);
+          return Column(children: filtered.take(6).map((p) {
             final progress = p.progress.clamp(0.0, 1.0);
             final name = _Sanitizer.text(p.name, maxLength: _kMaxName);
             final code = _Sanitizer.text(p.projectCode, maxLength: _kMaxCode);
