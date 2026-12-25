@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
-import 'package:thix_id/core/media/thix_media_optimizer.dart';
+import 'package:sona_ai/core/media/thix_media_optimizer.dart';
 
 // ============================================================================
 // MODELES

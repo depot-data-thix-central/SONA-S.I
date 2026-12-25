@@ -2,7 +2,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:typed_data';
-import 'package:thix_id/presentation/thix_market/models/supermarket_models.dart';
+import 'package:sona_ai/presentation/thix_market/models/supermarket_models.dart';
 
 class SupermarketService {
   final _client = Supabase.instance.client;

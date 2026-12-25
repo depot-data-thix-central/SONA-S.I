@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // ✅ Design System THIX v1
-import 'package:thix_id/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
 
 // 🌟 Ton vrai service IA
 import '../../services/ai/ai_service.dart'; 

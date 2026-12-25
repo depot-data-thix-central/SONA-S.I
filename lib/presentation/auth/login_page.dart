@@ -34,16 +34,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
-import 'package:thix_id/auth/auth_controller.dart' as legacy_auth show AuthController;
-import 'package:thix_id/auth/supabase_auth_manager.dart'
+import 'package:sona_ai/auth/auth_controller.dart' as legacy_auth show AuthController;
+import 'package:sona_ai/auth/supabase_auth_manager.dart'
     show AuthException, AuthErrorCode;
-import 'package:thix_id/core/security/security_reporter.dart';
-import 'package:thix_id/core/theme/thix_design_policy.dart';
-import 'package:thix_id/features/auth/presentation/providers/auth_controller.dart';
-import 'package:thix_id/l10n/app_localizations.dart';
-import 'package:thix_id/models/account_type.dart';
-import 'package:thix_id/models/app_user.dart';
-import 'package:thix_id/nav.dart';
+import 'package:sona_ai/core/security/security_reporter.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/features/auth/presentation/providers/auth_controller.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
+import 'package:sona_ai/models/account_type.dart';
+import 'package:sona_ai/models/app_user.dart';
+import 'package:sona_ai/nav.dart';
 
 // ════════════════════════════════════════════════════════════════════════════
 // CONSTANTS — UX-first (les protections serveur restent strictes)

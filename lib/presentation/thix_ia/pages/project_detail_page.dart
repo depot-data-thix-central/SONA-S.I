@@ -7,12 +7,13 @@
 // • Sécurité : sanitization des entrées, throttling, HapticFeedback
 
 import 'package:flutter/foundation.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:thix_id/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
 
 import '../core/constants/thix_ia_routes.dart';
 import '../models/thix_project.dart';

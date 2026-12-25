@@ -2,7 +2,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart'; // ✅ AJOUTÉ pour régler l'erreur debugPrint
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 import '../models/sos_models.dart';
 
 class SosService {

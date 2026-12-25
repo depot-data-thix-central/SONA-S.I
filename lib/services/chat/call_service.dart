@@ -26,9 +26,9 @@ import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:screen_protector/screen_protector.dart';
 
-import 'package:thix_id/models/chat/call_status.dart';
-import 'package:thix_id/services/chat/call_foreground_service.dart';
-import 'package:thix_id/services/chat/call_token_service.dart';
+import 'package:sona_ai/models/chat/call_status.dart';
+import 'package:sona_ai/services/chat/call_foreground_service.dart';
+import 'package:sona_ai/services/chat/call_token_service.dart';
 
 // ============================================================================
 // CONSTANTS

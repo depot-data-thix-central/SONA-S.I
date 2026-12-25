@@ -14,10 +14,10 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/models/app_user.dart';
-import 'package:thix_id/models/thix_profile.dart';
-import 'package:thix_id/services/supabase_safe_write.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
+import 'package:sona_ai/models/app_user.dart';
+import 'package:sona_ai/models/thix_profile.dart';
+import 'package:sona_ai/services/supabase_safe_write.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 
 class ProfileService {
   static const String table = 'profiles';

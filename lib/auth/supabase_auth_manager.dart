@@ -26,15 +26,15 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 import 'package:supabase_flutter/supabase_flutter.dart' as sup show AuthException;
 
-import 'package:thix_id/auth/auth_manager.dart';
-import 'package:thix_id/models/app_user.dart';
-import 'package:thix_id/models/thix_profile.dart';
-import 'package:thix_id/services/profile_service.dart';
-import 'package:thix_id/services/push_notification_service.dart';
-import 'package:thix_id/services/session_snapshot.dart'; // ✅ FIX SESSION
-import 'package:thix_id/services/supabase_safe_write.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
-import 'package:thix_id/models/account_type.dart';
+import 'package:sona_ai/auth/auth_manager.dart';
+import 'package:sona_ai/models/app_user.dart';
+import 'package:sona_ai/models/thix_profile.dart';
+import 'package:sona_ai/services/profile_service.dart';
+import 'package:sona_ai/services/push_notification_service.dart';
+import 'package:sona_ai/services/session_snapshot.dart'; // ✅ FIX SESSION
+import 'package:sona_ai/services/supabase_safe_write.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
+import 'package:sona_ai/models/account_type.dart';
 
 // ============================================================================
 // CONSTANTS

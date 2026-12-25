@@ -41,8 +41,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:thix_id/auth/auth_controller.dart';
-import 'package:thix_id/services/notification_counters_service.dart';
+import 'package:sona_ai/auth/auth_controller.dart';
+import 'package:sona_ai/services/notification_counters_service.dart';
 
 part 'notification_counters_provider.g.dart';
 

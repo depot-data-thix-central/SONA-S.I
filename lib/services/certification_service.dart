@@ -1,7 +1,7 @@
 // lib/services/certification_service.dart
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/models/certification_tier.dart';
+import 'package:sona_ai/models/certification_tier.dart';
 
 class CertificationInfo {
   final CertificationTier tier;

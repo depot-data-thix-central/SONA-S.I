@@ -1,5 +1,5 @@
 // lib/services/module_notifications.dart
-import 'package:thix_id/services/notification_service.dart';
+import 'package:sona_ai/services/notification_service.dart';
 
 /// Point d'entrée unique pour créer des notifications depuis n'importe
 /// quel module THIX ID. Chaque méthode encapsule le bon `type` (aligné

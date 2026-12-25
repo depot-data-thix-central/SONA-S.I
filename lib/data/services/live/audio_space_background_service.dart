@@ -18,7 +18,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'package:thix_id/services/chat/call_foreground_service.dart';
+import 'package:sona_ai/services/chat/call_foreground_service.dart';
 
 enum BackgroundServiceStatus { idle, active, background, error }
 

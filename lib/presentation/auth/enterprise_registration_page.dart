@@ -8,13 +8,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../theme.dart';
 import '../../nav.dart';
 
-import 'package:thix_id/auth/auth_controller.dart';
-import 'package:thix_id/auth/auth_manager.dart';
-import 'package:thix_id/models/app_user.dart';
-import 'package:thix_id/services/profile_service.dart';
-import 'package:thix_id/services/profile_photo_service.dart';
-import 'package:thix_id/services/platform_file_from_path_stub.dart'
-    if (dart.library.io) 'package:thix_id/services/platform_file_from_path_io.dart';
+import 'package:sona_ai/auth/auth_controller.dart';
+import 'package:sona_ai/auth/auth_manager.dart';
+import 'package:sona_ai/models/app_user.dart';
+import 'package:sona_ai/services/profile_service.dart';
+import 'package:sona_ai/services/profile_photo_service.dart';
+import 'package:sona_ai/services/platform_file_from_path_stub.dart'
+    if (dart.library.io) 'package:sona_ai/services/platform_file_from_path_io.dart';
 
 class FormLabel extends StatelessWidget {
   final String label;

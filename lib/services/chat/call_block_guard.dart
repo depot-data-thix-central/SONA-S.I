@@ -20,9 +20,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:thix_id/models/chat/chat_conversation.dart';
-import 'package:thix_id/services/chat/call_block_service.dart';
-import 'package:thix_id/services/chat/chat_service.dart';
+import 'package:sona_ai/models/chat/chat_conversation.dart';
+import 'package:sona_ai/services/chat/call_block_service.dart';
+import 'package:sona_ai/services/chat/chat_service.dart';
 
 @immutable
 class CallBlockStatus {

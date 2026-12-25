@@ -2,8 +2,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:meta/meta.dart';
 
-import 'package:thix_id/auth/supabase_auth_manager.dart' show AuthException, AuthErrorCode;
-import 'package:thix_id/models/app_user.dart';
+import 'package:sona_ai/auth/supabase_auth_manager.dart' show AuthException, AuthErrorCode;
+import 'package:sona_ai/models/app_user.dart';
 
 // ============================================================================
 // DATA CLASSES

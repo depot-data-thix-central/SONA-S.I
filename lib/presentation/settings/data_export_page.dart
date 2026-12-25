@@ -7,8 +7,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:thix_id/l10n/app_localizations.dart';
-import 'package:thix_id/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
 
 class DataExportPage extends StatefulWidget {
   const DataExportPage({super.key});

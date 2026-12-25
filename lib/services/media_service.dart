@@ -12,8 +12,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
-import 'package:thix_id/models/media_content.dart';
-import 'package:thix_id/services/storage_service.dart'; // ✅ R2 via upload-proxy
+import 'package:sona_ai/models/media_content.dart';
+import 'package:sona_ai/services/storage_service.dart'; // ✅ R2 via upload-proxy
 
 // ============================================================================
 // TYPES & CALLBACKS

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:thix_id/models/comment.dart';
-import 'package:thix_id/features/network/data/network_service_provider.dart';
+import 'package:sona_ai/models/comment.dart';
+import 'package:sona_ai/features/network/data/network_service_provider.dart';
 
 final commentsProvider = AsyncNotifierProviderFamily<Comments, List<Comment>, String>(Comments.new);
 

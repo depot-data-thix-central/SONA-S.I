@@ -1,10 +1,10 @@
 // lib/services/certification_payment_service.dart
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/models/certification_tier.dart';
-import 'package:thix_id/models/serdipay_transaction.dart';
-import 'package:thix_id/services/bcc_exchange_rate_service.dart';
-import 'package:thix_id/services/serdipay_service.dart';
+import 'package:sona_ai/models/certification_tier.dart';
+import 'package:sona_ai/models/serdipay_transaction.dart';
+import 'package:sona_ai/services/bcc_exchange_rate_service.dart';
+import 'package:sona_ai/services/serdipay_service.dart';
 
 class CertificationPaymentResult {
   final bool success;

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/l10n/app_localizations.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
 import '../../theme.dart';
 
 class PolicyViewerPage extends StatefulWidget {

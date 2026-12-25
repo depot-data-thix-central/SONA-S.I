@@ -11,8 +11,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:thix_id/data/models/live/audio_space_model.dart';
-import 'package:thix_id/data/services/live/audio_space_manager.dart';
+import 'package:sona_ai/data/models/live/audio_space_model.dart';
+import 'package:sona_ai/data/services/live/audio_space_manager.dart';
 
 class AudioSpaceController extends StateNotifier<AudioSpaceManagerState> {
   AudioSpaceController() : super(AudioSpaceManager.instance.state) {

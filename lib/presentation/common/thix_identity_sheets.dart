@@ -17,11 +17,11 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nfc_manager/nfc_manager.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:thix_id/nav.dart';
-import 'package:thix_id/services/document_service.dart';
-import 'package:thix_id/services/profile_service.dart';
-import 'package:thix_id/services/thix_id_service.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
+import 'package:sona_ai/nav.dart';
+import 'package:sona_ai/services/document_service.dart';
+import 'package:sona_ai/services/profile_service.dart';
+import 'package:sona_ai/services/thix_id_service.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 
 import '../../theme.dart';
 

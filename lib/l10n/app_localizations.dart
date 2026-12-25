@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
 
 /// Système de localisation THIX — "All in One"
 /// Supporte les substitutions de paramètres : {0}, {1} et la pluralisation

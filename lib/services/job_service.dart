@@ -5,10 +5,10 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/models/job_application.dart';
-import 'package:thix_id/models/job_posting.dart';
-import 'package:thix_id/openai/openai_config.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
+import 'package:sona_ai/models/job_application.dart';
+import 'package:sona_ai/models/job_posting.dart';
+import 'package:sona_ai/openai/openai_config.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 
 class JobService {
   static const String table = 'thix_job_offers';

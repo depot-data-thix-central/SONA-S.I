@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:thix_id/services/document_service.dart';
-import 'package:thix_id/services/external_link_service.dart';
-import 'package:thix_id/theme.dart';
+import 'package:sona_ai/services/document_service.dart';
+import 'package:sona_ai/services/external_link_service.dart';
+import 'package:sona_ai/theme.dart';
 
 /// Small preview chip used after an upload succeeds.
 ///

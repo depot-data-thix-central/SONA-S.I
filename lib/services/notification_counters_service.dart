@@ -4,8 +4,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:app_badge_plus/app_badge_plus.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
-import 'package:thix_id/services/notifications/app_badge_sync_service.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
+import 'package:sona_ai/services/notifications/app_badge_sync_service.dart';
 
 // ============================================================================
 // CONSTANTS

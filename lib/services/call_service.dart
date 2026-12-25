@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 
 class ThixCall {
   final String id;

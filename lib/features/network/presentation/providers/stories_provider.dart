@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/models/network_story.dart';
+import 'package:sona_ai/models/network_story.dart';
 
 // Stream temps réel mais filtré à tes connexions seulement
 final activeStoriesProvider = StreamProvider<List<NetworkStory>>((ref) async* {

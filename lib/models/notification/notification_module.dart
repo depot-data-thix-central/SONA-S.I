@@ -14,7 +14,7 @@
 //   - Compter par module : module.count(notifications)
 // ═══════════════════════════════════════════════════════════════════════════
 
-import 'package:thix_id/models/notification/app_notification.dart';
+import 'package:sona_ai/models/notification/app_notification.dart';
 
 /// Modules THIX ID pouvant recevoir des notifications, avec leur
 /// correspondance vers les valeurs de la colonne `type` de la table

@@ -3,9 +3,9 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/models/opportunity_application.dart';
-import 'package:thix_id/models/opportunity_item.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
+import 'package:sona_ai/models/opportunity_application.dart';
+import 'package:sona_ai/models/opportunity_item.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 
 /// 🎯 Service opportunités : CRUD + cache local + upload image
 class OpportunityService {

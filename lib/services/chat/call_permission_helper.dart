@@ -18,9 +18,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import 'package:thix_id/core/theme/thix_design_policy.dart';
-import 'package:thix_id/l10n/app_localizations.dart';
-import 'package:thix_id/models/chat/call_status.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
+import 'package:sona_ai/models/chat/call_status.dart';
 
 // ============================================================================
 // CONSTANTS

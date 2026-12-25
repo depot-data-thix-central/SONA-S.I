@@ -1,7 +1,7 @@
 // lib/presentation/settings/admin_policy_manager_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/l10n/app_localizations.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
 import '../../theme.dart';
 
 class AdminPolicyManagerPage extends StatefulWidget {

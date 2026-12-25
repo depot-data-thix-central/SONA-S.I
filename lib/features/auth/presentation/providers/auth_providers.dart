@@ -1,6 +1,6 @@
 // lib/features/auth/presentation/providers/auth_providers.dart
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:thix_id/models/app_user.dart';
+import 'package:sona_ai/models/app_user.dart';
 import '../../data/auth_repository.dart';
 
 part 'auth_providers.g.dart';

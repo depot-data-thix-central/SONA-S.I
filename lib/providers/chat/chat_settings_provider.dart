@@ -4,10 +4,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'; // Ajouté pour debugPrint
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/providers/chat/chat_settings_provider.dart';
-import 'package:thix_id/models/chat/chat_user.dart';
-import 'package:thix_id/models/chat/chat_settings.dart';
-import 'package:thix_id/services/chat/chat_settings_service.dart';
+import 'package:sona_ai/providers/chat/chat_settings_provider.dart';
+import 'package:sona_ai/models/chat/chat_user.dart';
+import 'package:sona_ai/models/chat/chat_settings.dart';
+import 'package:sona_ai/services/chat/chat_settings_service.dart';
 
 // ============================================================================
 // CONSTANTS

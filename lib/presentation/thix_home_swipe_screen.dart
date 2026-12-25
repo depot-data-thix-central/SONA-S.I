@@ -17,8 +17,8 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:thix_id/core/theme/thix_design_policy.dart';
-import 'package:thix_id/l10n/app_localizations.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
 
 import 'thix_sos/thix_sos_screen.dart';
 import 'thix_recherche/thix_recherche_screen.dart';

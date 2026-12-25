@@ -23,8 +23,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:thix_id/core/theme/thix_design_policy.dart';
-import 'package:thix_id/data/models/live/audio_space_model.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/data/models/live/audio_space_model.dart';
 
 // ════════════════════════════════════════════════════════════════════════
 // PLATEFORMES DE PARTAGE

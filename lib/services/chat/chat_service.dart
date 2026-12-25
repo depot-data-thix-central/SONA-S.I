@@ -7,11 +7,11 @@ import 'package:realtime_client/realtime_client.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:thix_id/models/chat/chat_conversation.dart';
-import 'package:thix_id/models/chat/chat_message.dart';
-import 'package:thix_id/models/chat/group_info.dart';
-import 'package:thix_id/models/chat/user_status.dart';
-import 'package:thix_id/services/storage_service.dart'; // ✅ R2 via upload-proxy + r2-sign
+import 'package:sona_ai/models/chat/chat_conversation.dart';
+import 'package:sona_ai/models/chat/chat_message.dart';
+import 'package:sona_ai/models/chat/group_info.dart';
+import 'package:sona_ai/models/chat/user_status.dart';
+import 'package:sona_ai/services/storage_service.dart'; // ✅ R2 via upload-proxy + r2-sign
 
 // ============================================================================
 // CONSTANTS

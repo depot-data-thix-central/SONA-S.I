@@ -16,7 +16,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:thix_id/services/push_notification_service.dart';
+import 'package:sona_ai/services/push_notification_service.dart';
 
 /// Wrapper déprécié autour de PushNotificationService pour compatibilité.
 /// Préférez directement PushNotificationService.instance.

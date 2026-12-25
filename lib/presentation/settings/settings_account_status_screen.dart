@@ -5,12 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:thix_id/auth/auth_controller.dart';
-import 'package:thix_id/l10n/app_localizations.dart';
-import 'package:thix_id/models/app_user.dart';
-import 'package:thix_id/models/account_type.dart';
-import 'package:thix_id/nav.dart';
-import 'package:thix_id/theme.dart';
+import 'package:sona_ai/auth/auth_controller.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
+import 'package:sona_ai/models/app_user.dart';
+import 'package:sona_ai/models/account_type.dart';
+import 'package:sona_ai/nav.dart';
+import 'package:sona_ai/theme.dart';
 
 /// Page unique qui s'affiche quand le compte n'est pas actif.
 /// Gère 2 états :

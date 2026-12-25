@@ -11,7 +11,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import 'package:flutter/material.dart';
-import 'package:thix_id/services/notifications/notification_catalog.dart';
+import 'package:sona_ai/services/notifications/notification_catalog.dart';
 
 class AppNotification {
   // ── Identité ──

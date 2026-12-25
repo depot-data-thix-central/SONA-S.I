@@ -16,7 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:thix_id/firebase_options.dart'; // ✅ AJOUTÉ : config Firebase iOS/Android
+import 'package:sona_ai/firebase_options.dart'; // ✅ AJOUTÉ : config Firebase iOS/Android
 
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:flutter_callkit_incoming/entities/call_event.dart';
@@ -27,9 +27,9 @@ import 'package:flutter_callkit_incoming/entities/ios_params.dart';
 import 'package:flutter_app_badger/flutter_app_badger.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:thix_id/services/chat/call_handled_registry.dart';
-import 'package:thix_id/services/local_notification_service.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
+import 'package:sona_ai/services/chat/call_handled_registry.dart';
+import 'package:sona_ai/services/local_notification_service.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 
 // ============================================================================
 // CONSTANTS

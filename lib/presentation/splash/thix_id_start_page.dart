@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:thix_id/nav.dart';
+import 'package:sona_ai/nav.dart';
 
 class ThixIdStartPage extends StatefulWidget {
   const ThixIdStartPage({super.key});

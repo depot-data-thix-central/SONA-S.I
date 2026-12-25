@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'package:thix_id/theme.dart';
+import 'package:sona_ai/theme.dart';
 
 /// A read-only text field that opens a calendar (`showDatePicker`) and writes
 /// the selected date in ISO format: `YYYY-MM-DD`.

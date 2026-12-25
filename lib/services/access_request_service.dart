@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 import 'dart:async';
-import 'package:thix_id/services/supabase_safe_write.dart';
+import 'package:sona_ai/services/supabase_safe_write.dart';
 
 enum AccessRequestStatus { none, pending, approved, rejected }
 

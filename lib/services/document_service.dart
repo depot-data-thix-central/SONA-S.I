@@ -4,9 +4,9 @@ import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
-import 'package:thix_id/services/platform_file_from_path_stub.dart'
-    if (dart.library.io) 'package:thix_id/services/platform_file_from_path_io.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
+import 'package:sona_ai/services/platform_file_from_path_stub.dart'
+    if (dart.library.io) 'package:sona_ai/services/platform_file_from_path_io.dart';
 
 class DocumentService {
   static const String table = 'documents';

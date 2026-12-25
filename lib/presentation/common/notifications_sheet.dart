@@ -10,15 +10,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:thix_id/auth/auth_controller.dart';
-import 'package:thix_id/core/theme/thix_design_policy.dart';
-import 'package:thix_id/l10n/app_localizations.dart';
-import 'package:thix_id/l10n/i18n_service.dart';
-import 'package:thix_id/nav.dart';
-import 'package:thix_id/services/access_request_service.dart';
-import 'package:thix_id/services/notification_counters_service.dart';
-import 'package:thix_id/services/notification_service.dart';
-import 'package:thix_id/services/profile_service.dart';
+import 'package:sona_ai/auth/auth_controller.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
+import 'package:sona_ai/l10n/i18n_service.dart';
+import 'package:sona_ai/nav.dart';
+import 'package:sona_ai/services/access_request_service.dart';
+import 'package:sona_ai/services/notification_counters_service.dart';
+import 'package:sona_ai/services/notification_service.dart';
+import 'package:sona_ai/services/profile_service.dart';
 
 // ============================================================================
 // CONSTANTS

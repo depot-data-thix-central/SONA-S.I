@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:thix_id/models/thix_profile.dart';
+import 'package:sona_ai/models/thix_profile.dart';
 
 /// Local cache + outbox for profile data.
 ///

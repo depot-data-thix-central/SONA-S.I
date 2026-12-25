@@ -7,7 +7,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:thix_id/services/network_service.dart';
+import 'package:sona_ai/services/network_service.dart';
 
 /// Provider global pour le client Supabase.
 ///

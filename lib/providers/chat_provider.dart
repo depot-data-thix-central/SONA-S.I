@@ -2,12 +2,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 // === SERVICES ===
-import 'package:thix_id/services/chat/chat_service.dart';
+import 'package:sona_ai/services/chat/chat_service.dart';
 
 // === MODÈLES (UNIFIÉS) ===
-import 'package:thix_id/models/chat/chat_conversation.dart';
-import 'package:thix_id/models/chat/chat_message.dart';
-import 'package:thix_id/models/chat/user_status.dart';
+import 'package:sona_ai/models/chat/chat_conversation.dart';
+import 'package:sona_ai/models/chat/chat_message.dart';
+import 'package:sona_ai/models/chat/user_status.dart';
 
 class ChatProvider extends ChangeNotifier {
   final ChatService _chatService;

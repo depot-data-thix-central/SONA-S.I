@@ -12,7 +12,7 @@
 //   - Ce fichier maintient la compatibilité avec les imports existants
 //
 // Usage :
-//   import 'package:thix_id/services/chat/call_media_service.dart';
+//   import 'package:sona_ai/services/chat/call_media_service.dart';
 //   final service = CallMediaService();
 // ============================================================================
 

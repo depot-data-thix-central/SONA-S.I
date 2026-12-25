@@ -10,17 +10,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:thix_id/auth/auth_manager.dart' show AuthManager, PhoneAuthSession, ProfileDraft;
-import 'package:thix_id/auth/supabase_auth_manager.dart' show SupabaseAuthManager, AuthException, AuthErrorCode;
-import 'package:thix_id/auth/auth_manager.dart';
-import 'package:thix_id/auth/supabase_auth_manager.dart';
-import 'package:thix_id/models/app_user.dart';
-import 'package:thix_id/models/account_type.dart';
-import 'package:thix_id/services/profile_service.dart';
-import 'package:thix_id/services/session_snapshot.dart'; // ✅ NOUVEAU
-import 'package:thix_id/supabase/supabase_config.dart';     // ✅ NOUVEAU
+import 'package:sona_ai/auth/auth_manager.dart' show AuthManager, PhoneAuthSession, ProfileDraft;
+import 'package:sona_ai/auth/supabase_auth_manager.dart' show SupabaseAuthManager, AuthException, AuthErrorCode;
+import 'package:sona_ai/auth/auth_manager.dart';
+import 'package:sona_ai/auth/supabase_auth_manager.dart';
+import 'package:sona_ai/models/app_user.dart';
+import 'package:sona_ai/models/account_type.dart';
+import 'package:sona_ai/services/profile_service.dart';
+import 'package:sona_ai/services/session_snapshot.dart'; // ✅ NOUVEAU
+import 'package:sona_ai/supabase/supabase_config.dart';     // ✅ NOUVEAU
 
-import 'package:thix_id/data/offline/chat_offline_cache.dart';
+import 'package:sona_ai/data/offline/chat_offline_cache.dart';
 
 // ============================================================================
 // PARTIE 1 : Legacy ChangeNotifier (utilisé par main.dart et app_router)

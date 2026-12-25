@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:html/parser.dart' as html_parser;
 
-import 'package:thix_id/data/models/live/live_model.dart';
+import 'package:sona_ai/data/models/live/live_model.dart';
 
 // ============================================================================
 // CONSTANTES

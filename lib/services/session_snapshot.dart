@@ -12,7 +12,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:thix_id/models/app_user.dart';
+import 'package:sona_ai/models/app_user.dart';
 
 class SessionSnapshot {
   static const String _boxName = 'thix_session_v1';

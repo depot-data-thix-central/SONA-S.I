@@ -3,8 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
-import 'package:thix_id/l10n/app_localizations.dart';
-import 'package:thix_id/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
 
 class ActivityLogPage extends StatefulWidget {
   const ActivityLogPage({super.key});

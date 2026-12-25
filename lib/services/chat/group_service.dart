@@ -15,7 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:thix_id/models/chat/group_info.dart';
+import 'package:sona_ai/models/chat/group_info.dart';
 
 // ============================================================================
 // CONSTANTS

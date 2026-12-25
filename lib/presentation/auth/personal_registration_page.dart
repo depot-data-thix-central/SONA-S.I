@@ -26,13 +26,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:zxcvbn/zxcvbn.dart';
-import 'package:thix_id/auth/auth_controller.dart' as legacy_auth show AuthController;
-import 'package:thix_id/core/theme/thix_design_policy.dart';
-import 'package:thix_id/features/auth/presentation/providers/auth_controller.dart';
-import 'package:thix_id/l10n/app_localizations.dart';
-import 'package:thix_id/nav.dart';
-import 'package:thix_id/presentation/settings/policy_viewer_page.dart';
-import 'package:thix_id/services/supabase_safe_write.dart';
+import 'package:sona_ai/auth/auth_controller.dart' as legacy_auth show AuthController;
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/features/auth/presentation/providers/auth_controller.dart';
+import 'package:sona_ai/l10n/app_localizations.dart';
+import 'package:sona_ai/nav.dart';
+import 'package:sona_ai/presentation/settings/policy_viewer_page.dart';
+import 'package:sona_ai/services/supabase_safe_write.dart';
 
 // ============================================================================
 // DRAPEAUX LUS PAR LE ROUTEUR (app_router.dart)

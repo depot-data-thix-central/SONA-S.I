@@ -20,10 +20,10 @@ import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:thix_id/data/models/live/audio_space_model.dart';
-import 'package:thix_id/data/services/live/audio_space_background_service.dart';
-import 'package:thix_id/data/services/live/audio_space_service.dart';
-import 'package:thix_id/data/services/live/live_service.dart';
+import 'package:sona_ai/data/models/live/audio_space_model.dart';
+import 'package:sona_ai/data/services/live/audio_space_background_service.dart';
+import 'package:sona_ai/data/services/live/audio_space_service.dart';
+import 'package:sona_ai/data/services/live/live_service.dart';
 
 const Duration _kPollInterval = Duration(seconds: 6);
 const int _kMaxAudioAttempts = 8;

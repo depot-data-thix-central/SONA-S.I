@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/services/verification_status.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
+import 'package:sona_ai/services/verification_status.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
 
 @immutable
 class VerificationQueueItem {

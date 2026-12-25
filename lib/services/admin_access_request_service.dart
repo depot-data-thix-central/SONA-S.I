@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/supabase/supabase_config.dart';
-import 'package:thix_id/services/admin_audit_service.dart';
+import 'package:sona_ai/supabase/supabase_config.dart';
+import 'package:sona_ai/services/admin_audit_service.dart';
 
 /// Admin onboarding: requests for admin portal access.
 ///

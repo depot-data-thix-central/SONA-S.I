@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:thix_id/models/network_post.dart';
-import 'package:thix_id/features/network/data/network_service_provider.dart';
+import 'package:sona_ai/models/network_post.dart';
+import 'package:sona_ai/features/network/data/network_service_provider.dart';
 
 /// Provider famille autoDispose = 1 provider par postId = scale millions
 /// Chaque PostCard ne rebuild que lui-même

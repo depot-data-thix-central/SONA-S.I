@@ -1,6 +1,6 @@
 // lib/models/post.dart
 
-import 'package:thix_id/models/post_media.dart';
+import 'package:sona_ai/models/post_media.dart';
 
 class Post {
   final String id;

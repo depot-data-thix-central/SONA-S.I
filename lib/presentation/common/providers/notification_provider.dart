@@ -38,10 +38,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:thix_id/auth/auth_controller.dart';
-import 'package:thix_id/models/notification/app_notification.dart';
-import 'package:thix_id/models/notification/notification_module.dart';
-import 'package:thix_id/services/notification_service.dart';
+import 'package:sona_ai/auth/auth_controller.dart';
+import 'package:sona_ai/models/notification/app_notification.dart';
+import 'package:sona_ai/models/notification/notification_module.dart';
+import 'package:sona_ai/services/notification_service.dart';
 
 part 'notification_provider.g.dart';
 

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:thix_id/models/app_user.dart';
+import 'package:sona_ai/models/app_user.dart';
 
 class LocalUserStore {
   static const _kUsers = 'thix_users_v1';

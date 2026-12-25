@@ -22,7 +22,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:thix_id/models/network_post.dart';
+import 'package:sona_ai/models/network_post.dart';
 
 // ============================================================================
 // LOGGING

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:thix_id/core/theme/thix_design_policy.dart';
+import 'package:sona_ai/core/theme/thix_design_policy.dart';
 
 /// ============================================================================
 /// THIX LEGACY THEME BRIDGE

@@ -1,6 +1,6 @@
 // lib/services/live_shopping_service.dart
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:thix_id/presentation/thix_market/models/live_shopping_models.dart';
+import 'package:sona_ai/presentation/thix_market/models/live_shopping_models.dart';
 
 class LiveShoppingService {
   final _client = Supabase.instance.client;

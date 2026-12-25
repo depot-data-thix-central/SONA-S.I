@@ -6,7 +6,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:thix_id/models/serdipay_transaction.dart';
+import 'package:sona_ai/models/serdipay_transaction.dart';
 
 /// Résultat d'une initiation de paiement
 class SerdipayPaymentResult {
