@@ -16,6 +16,11 @@ Future<void> main() async {
   if (_url.isNotEmpty && _key.isNotEmpty) {
     await Supabase.initialize(url: _url, anonKey: _key);
   }
+  ErrorWidget.builder = (d) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Material(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Text('${d.exception}\n\n${d.stack}'))));
   runApp(const ProviderScope(child: SonaApp()));
 }
 
