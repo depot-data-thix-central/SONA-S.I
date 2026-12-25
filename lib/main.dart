@@ -1,108 +1,77 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/thix_design_policy.dart';
-import 'presentation/thix_ia/core/constants/thix_ia_routes.dart';
-import 'presentation/thix_ia/pages/thix_ia_home_page.dart';
+import 'presentation/auth/sona_auth_page.dart';
+import 'presentation/thix_ia/thix_ia_routes.dart';
 
-const String _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-const String _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+const _url = String.fromEnvironment('SUPABASE_URL');
+const _key = String.fromEnvironment('SUPABASE_ANON_KEY');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  if (_supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty) {
-    await Supabase.initialize(
-      url: _supabaseUrl,
-      anonKey: _supabaseAnonKey,
-    );
+  if (_url.isNotEmpty && _key.isNotEmpty) {
+    await Supabase.initialize(url: _url, anonKey: _key);
   }
-
-  runApp(const ProviderScope(child: SonaAiApp()));
+  runApp(const ProviderScope(child: SonaApp()));
 }
 
-class SonaAiApp extends StatelessWidget {
-  const SonaAiApp({super.key});
+/// Rafraîchit le routeur à chaque login/logout.
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh() {
+    _sub = Supabase.instance.client.auth.onAuthStateChange.listen((_) => notifyListeners());
+  }
+  late final StreamSubscription _sub;
+  @override
+  void dispose() { _sub.cancel(); super.dispose(); }
+}
 
-  static final GoRouter _router = GoRouter(
-    initialLocation: '/',
+class SonaApp extends StatefulWidget {
+  const SonaApp({super.key});
+  @override
+  State<SonaApp> createState() => _SonaAppState();
+}
+
+class _SonaAppState extends State<SonaApp> {
+  late final _refresh = _AuthRefresh();
+  late final GoRouter _router = GoRouter(
+    initialLocation: '/thix-ia',
+    refreshListenable: _refresh,
+    redirect: (context, state) {
+      final loggedIn = Supabase.instance.client.auth.currentSession != null;
+      final loc = state.matchedLocation;
+      final onAuth = loc == '/login' || loc == '/register';
+      if (!loggedIn && !onAuth) {
+        return '/login?from=${Uri.encodeComponent(state.uri.toString())}';
+      }
+      if (loggedIn && onAuth) {
+        final from = state.uri.queryParameters['from'];
+        return (from != null && from.isNotEmpty) ? from : '/thix-ia';
+      }
+      return null;
+    },
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (_, __) => const ThixIaHomePage(),
-      ),
-      GoRoute(
-        path: ThixIARoutes.projects,
-        builder: (_, __) => const ThixIaHomePage(),
-      ),
-      GoRoute(
-        path: ThixIARoutes.createProject,
-        builder: (_, __) => const _GuestPlaceholderPage(
-          title: 'Nouveau projet',
-          message: 'Mode invité actif : la création de projet sera reliée après l’auth.',
-        ),
-      ),
-      GoRoute(
-        path: '/business/create',
-        builder: (_, __) => const _GuestPlaceholderPage(
-          title: 'Créer mon site',
-          message: 'Module THIX Portfolio en mode invité.',
-        ),
-      ),
-      GoRoute(
-        path: '/business/mine',
-        builder: (_, __) => const _GuestPlaceholderPage(
-          title: 'Mes sites',
-          message: 'Aucun site chargé en mode invité.',
-        ),
-      ),
+      GoRoute(path: '/login',    builder: (_, s) => const SonaAuthPage(mode: AuthMode.signIn)),
+      GoRoute(path: '/register', builder: (_, s) => const SonaAuthPage(mode: AuthMode.signUp)),
+      ...ThixIaRouter.routes,   // ✅ vraies pages : home, projects, create, detail, execution…
     ],
-    errorBuilder: (_, state) => _GuestPlaceholderPage(
-      title: 'Route non trouvée',
-      message: state.uri.toString(),
+    errorBuilder: (_, state) => Scaffold(
+      appBar: AppBar(title: const Text('SONA S.I')),
+      body: Center(child: Text('Route introuvable : ${state.uri}')),
     ),
   );
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'SONA S.I — Command Center',
-      debugShowCheckedModeBanner: false,
-      theme: ThixPolicy.lightTheme(),
-      darkTheme: ThixPolicy.darkTheme(),
-      routerConfig: _router,
-    );
-  }
-}
-
-class _GuestPlaceholderPage extends StatelessWidget {
-  const _GuestPlaceholderPage({required this.title, required this.message});
-
-  final String title;
-  final String message;
+  void dispose() { _refresh.dispose(); super.dispose(); }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(message, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => context.go('/'),
-                child: const Text('Retour au Command Center'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp.router(
+    title: 'SONA S.I',
+    debugShowCheckedModeBanner: false,
+    theme: ThixPolicy.lightTheme(),
+    routerConfig: _router,
+  );
 }
