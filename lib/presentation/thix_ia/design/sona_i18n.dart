@@ -3,13 +3,8 @@ import 'package:flutter/widgets.dart';
 class Tr {
   const Tr(this.fr, this.en, this.sw);
   final String fr, en, sw;
-
   String of(BuildContext context) =>
-      switch (Localizations.localeOf(context).languageCode) {
-        'fr' => fr,
-        'sw' => sw,
-        _ => en,
-      };
+      switch (Localizations.localeOf(context).languageCode) { 'fr' => fr, 'sw' => sw, _ => en };
 }
 
 abstract final class Sl {
@@ -31,4 +26,5 @@ abstract final class Sl {
   static const analyzing = Tr('Analyse en cours', 'Analyzing', 'Inachambuliwa');
   static const paused = Tr('En pause', 'Paused', 'Imesitishwa');
   static const archived = Tr('Archivé', 'Archived', 'Imehifadhiwa');
+  static const language = Tr('Langue', 'Language', 'Lugha');
 }
