@@ -892,11 +892,11 @@ class _SizingSheetState extends State<_SizingSheet> {
               Text('Résultat — estimation indicative', style: SonaGlass.display(size: 17)),
               const SizedBox(height: 12),
               Row(children: [
-                Expanded(child: KpiTile(value: f.format(r.tam), label: 'TAM', icon: Icons.public_rounded)),
+                Expanded(child: KpiTile(value: f.format(r.tam, tint: SonaGlass.blue), label: 'TAM', icon: Icons.public_rounded)),
                 const SizedBox(width: 8),
-                Expanded(child: KpiTile(value: f.format(r.sam), label: 'SAM', icon: Icons.filter_alt_rounded, tint: SonaGlass.blue)),
+                Expanded(child: KpiTile(value: f.format(r.sam, tint: SonaGlass.blue), label: 'SAM', icon: Icons.filter_alt_rounded, tint: SonaGlass.blue)),
                 const SizedBox(width: 8),
-                Expanded(child: KpiTile(value: f.format(r.som), label: 'SOM (3 ans)', icon: Icons.flag_rounded, tint: SonaGlass.success)),
+                Expanded(child: KpiTile(value: f.format(r.som, tint: SonaGlass.blue), label: 'SOM (3 ans)', icon: Icons.flag_rounded, tint: SonaGlass.success)),
               ]),
               const SizedBox(height: 14),
               Container(
