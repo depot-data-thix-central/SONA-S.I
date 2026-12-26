@@ -56,3 +56,11 @@ Widget tlTitle(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(2, 10, 0, 8),
       child: Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: TlUi.ink)),
     );
+
+
+class TestLabCreatePage extends StatelessWidget {
+  const TestLabCreatePage({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: Center(child: Text("Test Lab Create")));
+}
