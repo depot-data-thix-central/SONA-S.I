@@ -1,6 +1,10 @@
 
+
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'test_lab_core.dart';
 import 'test_lab_repository.dart';
@@ -13,7 +17,8 @@ class TestLabCreatePage extends ConsumerStatefulWidget {
       _TestLabCreatePageState();
 }
 
-class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
+class _TestLabCreatePageState
+    extends ConsumerState<TestLabCreatePage> {
   final _formKey = GlobalKey<FormState>();
 
   final _name = TextEditingController();
@@ -28,6 +33,12 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
   final _safety = TextEditingController();
   final _variantA = TextEditingController();
   final _variantB = TextEditingController();
+
+  final ImagePicker _imagePicker = ImagePicker();
+  final List<XFile> _photos = [];
+
+  static const int _maxPhotos = 6;
+  static const int _maxPhotoSize = 50 * 1024 * 1024;
 
   String _category = 'food';
   String _testType = 'remote';
@@ -72,7 +83,7 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
     final selected = await showDatePicker(
       context: context,
       initialDate: _endsOn ?? now.add(const Duration(days: 14)),
-      firstDate: now,
+      firstDate: DateTime(now.year, now.month, now.day),
       lastDate: DateTime(now.year + 3),
       helpText: 'Date de fin du test',
       cancelText: 'Annuler',
@@ -82,6 +93,206 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
     if (selected != null && mounted) {
       setState(() => _endsOn = selected);
     }
+  }
+
+  Future<void> _pickPhotos() async {
+    if (_loading) return;
+
+    if (_photos.length >= _maxPhotos) {
+      _message('Vous pouvez ajouter au maximum $_maxPhotos photos.');
+      return;
+    }
+
+    try {
+      final selected = await _imagePicker.pickMultiImage(
+        imageQuality: 85,
+      );
+
+      if (!mounted || selected.isEmpty) return;
+
+      final remaining = _maxPhotos - _photos.length;
+      final candidates = selected.take(remaining).toList();
+
+      final validPhotos = <XFile>[];
+
+      for (final photo in candidates) {
+        final extension = photo.name.split('.').last.toLowerCase();
+
+        if (!{'jpg', 'jpeg', 'png', 'webp'}.contains(extension)) {
+          continue;
+        }
+
+        final size = await photo.length();
+
+        if (size > _maxPhotoSize) {
+          _message('${photo.name} dépasse la limite de 50 Mo.');
+          continue;
+        }
+
+        validPhotos.add(photo);
+      }
+
+      if (!mounted) return;
+
+      setState(() => _photos.addAll(validPhotos));
+
+      if (selected.length > remaining) {
+        _message('Maximum de $_maxPhotos photos atteint.');
+      }
+
+      if (validPhotos.isEmpty && selected.isNotEmpty) {
+        _message('Aucune photo valide sélectionnée.');
+      }
+    } catch (e) {
+      if (mounted) {
+        _message('Impossible de sélectionner les photos : $e');
+      }
+    }
+  }
+
+  void _removePhoto(int index) {
+    if (_loading) return;
+    setState(() => _photos.removeAt(index));
+  }
+
+  Widget _photoPicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('Photos du produit (facultatif)'),
+
+        const Text(
+          'Présentez votre produit aux futurs testeurs avec des photos réelles.',
+          style: TextStyle(
+            color: TlUi.soft,
+            fontSize: 11.5,
+            height: 1.5,
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            ...List.generate(_photos.length, (index) {
+              final photo = _photos[index];
+
+              return Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(13),
+                    child: Image.file(
+                      File(photo.path),
+                      width: 96,
+                      height: 96,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 96,
+                        height: 96,
+                        color: const Color(0xFFF2F5F9),
+                        child: const Icon(Icons.broken_image_outlined),
+                      ),
+                    ),
+                  ),
+
+                  if (index == 0)
+                    Positioned(
+                      left: 4,
+                      bottom: 4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF173B69),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'Principale',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  if (!_loading)
+                    Positioned(
+                      right: 3,
+                      top: 3,
+                      child: GestureDetector(
+                        onTap: () => _removePhoto(index),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: Colors.black87,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.close,
+                            color: Colors.white,
+                            size: 15,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }),
+
+            if (_photos.length < _maxPhotos)
+              GestureDetector(
+                onTap: _loading ? null : _pickPhotos,
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF2F5F9),
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: const Color(0xFFCBD7E5),
+                    ),
+                  ),
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.add_photo_alternate_outlined,
+                        color: Color(0xFF315E8C),
+                        size: 27,
+                      ),
+                      SizedBox(height: 5),
+                      Text(
+                        'Ajouter',
+                        style: TextStyle(
+                          color: Color(0xFF315E8C),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+
+        const SizedBox(height: 8),
+
+        Text(
+          '${_photos.length}/$_maxPhotos photos sélectionnées • JPG, PNG, WEBP',
+          style: const TextStyle(
+            color: TlUi.soft,
+            fontSize: 10.5,
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> _submit() async {
@@ -96,7 +307,7 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
       return;
     }
 
-    if (_sensitive && _safety.text.trim().isEmpty) {
+    if (_sensitive && _safety.text.trim().length < 10) {
       _message(
         'Les informations de sécurité sont obligatoires pour cette catégorie.',
       );
@@ -105,9 +316,7 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
 
     if ((_hasVariantA && !_hasVariantB) ||
         (!_hasVariantA && _hasVariantB)) {
-      _message(
-        'Pour un test A/B, renseignez les deux versions.',
-      );
+      _message('Pour un test A/B, renseignez les deux versions.');
       return;
     }
 
@@ -119,6 +328,10 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
     }
 
     setState(() => _loading = true);
+
+    String? campaignId;
+    int uploaded = 0;
+    int failed = 0;
 
     try {
       final data = <String, dynamic>{
@@ -136,20 +349,35 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
         'ends_on': _endsOn!.toIso8601String().split('T').first,
         'reward': _reward.text.trim(),
         'safety_info': _safety.text.trim(),
-        'status': 'pending_review',
+        'status': 'recruiting',
         'variant_a': _hasAb ? _variantA.text.trim() : '',
         'variant_b': _hasAb ? _variantB.text.trim() : '',
       };
 
-      await _repo.create(data);
+      campaignId = await _repo.create(data);
+
+      for (final photo in _photos) {
+        try {
+          await _repo.upload(
+            '$campaignId/product',
+            photo,
+          );
+          uploaded++;
+        } catch (e) {
+          failed++;
+          debugPrint('Erreur chargement ${photo.name}: $e');
+        }
+      }
 
       if (!mounted) return;
 
+      final message = failed == 0
+          ? 'Campagne publiée avec succès. $uploaded photo(s) chargée(s).'
+          : 'Campagne publiée. $uploaded photo(s) chargée(s), $failed échec(s).';
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Votre campagne a été envoyée pour modération.',
-          ),
+        SnackBar(
+          content: Text(message),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -157,7 +385,14 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      _message('Erreur lors de la création : $e');
+
+      if (campaignId != null) {
+        _message(
+          'Campagne créée, mais une erreur est survenue : $e',
+        );
+      } else {
+        _message('Erreur lors de la création : $e');
+      }
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -183,7 +418,7 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _loading ? null : () => Navigator.of(context).pop(),
           icon: const Icon(
             Icons.arrow_back_rounded,
             color: TlUi.ink,
@@ -253,6 +488,8 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
                   maxLength: 1500,
                   validator: (v) => _required(v, 'La description'),
                 ),
+
+                _photoPicker(),
 
                 _label('Objectif du test *'),
                 _input(
@@ -328,7 +565,7 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
 
                 _label('Date de fin du test *'),
                 InkWell(
-                  onTap: _selectDate,
+                  onTap: _loading ? null : _selectDate,
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -543,7 +780,7 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
                           Icon(Icons.send_rounded, size: 19),
                           SizedBox(width: 10),
                           Text(
-                            'Soumettre ma campagne',
+                            'Publier ma campagne',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
@@ -557,8 +794,9 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
             const SizedBox(height: 12),
 
             const Text(
-              'Votre campagne sera examinée par SONA TEST LAB avant '
-              'son éventuelle publication.',
+              'Votre campagne sera immédiatement accessible aux testeurs. '
+              'SONA conserve la possibilité de contrôler et suspendre '
+              'les campagnes non conformes.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11,
@@ -819,7 +1057,7 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
     required ValueChanged<String?> onChanged,
   }) {
     return DropdownButtonFormField<String>(
-      value: value,
+      initialValue: value,
       isExpanded: true,
       decoration: InputDecoration(
         prefixIcon: Icon(icon, color: TlUi.soft, size: 19),
@@ -960,7 +1198,7 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
               ),
               SizedBox(width: 9),
               Text(
-                'Avant la soumission',
+                'Avant la publication',
                 style: TextStyle(
                   color: Color(0xFF173B69),
                   fontWeight: FontWeight.w800,
@@ -991,9 +1229,11 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
     if (value == null || value.trim().isEmpty) {
       return '$label est obligatoire.';
     }
+
     if (value.trim().length < 3) {
       return 'Veuillez fournir une information plus détaillée.';
     }
+
     return null;
   }
 
