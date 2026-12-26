@@ -816,4 +816,284 @@ class _Tile extends StatelessWidget {
   final _Mod m;
 
   @override
-  Widget build(Buil
+  Widget build(BuildContext context) => _Glass(
+        child: InkWell(
+          onTap: m.onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 86),
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Badge(
+                isLabelVisible: m.soon,
+                backgroundColor: _C.mist,
+                offset: const Offset(12, -5),
+                label: Text('Bientôt', style: _ts(7.5, c: _C.soft, w: FontWeight.w800, ls: 0.2)),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: m.color.withValues(alpha: 0.11),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(m.icon, size: 17, color: m.color),
+                ),
+              ),
+              const SizedBox(height: 7),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(m.title, style: _ts(12, w: FontWeight.w700), maxLines: 1),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                m.sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: _ts(10, c: _C.soft, h: 1.2),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _Glass extends StatelessWidget {
+  const _Glass({required this.child, this.padding = EdgeInsets.zero, this.blur = false});
+  final Widget child;
+  final EdgeInsets padding;
+  final bool blur;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(16);
+    Widget body = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: blur ? 0.6 : 0.78),
+        borderRadius: radius,
+        border: Border.all(color: Colors.white, width: 1.1),
+      ),
+      child: Material(type: MaterialType.transparency, child: child),
+    );
+    if (blur) body = BackdropFilter(filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20), child: body);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [BoxShadow(color: _C.iris.withValues(alpha: 0.07), blurRadius: 12, blurStyle: BlurStyle.outer)],
+      ),
+      child: ClipRRect(borderRadius: radius, child: body),
+    );
+  }
+}
+
+class _Halo extends StatelessWidget {
+  const _Halo(this.color, this.size);
+  final Color color;
+  final double size;
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: RepaintBoundary(
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(colors: [color.withValues(alpha: 0.12), color.withValues(alpha: 0)]),
+            ),
+          ),
+        ),
+      );
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.title, this.sub, this.badge, this.onTap, this.color = _C.iris, this.lines = 1});
+  final IconData icon;
+  final String title;
+  final String? sub, badge;
+  final VoidCallback? onTap;
+  final Color color;
+  final int lines;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: color.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(11)),
+              child: Icon(icon, size: 17, color: color),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: lines, overflow: TextOverflow.ellipsis, style: _ts(13.5, w: FontWeight.w600)),
+                if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: _ts(11.5, c: _C.soft, h: 1.3)),
+              ]),
+            ),
+            if (badge != null) Text(badge!, style: _ts(10.5, c: color, w: FontWeight.w700)),
+            if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 18, color: _C.soft),
+          ]),
+        ),
+      );
+}
+
+class _Btn extends StatelessWidget {
+  const _Btn(this.label, this.onTap, {this.outline = false, this.light = false});
+  final String label;
+  final VoidCallback onTap;
+  final bool outline;
+  final bool light;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = outline ? _C.ink : (light ? _C.iris : Colors.white);
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        height: 40,
+        decoration: BoxDecoration(
+          gradient: (!outline && !light) ? _C.grad : null,
+          color: outline ? Colors.white : (light ? _C.iris.withValues(alpha: 0.09) : null),
+          border: outline ? Border.all(color: _C.line, width: 1.1) : null,
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(13),
+          child: Center(
+            child: Text(label, maxLines: 1, style: _ts(13, c: fg, w: FontWeight.w700)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Sheet extends StatelessWidget {
+  const _Sheet({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Material(
+            color: Colors.white.withValues(alpha: 0.92),
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: _C.line, borderRadius: BorderRadius.circular(2)))),
+                  const SizedBox(height: 14),
+                  Text(title, style: _ts(16, w: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  ...children,
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+// ── Barre de navigation ──────────────────────────────────────────────────
+class _NavBar extends StatelessWidget {
+  const _NavBar({
+    required this.alertCount,
+    required this.onHome,
+    required this.onProjects,
+    required this.onCreate,
+    required this.onLab,
+    required this.onAlerts,
+  });
+  final int alertCount;
+  final VoidCallback onHome, onProjects, onCreate, onLab, onAlerts;
+
+  Widget _item(String label, Widget icon, VoidCallback onTap, {bool selected = false}) => Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 52,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected ? _C.iris.withValues(alpha: 0.10) : null,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: icon,
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, style: _ts(11, c: selected ? _C.iris : _C.ink, w: selected ? FontWeight.w700 : FontWeight.w500)),
+              ),
+            ]),
+          ),
+        ),
+      );
+
+  Icon _icon(IconData i, [Color c = _C.ink]) => Icon(i, size: 21, color: c);
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Material(
+            color: Colors.white.withValues(alpha: 0.82),
+            child: Container(
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: _C.line))),
+              child: SafeArea(
+                top: false,
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _C.maxW),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+                      child: Row(children: [
+                        _item(context.t('Accueil', 'Home', 'Nyumbani'), _icon(Icons.home_outlined, _C.iris), onHome, selected: true),
+                        _item(context.t('Projets', 'Projects', 'Miradi'), _icon(Icons.folder_outlined), onProjects),
+                        _item(
+                          context.t('Créer', 'Create', 'Unda'),
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: const BoxDecoration(gradient: _C.grad, shape: BoxShape.circle),
+                            child: _icon(Icons.add_rounded, Colors.white),
+                          ),
+                          onCreate,
+                        ),
+                        _item('Test Lab', _icon(Icons.science_outlined), onLab),
+                        _item(
+                          context.t('Alertes', 'Alerts', 'Tahadhari'),
+                          Badge(
+                            isLabelVisible: alertCount > 0,
+                            backgroundColor: _C.coral,
+                            label: Text('$alertCount', style: _ts(10, c: Colors.white, w: FontWeight.w700)),
+                            child: _icon(Icons.notifications_none_rounded),
+                          ),
+                          onAlerts,
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
