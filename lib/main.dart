@@ -50,10 +50,19 @@ class _SonaAppState extends State<SonaApp> {
       final loggedIn = Supabase.instance.client.auth.currentSession != null;
       final loc = state.matchedLocation;
       final onAuth = loc == '/login' || loc == '/register';
-      if (!loggedIn && !onAuth) return '/login?from=${Uri.encodeComponent(state.uri.toString())}';
+      final isGuestHome = loc == '/thix-ia';
+      if (!loggedIn && !onAuth && !isGuestHome) {
+        return '/login?from=${Uri.encodeComponent(state.uri.toString())}';
+      }
       if (loggedIn && onAuth) {
         final from = state.uri.queryParameters['from'];
-        return (from != null && from.isNotEmpty) ? from : '/thix-ia';
+        if (from != null &&
+            from.isNotEmpty &&
+            !from.startsWith('/login') &&
+            !from.startsWith('/register')) {
+          return from;
+        }
+        return '/thix-ia';
       }
       return null;
     },
