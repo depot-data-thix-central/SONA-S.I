@@ -17,7 +17,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.thixhub"
+    namespace = "com.sona"
 
     // Android 16
     compileSdk = 36
