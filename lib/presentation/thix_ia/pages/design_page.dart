@@ -2399,7 +2399,7 @@ Future<void> _shareDesignPdf({
       child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
         pw.Text('thix_ai · White Frosted Glass · $stamp',
             style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
-        pw.Text('${ctx.pageNumber} / ${ctx.pageCount}',
+        pw.Text('${ctx.pageNumber} / total',
             style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
       ]),
     ),

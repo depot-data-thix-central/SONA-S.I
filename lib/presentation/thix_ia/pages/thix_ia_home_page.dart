@@ -13,7 +13,7 @@ import '../models/project_analysis.dart';
 import '../providers/thix_ia_provider.dart';
 import '../providers/analysis_provider.dart';
 import '../providers/active_project_provider.dart';
-import '../test_lab/test_lab_home_page.dart';
+import './test_lab/test_lab_home_page.dart';
 
 // ── Design tokens « Iris » ───────────────────────────────────────────────
 abstract final class SonaDesign {
@@ -270,7 +270,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
 
   void _testLab() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const TestLabHomePage()),
+      MaterialPageRoute<void>(builder: (_) => TestLabHomePage()),
     );
   }
 
