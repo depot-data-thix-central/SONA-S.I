@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:go_router/go_router.dart';
+import '../../../core/auth/auth_guard.dart';
 import '../core/constants/thix_ia_routes.dart';
 import '../models/thix_project.dart';
 import '../models/project_analysis.dart';
@@ -94,6 +96,7 @@ class _Mod {
 // ── Providers ────────────────────────────────────────────────────────────
 final _myProjectsProvider = Provider<AsyncValue<List<ThixProject>>>((ref) {
   final uid = Supabase.instance.client.auth.currentUser?.id;
+  if (uid == null) return const <ThixProject>[];
   return ref.watch(projectsProvider).when(
         loading: () => const AsyncValue.loading(),
         error: (e, s) => AsyncValue.error(e, s),
@@ -140,7 +143,11 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => ref.read(projectsProvider.notifier).refresh());
+    Future.microtask(() {
+      if (Supabase.instance.client.auth.currentSession != null) {
+        ref.read(projectsProvider.notifier).refresh();
+      }
+    });
   }
 
   @override
@@ -284,6 +291,24 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
     );
   }
 
+  Future<void> _guard(String fromRoute, Future<void> Function() action) async {
+    if (Supabase.instance.client.auth.currentSession != null) {
+      await action();
+      return;
+    }
+    final ok = await AuthGuard.ensureSignedIn(
+      context,
+      message: 'Connectez-vous pour utiliser cette fonctionnalité.',
+      openLogin: () async {
+        if (!mounted) return;
+        await context.push('/login?from=${Uri.encodeComponent(fromRoute)}');
+      },
+    );
+    if (ok && mounted) {
+      await action();
+    }
+  }
+
   List<(IconData, Color, String)> _alerts(List<ThixProject> projects) => [
         if (projects.isEmpty)
           (Icons.rocket_launch_outlined, _C.iris,
@@ -402,7 +427,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                             color: Colors.transparent,
                             child: InkWell(
                               borderRadius: BorderRadius.circular(20),
-                              onTap: _openProfile,
+                              onTap: () => _guard('/thix-ia/profile', () async => _openProfile()),
                               child: CircleAvatar(
                                 radius: 17,
                                 backgroundColor: _C.line,
@@ -491,7 +516,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
               _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
             }
           },
-          onProjects: () => context.push(ThixIARoutes.projects),
+          onProjects: () => _guard(ThixIARoutes.projects, () async { if (mounted) context.push(ThixIARoutes.projects); }),
           onCreate: _newProject,
           onLab: _testLab,
           onAlerts: () => _openAlerts(alerts),
@@ -533,7 +558,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                                 color: _C.mint,
                                 title: 'SONA TEST LAB',
                                 sub: context.t('Testez vos produits avec de vrais testeurs', 'Test your products with real testers', 'Jaribu bidhaa zako'),
-                                onTap: _testLab,
+                                onTap: () => _guard('/thix-ia/test-lab', () async => _testLab()),
                               ),
                             ),
                             if (actions.isNotEmpty) ...[
@@ -556,7 +581,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                               _Glass(child: Column(children: [for (final a in analyses) _analysis(a)])),
                             ],
                             _title(context.t('Mes projets', 'My projects', 'Miradi yangu'),
-                                onAll: () => context.push(ThixIARoutes.projects)),
+                                onAll: () => _guard(ThixIARoutes.projects, () async { if (mounted) context.push(ThixIARoutes.projects); })),
                             _searchField(),
                             const SizedBox(height: 10),
                             _projects(mine),
