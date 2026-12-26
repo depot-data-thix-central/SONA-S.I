@@ -1,4 +1,4 @@
-name: Build QA APK
+name: Build QA APK & AAB
 
 on:
   workflow_dispatch:
@@ -67,10 +67,10 @@ jobs:
         continue-on-error: true
 
   build:
-    name: Build QA APKs (obfuscated)
+    name: Build APK + AAB (obfuscated)
     runs-on: ubuntu-latest
     needs: test-and-analyze
-    timeout-minutes: 40
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -154,7 +154,6 @@ jobs:
           fi
 
       - name: Setup Android keystore
-        if: github.event_name != 'pull_request'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -162,19 +161,17 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          echo "Setting up Android keystore..."
 
           if [ -z "${KEYSTORE_B64}" ]; then
             echo "Secret ANDROID_KEYSTORE_BASE64 is empty."
             exit 1
           fi
           if [ -z "${STORE_PASSWORD}" ] || [ -z "${KEY_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ]; then
-            echo "Missing ANDROID_KEYSTORE_PASSWORD, ANDROID_KEYSTORE_PASSWORD or ANDROID_KEY_ALIAS."
+            echo "Missing ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD or ANDROID_KEY_ALIAS."
             exit 1
           fi
 
           mkdir -p android/app
-
           printf '%s' "${KEYSTORE_B64}" | tr -d '\n\r\t ' | base64 --decode > android/app/keystore.jks
 
           if [ ! -s android/app/keystore.jks ]; then
@@ -199,51 +196,56 @@ jobs:
           BUILD_NUMBER=$(grep "^version:" pubspec.yaml | awk '{print $2}' | cut -d'+' -f2)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "QA build: $VERSION (build $BUILD_NUMBER)"
+          echo "Build: $VERSION (build $BUILD_NUMBER)"
 
-      - name: Build QA APKs (Obfuscated, ABI splits via gradle)
+      - name: Build APKs
         run: |
           flutter build apk --release \
             --build-name=${{ steps.version.outputs.version }} \
             --build-number=${{ steps.version.outputs.build_number }} \
             --obfuscate \
-            --split-debug-info=${{ env.SYMBOLS_DIR }} \
+            --split-debug-info=${{ env.SYMBOLS_DIR }}/apk \
             --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
             --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
             --android-skip-build-dependency-validation
 
-      - name: Verify artifacts
+      - name: Build AAB
         run: |
-          APK_COUNT=$(ls -1 build/app/outputs/flutter-apk/*.apk 2>/dev/null | wc -l)
-          test "$APK_COUNT" -gt 0
-          echo "Found $APK_COUNT QA APKs"
-          ls -lh build/app/outputs/flutter-apk/*.apk
+          flutter build appbundle --release \
+            --build-name=${{ steps.version.outputs.version }} \
+            --build-number=${{ steps.version.outputs.build_number }} \
+            --obfuscate \
+            --split-debug-info=${{ env.SYMBOLS_DIR }}/aab \
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+            --android-skip-build-dependency-validation
 
-          if [ -d "${{ env.SYMBOLS_DIR }}" ]; then
-            echo "Symbols directory found."
-            ls -la "${{ env.SYMBOLS_DIR }}"
-          else
-            echo "WARNING: Symbols directory not found!"
+      - name: Verify artifacts and signature
+        run: |
+          set -euo pipefail
+          ls -lh build/app/outputs/flutter-apk/*.apk
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          ls -lh "$AAB"
+
+          CERT=$(keytool -printcert -jarfile "$AAB")
+          if ! echo "$CERT" | grep -q "Owner:"; then
+            echo "AAB non signé."
+            exit 1
+          fi
+          if echo "$CERT" | grep -q "CN=Android Debug"; then
+            echo "AAB signé avec la clé debug : Play Store le refusera."
+            exit 1
           fi
 
       - name: Generate checksums & Compress symbols
         run: |
           set -euo pipefail
+          (cd build/app/outputs/flutter-apk && sha256sum *.apk > checksums.sha256)
+          (cd build/app/outputs/bundle/release && sha256sum app-release.aab > app-release.aab.sha256)
+          tar -czf build/app/outputs/symbols.tar.gz -C build/app/outputs symbols
+          sha256sum build/app/outputs/symbols.tar.gz > build/app/outputs/symbols.tar.gz.sha256
 
-          cd build/app/outputs/flutter-apk
-          sha256sum *.apk > checksums.sha256
-          cd -
-
-          if [ -d "$SYMBOLS_DIR" ] && [ -n "$(ls -A "$SYMBOLS_DIR")" ]; then
-            tar -czf build/app/outputs/symbols.tar.gz \
-              -C "$(dirname "$SYMBOLS_DIR")" "$(basename "$SYMBOLS_DIR")"
-            sha256sum build/app/outputs/symbols.tar.gz > build/app/outputs/symbols.tar.gz.sha256
-            ls -lh build/app/outputs/symbols.tar.gz
-          else
-            echo "WARNING: No symbols found in $SYMBOLS_DIR"
-          fi
-
-      - name: Upload QA APKs
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: qa-apks-split
@@ -252,6 +254,16 @@ jobs:
             build/app/outputs/flutter-apk/checksums.sha256
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-aab
+          path: |
+            build/app/outputs/bundle/release/app-release.aab
+            build/app/outputs/bundle/release/app-release.aab.sha256
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload Debug Symbols
         uses: actions/upload-artifact@v4
@@ -264,12 +276,12 @@ jobs:
           retention-days: 30
 
       - name: Build summary
-        if: always()
+        if: success()
         run: |
           {
-            echo "## Build QA APK"
+            echo "## Build ${{ steps.version.outputs.version }}+${{ steps.version.outputs.build_number }}"
             echo ""
-            echo "Artefacts générés via \`flutter build apk --release\`."
+            echo "APK et AAB générés."
           } >> "$GITHUB_STEP_SUMMARY"
 
   notify:
@@ -283,10 +295,7 @@ jobs:
       - name: Notify failure
         run: |
           {
-            echo "## ❌ QA Build Failed"
-            echo ""
-            echo "**Workflow:** ${{ github.workflow }}"
-            echo "**Run:** ${{ github.run_id }}"
+            echo "## ❌ Build Failed"
             echo ""
             echo "[View logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
           } >> "$GITHUB_STEP_SUMMARY"
