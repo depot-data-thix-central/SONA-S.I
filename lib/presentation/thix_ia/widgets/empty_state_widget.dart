@@ -1,12 +1,14 @@
 // lib/presentation/thix_ia/widgets/empty_state_widget.dart
-import 'dart:ui';
+// SONA S.I — États vides réutilisables (White Frosted Glass).
+// API publique préservée à l'identique : EmptyStateWidget, EmptyProjects,
+// EmptyAnalyses, EmptyFacts (mêmes constructeurs) → tous les importateurs compilent.
+// Import cassé ../../../../core supprimé ; design unifié SonaGlass.
 import 'package:flutter/material.dart';
-import '../../../../core/theme/thix_design_policy.dart';
+import 'package:sona_ai/core/theme/sona_glass.dart';
 
 /// ============================================================================
-/// EMPTY STATE WIDGET - Réutilisable, premium, avec actions
+/// EMPTY STATE WIDGET — Réutilisable, premium, avec actions (primary + secondary)
 /// ============================================================================
-
 class EmptyStateWidget extends StatelessWidget {
   const EmptyStateWidget({
     super.key,
@@ -31,46 +33,43 @@ class EmptyStateWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(ThixPolicy.s24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: ThixPolicy.surfaceStrong,
-                shape: BoxShape.circle,
-                border: Border.all(color: ThixPolicy.border),
-              ),
-              child: Icon(icon, size: 36, color: ThixPolicy.textMuted),
-            ),
-            const SizedBox(height: ThixPolicy.s20),
-            Text(title, style: ThixPolicy.h3Style, textAlign: TextAlign.center),
-            const SizedBox(height: ThixPolicy.s8),
-            Text(subtitle, style: ThixPolicy.bodySmallStyle.copyWith(color: ThixPolicy.textSecondary, height: 1.5), textAlign: TextAlign.center),
-            if (actionLabel!= null && onAction!= null)...[
-              const SizedBox(height: ThixPolicy.s24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: onAction,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ThixPolicy.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: ThixPolicy.s14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ThixPolicy.rMd)),
-                    elevation: 0,
-                  ),
-                  child: Text(actionLabel!, style: ThixPolicy.bodyStyle.copyWith(color: Colors.white, fontWeight: ThixPolicy.semiBold)),
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: SonaGlass.deep.withValues(alpha: 0.06),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: SonaGlass.line),
                 ),
+                child: Icon(icon, size: 32, color: SonaGlass.deep),
               ),
+              const SizedBox(height: 18),
+              Text(title, textAlign: TextAlign.center, style: SonaGlass.display(size: 17)),
+              const SizedBox(height: 8),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: SonaGlass.body(size: 13, h: 1.5),
+              ),
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: 22),
+                GlassButton(label: actionLabel!, onTap: onAction, expanded: true),
+              ],
+              if (secondaryActionLabel != null && onSecondaryAction != null) ...[
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: onSecondaryAction,
+                  child: Text(secondaryActionLabel!, style: SonaGlass.label(size: 12.5, c: SonaGlass.blue)),
+                ),
+              ],
             ],
-            if (secondaryActionLabel!= null && onSecondaryAction!= null)...[
-              const SizedBox(height: ThixPolicy.s10),
-              TextButton(onPressed: onSecondaryAction, child: Text(secondaryActionLabel!, style: ThixPolicy.bodySmallStyle.copyWith(color: ThixPolicy.textSecondary))),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -86,7 +85,7 @@ class EmptyProjects extends StatelessWidget {
     return EmptyStateWidget(
       icon: Icons.lightbulb_outline_rounded,
       title: 'Aucun projet',
-      subtitle: 'Transformez votre idée en business solide avec THIX IA. Créez votre premier projet en 10 secondes.',
+      subtitle: 'Transformez votre idée en business solide avec SONA. Créez votre premier projet en quelques secondes.',
       actionLabel: 'Créer mon premier projet',
       onAction: onCreate,
     );
