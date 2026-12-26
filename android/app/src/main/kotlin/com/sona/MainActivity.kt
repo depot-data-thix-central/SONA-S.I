@@ -1,4 +1,4 @@
-package com.thixhub
+package com.sona
 
 import io.flutter.embedding.android.FlutterActivity
 
