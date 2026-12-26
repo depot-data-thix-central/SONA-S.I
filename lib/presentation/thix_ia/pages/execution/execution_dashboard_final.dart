@@ -1,11 +1,13 @@
 // lib/presentation/thix_ia/pages/execution/execution_dashboard_final.dart
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../providers/execution_provider.dart';
 import '../../core/utils/execution_utils.dart';
-
-// Pages production déjà livrées
 import 'finance_page.dart';
 import 'tasks_page.dart';
 import 'roadmap_page.dart';
@@ -16,1690 +18,598 @@ import 'market_radar_page.dart';
 import 'experiment_page.dart';
 import '../bp_document_editor_page.dart';
 
-// Si tu as déjà ces fichiers dans le repo :
-// import 'previsionnel_12m_page.dart';
-// import 'investors_crm_page.dart';
-// Sinon décommente et pointe vers le bon path.
+abstract final class _C {
+  static const bg = Color(0xFFFBFAFF);
+  static const ink = Color(0xFF221B35);
+  static const soft = Color(0xFF766F8A);
+  static const line = Color(0xFFEDEAF6);
+  static const iris = Color(0xFF6C4CF1);
+  static const orchid = Color(0xFFA45CF6);
+  static const coral = Color(0xFFFF6B6B);
+  static const mint = Color(0xFF0FAF8F);
+  static const amber = Color(0xFFE8833A);
+  static const grad = LinearGradient(colors: [iris, orchid]);
+}
 
-class ExecutionDashboardFinal extends ConsumerWidget {
-  const ExecutionDashboardFinal({
-    super.key,
-    required this.projectCode,
-    required this.projectName,
-  });
+TextStyle _ts(double s, {Color c = _C.ink, FontWeight w = FontWeight.w400, TextDecoration? d}) =>
+    TextStyle(fontSize: s, color: c, fontWeight: w, height: 1.35, decoration: d);
 
+class _Mod {
+  const _Mod(this.title, this.icon, this.color, this.open);
+  final String title;
+  final IconData icon;
+  final Color color;
+  final VoidCallback open;
+}
+
+class _Extra {
+  const _Extra(this.budget, this.config, this.roadmap, this.suppliers, this.failed);
+  final Map<String, dynamic>? budget, config;
+  final List<dynamic> roadmap, suppliers;
+  final bool failed;
+}
+
+class ExecutionDashboardFinal extends ConsumerStatefulWidget {
+  const ExecutionDashboardFinal({super.key, required this.projectCode, required this.projectName});
   final String projectCode;
   final String projectName;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final dashAsync = ref.watch(executionDashboardProvider(projectCode));
-    final tasksStream = ref.watch(executionTasksProvider(projectCode));
-    final goalsAsync = ref.watch(executionGoalsProvider(projectCode));
-    final financeAsync = ref.watch(executionFinanceProvider(projectCode));
-    final risksAsync = ref.watch(executionRisksProvider(projectCode));
+  ConsumerState<ExecutionDashboardFinal> createState() => _DashState();
+}
+
+class _DashState extends ConsumerState<ExecutionDashboardFinal> {
+  final _scroll = ScrollController();
+  late Future<_Extra> _extra;
+  String _query = '';
+  int _taskFilter = 0;
+
+  String get code => widget.projectCode;
+
+  @override
+  void initState() {
+    super.initState();
+    _extra = _load();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  // ── Données ────────────────────────────────────────────────────────────
+  Future<_Extra> _load() async {
     final client = ref.read(supabaseClientProvider);
+    var failed = false;
+    Future<dynamic> safe(Future<dynamic> f) async {
+      try {
+        return await f;
+      } catch (_) {
+        failed = true;
+        return null;
+      }
+    }
+
+    final r = await Future.wait<dynamic>([
+      safe(client.from('thix_execution_budget').select().eq('project_code', code).maybeSingle()),
+      safe(client.from('thix_bp_config').select('founder_name, missing_roles, stage, product_name, usp, persona, acquisition_channel').eq('project_code', code).maybeSingle()),
+      safe(client.from('thix_execution_roadmap').select().eq('project_code', code).order('order_index')),
+      safe(client.from('thix_execution_suppliers').select().eq('project_code', code).limit(3)),
+    ]);
+    Map<String, dynamic>? map(dynamic v) => v == null ? null : Map<String, dynamic>.from(v as Map);
+    return _Extra(map(r[0]), map(r[1]), (r[2] as List?) ?? [], (r[3] as List?) ?? [], failed);
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(executionDashboardProvider(code));
+    ref.invalidate(executionTasksProvider(code));
+    ref.invalidate(executionGoalsProvider(code));
+    ref.invalidate(executionFinanceProvider(code));
+    ref.invalidate(executionRisksProvider(code));
+    ref.invalidate(executionRoadmapProvider(code));
+    ref.invalidate(executionSuppliersProvider(code));
+    final next = _load();
+    setState(() {
+      _extra = next;
+    });
+    await next;
+  }
+
+  Future<void> _go(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) await _refresh();
+  }
+
+  void _finance() => _go(FinancePage(projectCode: code));
+  void _tasksPage() => _go(TasksPage(projectCode: code));
+  void _roadmap() => _go(RoadmapPage(projectCode: code));
+  void _risksPage() => _go(RiskPage(projectCode: code));
+  void _reports() => _go(ReportsPage(projectCode: code));
+  void _bp() => _go(BpDocumentEditorPage(projectCode: code));
+  void _suppliers() => _go(SuppliersPage(projectCode: code));
+  void _radar() => _go(MarketRadarPage(projectCode: code));
+
+  double? _num(dynamic o, String key) {
+    if (o == null) return null;
+    try {
+      final dynamic v = o is Map
+          ? o[key]
+          : switch (key) {
+              'treasury' => o.treasury,
+              'burnRate' => o.burnRate,
+              'runwayMonths' => o.runwayMonths,
+              _ => o.mrr,
+            };
+      return v is num ? v.toDouble() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _toast(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m), behavior: SnackBarBehavior.floating, backgroundColor: _C.iris));
+  }
+
+  void _sheet(String title, List<Widget> children) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: _ts(16, w: FontWeight.w700)),
+            const SizedBox(height: 10),
+            ...children,
+          ]),
+        ),
+      ),
+    );
+  }
+
+  // ── Build ──────────────────────────────────────────────────────────────
+  @override
+  Widget build(BuildContext context) {
+    final dash = ref.watch(executionDashboardProvider(code));
+    final tasksAsync = ref.watch(executionTasksProvider(code));
+    final goalsAsync = ref.watch(executionGoalsProvider(code));
+    final financeAsync = ref.watch(executionFinanceProvider(code));
+    final risksAsync = ref.watch(executionRisksProvider(code));
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FF),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(executionDashboardProvider(projectCode));
-            ref.invalidate(executionTasksProvider(projectCode));
-            ref.invalidate(executionGoalsProvider(projectCode));
-            ref.invalidate(executionFinanceProvider(projectCode));
-            ref.invalidate(executionRisksProvider(projectCode));
-            ref.invalidate(executionRoadmapProvider(projectCode));
-            ref.invalidate(executionSuppliersProvider(projectCode));
-          },
-          child: CustomScrollView(
-            slivers: [
-              _buildHeader(context, ref),
-              SliverToBoxAdapter(
-                child: dashAsync.when(
-                  loading: () => const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                  error: (e, _) => Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        Text('Erreur dashboard : $e',
-                            style: const TextStyle(color: Colors.red)),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed: () => ref.invalidate(
-                              executionDashboardProvider(projectCode)),
-                          child: const Text('Réessayer'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  data: (dash) {
-                    final health = dash is Map ? dash['health'] : dash;
-                    final treasury = _readNum(health, 'treasury') ?? 0;
-                    final burn = _readNum(health, 'burnRate') ??
-                        _readNum(health, 'burn_rate') ??
-                        0;
-                    final runway = _readNum(health, 'runwayMonths') ??
-                        _readNum(health, 'runway_months') ??
-                        0;
-                    final mrr = _readNum(health, 'mrr') ??
-                        financeAsync.valueOrNull?.mrr ??
-                        0;
-
-                    return Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 1. FINANCIAL ENGINE
-                          _FinancialEngineCard(
-                            projectCode: projectCode,
-                            treasury: treasury,
-                            burnRate: burn,
-                            runway: runway,
-                            mrr: mrr,
-                          ),
-                          const SizedBox(height: 16),
-
-                          // 2. BUDGET & LEVÉE
-                          _BudgetFundingCard(
-                            client: client,
-                            projectCode: projectCode,
-                          ),
-                          const SizedBox(height: 16),
-
-                          // 3. MODULES ENTERPRISE — TOUT CONNECTÉ
-                          const Text(
-                            'Pilotage entreprise',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 14),
-                          ),
-                          const SizedBox(height: 10),
-                          _EnterpriseModulesGrid(
-                            projectCode: projectCode,
-                            projectName: projectName,
-                          ),
-                          const SizedBox(height: 16),
-
-                          // 4. OKRs
-                          _SectionHeader(
-                            title: 'Objectifs Stratégiques (OKRs)',
-                            onViewAll: () {
-                              // GoalsPage si dispo — sinon snack
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text(
-                                        'Module OKRs — utilise les goals live ci-dessous')),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          goalsAsync.when(
-                            loading: () => const SizedBox(
-                              height: 80,
-                              child: Center(
-                                  child: CircularProgressIndicator()),
-                            ),
-                            error: (_, __) => const SizedBox(),
-                            data: (goals) {
-                              if (goals.isEmpty) {
-                                return const _EmptyBox(
-                                    'Aucun objectif — générés auto après BP');
-                              }
-                              return SizedBox(
-                                height: 95,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: goals.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(width: 12),
-                                  itemBuilder: (c, i) {
-                                    final g = goals[i];
-                                    return _OkrCard(
-                                      title: g.title,
-                                      current: g.current,
-                                      target: g.target,
-                                      unit: g.unit ?? '',
-                                      progress: g.progress,
-                                      index: i,
-                                    );
-                                  },
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 16),
-
-                          // 5. ROADMAP
-                          _SectionHeader(
-                            title: 'Roadmap de Lancement',
-                            onViewAll: () => _go(
-                                context, RoadmapPage(projectCode: projectCode)),
-                          ),
-                          const SizedBox(height: 8),
-                          _RoadmapStrip(
-                              client: client, projectCode: projectCode),
-                          const SizedBox(height: 16),
-
-                          // 6. ÉQUIPE
-                          _SectionHeader(
-                            title: 'Équipe & Rôles',
-                            onViewAll: () {},
-                          ),
-                          const SizedBox(height: 8),
-                          _TeamCard(
-                              client: client, projectCode: projectCode),
-                          const SizedBox(height: 16),
-
-                          // 7. PRODUIT / MVP
-                          _SectionHeader(
-                            title: 'Produit & MVP',
-                            onViewAll: () => _go(
-                                context, RoadmapPage(projectCode: projectCode)),
-                          ),
-                          const SizedBox(height: 8),
-                          _ProductCard(
-                              client: client, projectCode: projectCode),
-                          const SizedBox(height: 16),
-
-                          // 8. FOURNISSEURS
-                          _SectionHeader(
-                            title: 'Fournisseurs & Partenaires',
-                            onViewAll: () => _go(context,
-                                SuppliersPage(projectCode: projectCode)),
-                          ),
-                          const SizedBox(height: 8),
-                          _SuppliersStrip(
-                              client: client, projectCode: projectCode),
-                          const SizedBox(height: 16),
-
-                          // 9. AUTO-KANBAN
-                          _KanbanCard(
-                            projectCode: projectCode,
-                            tasksStream: tasksStream,
-                          ),
-                          const SizedBox(height: 16),
-
-                          // 10. RISQUES & COMPLIANCE
-                          _SectionHeader(
-                            title: 'Risques & Conformité',
-                            onViewAll: () => _go(
-                                context, RiskPage(projectCode: projectCode)),
-                          ),
-                          const SizedBox(height: 8),
-                          _RiskComplianceRow(
-                            projectCode: projectCode,
-                            risksAsync: risksAsync,
-                          ),
-                          const SizedBox(height: 100),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: _BottomNav(projectCode: projectCode),
-    );
-  }
-
-  static double? _readNum(dynamic obj, String key) {
-    if (obj == null) return null;
-    try {
-      if (obj is Map) {
-        final v = obj[key];
-        if (v is num) return v.toDouble();
-      }
-      // ExecutionProject / health typé
-      switch (key) {
-        case 'treasury':
-          return (obj.treasury as num?)?.toDouble();
-        case 'burnRate':
-        case 'burn_rate':
-          return (obj.burnRate as num?)?.toDouble();
-        case 'runwayMonths':
-        case 'runway_months':
-          return (obj.runwayMonths as num?)?.toDouble();
-        case 'mrr':
-          return (obj.mrr as num?)?.toDouble();
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  static void _go(BuildContext context, Widget page) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-  }
-
-  SliverAppBar _buildHeader(BuildContext context, WidgetRef ref) {
-    return SliverAppBar(
-      pinned: true,
-      backgroundColor: Colors.white,
-      elevation: 0,
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Bonjour 👋',
-              style:
-                  TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  projectName,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: Colors.black),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const Icon(Icons.keyboard_arrow_down, size: 18),
-            ],
-          ),
+      backgroundColor: _C.bg,
+      extendBody: true,
+      appBar: AppBar(
+        backgroundColor: _C.bg,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: _C.ink,
+        titleSpacing: 0,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Exécution', style: _ts(11, c: _C.iris, w: FontWeight.w700)),
+          Text(widget.projectName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _ts(16, w: FontWeight.w700)),
+        ]),
+        actions: [
+          IconButton(tooltip: 'Actualiser', icon: const Icon(Icons.refresh_rounded, size: 20), onPressed: _refresh),
+          IconButton(tooltip: 'Rapports', icon: const Icon(Icons.insert_chart_outlined_rounded, size: 20), onPressed: _reports),
         ],
       ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.refresh_rounded, color: Colors.black),
-          onPressed: () {
-            ref.invalidate(executionDashboardProvider(projectCode));
-            ref.invalidate(executionTasksProvider(projectCode));
-            ref.invalidate(executionGoalsProvider(projectCode));
-            ref.invalidate(executionFinanceProvider(projectCode));
-          },
+      bottomNavigationBar: _nav(),
+      body: dash.when(
+        loading: () => const Center(child: CircularProgressIndicator(color: _C.iris)),
+        error: (e, _) => Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Erreur de chargement', style: _ts(14, c: _C.coral)),
+            TextButton(onPressed: _refresh, child: const Text('Réessayer')),
+          ]),
         ),
-        IconButton(
-          icon: const Icon(Icons.notifications_none, color: Colors.black),
-          onPressed: () => _go(
-              context, ReportsPage(projectCode: projectCode)),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: 16, left: 8),
-          child: CircleAvatar(
-            backgroundColor: Colors.grey.shade100,
-            child: const Icon(Icons.person, color: Colors.grey),
-          ),
-        ),
-      ],
-    );
-  }
-}
+        data: (d) => FutureBuilder<_Extra>(
+          future: _extra,
+          builder: (context, snap) {
+            final x = snap.data ?? const _Extra(null, null, [], [], false);
+            final dynamic raw = d;
+            final health = raw is Map ? raw['health'] : raw;
+            final treasury = _num(health, 'treasury') ?? 0;
+            final burn = _num(health, 'burnRate') ?? 0;
+            final runway = _num(health, 'runwayMonths') ?? 0;
+            final mrr = _num(health, 'mrr') ?? _num(financeAsync.valueOrNull, 'mrr') ?? 0;
 
-// ═══════════════════════════════════════════════════════════════
-// FINANCIAL ENGINE
-// ═══════════════════════════════════════════════════════════════
+            final tasks = tasksAsync.valueOrNull ?? const [];
+            final goals = goalsAsync.valueOrNull ?? const [];
+            final risks = risksAsync.valueOrNull ?? const [];
+            final done = tasks.where((t) => t.status == 'done').length;
+            final open = risks.where((r) => r.status != 'closed').length;
+            final critical = risks.where((r) => r.status != 'closed' && (r.isCritical || r.isHigh)).length;
+            final gap = (x.budget?['funding_gap'] as num?)?.toDouble() ?? 0;
 
-class _FinancialEngineCard extends StatelessWidget {
-  const _FinancialEngineCard({
-    required this.projectCode,
-    required this.treasury,
-    required this.burnRate,
-    required this.runway,
-    required this.mrr,
-  });
+            // Score de santé : moyenne des seuls indicateurs renseignés.
+            final parts = <double>[
+              if (runway > 0) math.min(runway / 12, 1.0),
+              if (tasks.isNotEmpty) done / tasks.length,
+              if (goals.isNotEmpty) goals.fold<double>(0, (s, g) => s + (g.progress / 100).clamp(0.0, 1.0)) / goals.length,
+              if (risks.isNotEmpty) 1 - critical / risks.length,
+            ];
+            final int? score = parts.isEmpty ? null : (parts.reduce((a, b) => a + b) / parts.length * 100).round();
 
-  final String projectCode;
-  final double treasury;
-  final double burnRate;
-  final double runway;
-  final double mrr;
+            final priorities = <Widget>[
+              if (runway > 0 && runway < 6) _line(Icons.hourglass_bottom_rounded, _C.coral, 'Runway : ${runway.toStringAsFixed(1)} mois', 'Sécuriser la trésorerie', _finance),
+              if (critical > 0) _line(Icons.warning_amber_rounded, _C.amber, '$critical risque(s) élevé(s)', 'Définir les mesures', _risksPage),
+              if (tasks.length > done) _line(Icons.checklist_rounded, _C.iris, '${tasks.length - done} tâche(s) à terminer', 'Ouvrir le Kanban', _tasksPage),
+              if (gap > 0) _line(Icons.savings_outlined, _C.mint, 'Reste à lever : ${ExecutionUtils.formatCurrency(gap)}', 'Suivre la levée', _finance),
+            ];
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 20)
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Financial Engine',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 16)),
-                    Text('Trésorerie & Burn Rate',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
-                  ],
-                ),
-              ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF1F3FF),
-                  foregroundColor: Colors.indigo,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => FinancePage(projectCode: projectCode),
-                  ),
-                ),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Ajouter transaction',
-                    style: TextStyle(fontSize: 11)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          GestureDetector(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => FinancePage(projectCode: projectCode),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F0FF),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.account_balance_wallet,
-                      color: Colors.deepPurple),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Trésorerie actuelle',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    Text(
-                      ExecutionUtils.formatCurrency(treasury),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 22),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _BottomKpi(
-                icon: Icons.local_fire_department,
-                iconBg: Colors.orange.shade50,
-                iconColor: Colors.orange,
-                label: 'Burn Rate',
-                value: '\$ ${burnRate.toInt()} /mo',
-              ),
-              Container(width: 1, height: 30, color: Colors.grey.shade200),
-              _BottomKpi(
-                icon: Icons.flight,
-                iconBg: Colors.green.shade50,
-                iconColor: Colors.green,
-                label: 'Runway',
-                value: '${runway.toStringAsFixed(1)} Mois',
-              ),
-              Container(width: 1, height: 30, color: Colors.grey.shade200),
-              _BottomKpi(
-                icon: Icons.trending_up,
-                iconBg: Colors.blue.shade50,
-                iconColor: Colors.blue,
-                label: 'MRR',
-                value: '\$ ${mrr.toInt()} /mo',
-              ),
-            ],
-          ),
-          if (runway > 0 && runway < 6) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: runway < 3
-                    ? Colors.red.shade50
-                    : Colors.orange.shade50,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
+            void report() {
+              final text = 'Rapport flash : ${widget.projectName}\n'
+                  'Score de santé : ${score == null ? 'non calculé' : '$score/100'}\n'
+                  'Trésorerie : ${ExecutionUtils.formatCurrency(treasury)}\n'
+                  'Burn mensuel : ${ExecutionUtils.formatCurrency(burn)}\n'
+                  'Runway : ${runway > 0 ? '${runway.toStringAsFixed(1)} mois' : 'non renseigné'}\n'
+                  'MRR : ${ExecutionUtils.formatCurrency(mrr)}\n'
+                  'Tâches : $done/${tasks.length} terminées\n'
+                  'Risques ouverts : $open (élevés : $critical)';
+              Clipboard.setData(ClipboardData(text: text));
+              _toast('Rapport copié');
+            }
+
+            return RefreshIndicator(
+              color: _C.iris,
+              onRefresh: _refresh,
+              child: ListView(
+                controller: _scroll,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(16, 4, 16, MediaQuery.of(context).padding.bottom + 96),
                 children: [
-                  Icon(Icons.warning_amber_rounded,
-                      size: 16,
-                      color: runway < 3 ? Colors.red : Colors.orange),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      runway < 3
-                          ? 'Runway critique — ouvrir Finance'
-                          : 'Runway sous 6 mois — anticiper',
-                      style: const TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w600),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (x.failed) Text('Certaines données n’ont pas pu être chargées. Tirez pour réessayer.', style: _ts(11.5, c: _C.coral)),
+                        if (tasksAsync.hasError || goalsAsync.hasError || risksAsync.hasError)
+                          Text('Tâches, objectifs ou risques indisponibles : score et priorités incomplets.', style: _ts(11.5, c: _C.coral)),
+                        _score(score, report),
+                        _title('Trésorerie', 'Finance', _finance),
+                        _finances(treasury, burn, runway, mrr, x.budget),
+                        if (priorities.isNotEmpty) ...[_title('Priorités du jour'), _card(Column(children: priorities))],
+                        _title('Simulateur de runway'),
+                        _card(_Simulator(treasury: treasury, burn: burn)),
+                        _title('Modules'),
+                        _search(),
+                        const SizedBox(height: 8),
+                        _modules(x.config),
+                        _title('Objectifs (OKR)'),
+                        _card(goals.isEmpty
+                            ? _empty('Aucun objectif. Ils sont générés après le Business Plan.')
+                            : Column(children: [
+                                for (final g in goals) _progress(g.title, '${g.current.toInt()} / ${g.target.toInt()} ${g.unit ?? ''}', (g.progress / 100).clamp(0.0, 1.0).toDouble()),
+                              ])),
+                        _title('Tâches · ${tasks.isEmpty ? 0 : (done * 100 / tasks.length).round()} %', 'Kanban', _tasksPage),
+                        _tasks(tasks),
+                        _title('Roadmap', 'Voir tout', _roadmap),
+                        _card(x.roadmap.isEmpty
+                            ? _empty('Roadmap vide')
+                            : Column(children: [
+                                for (final r in x.roadmap.take(6))
+                                  _line(
+                                    r['status'] == 'done' ? Icons.check_circle_outline_rounded : Icons.radio_button_unchecked_rounded,
+                                    r['status'] == 'done' ? _C.mint : (r['status'] == 'doing' ? _C.iris : _C.soft),
+                                    '${r['title'] ?? ''}',
+                                    r['status'] == 'done' ? 'Terminé' : (r['status'] == 'doing' ? 'En cours' : 'À faire'),
+                                    _roadmap,
+                                  ),
+                              ])),
+                        _title('Fournisseurs', 'Voir tout', _suppliers),
+                        _card(x.suppliers.isEmpty
+                            ? _empty('Aucun fournisseur enregistré')
+                            : Column(children: [
+                                for (final s in x.suppliers) _line(Icons.local_shipping_outlined, _C.amber, '${s['name'] ?? ''}', '${s['category'] ?? ''} · ${s['status'] ?? ''}', _suppliers),
+                              ])),
+                        _title('Risques et conformité'),
+                        _card(_line(Icons.verified_user_outlined, critical > 0 ? _C.coral : _C.mint, '$open risque(s) ouvert(s)', '$critical élevé(s) · licences et checklist', _risksPage)),
+                      ]),
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
-        ],
+            );
+          },
+        ),
       ),
     );
   }
-}
 
-// ═══════════════════════════════════════════════════════════════
-// BUDGET / LEVÉE
-// ═══════════════════════════════════════════════════════════════
+  // ── Sections ───────────────────────────────────────────────────────────
+  Widget _card(Widget child, {EdgeInsets padding = const EdgeInsets.all(10)}) => Material(
+        color: Colors.white.withValues(alpha: 0.85),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: _C.line)),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      );
 
-class _BudgetFundingCard extends StatelessWidget {
-  const _BudgetFundingCard({
-    required this.client,
-    required this.projectCode,
-  });
+  Widget _title(String text, [String? action, VoidCallback? onTap]) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 18, 0, 6),
+        child: Row(children: [
+          Expanded(child: Text(text, style: _ts(14.5, w: FontWeight.w700))),
+          if (action != null) TextButton(onPressed: onTap, child: Text(action, style: _ts(12, c: _C.iris, w: FontWeight.w700))),
+        ]),
+      );
 
-  final SupabaseClient client;
-  final String projectCode;
+  Widget _empty(String text) => Padding(padding: const EdgeInsets.all(8), child: Text(text, style: _ts(12, c: _C.soft)));
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: client
-          .from('thix_execution_budget')
-          .select()
-          .eq('project_code', projectCode)
-          .maybeSingle()
-          .then((v) => v == null ? null : Map<String, dynamic>.from(v)),
-      builder: (context, snap) {
-        final b = snap.data;
-        final target = (b?['funding_target'] as num?)?.toDouble() ?? 0;
-        final raised = (b?['funding_raised'] as num?)?.toDouble() ?? 0;
-        final gap = (b?['funding_gap'] as num?)?.toDouble() ??
-            (target - raised).clamp(0, double.infinity);
-        final capital = (b?['initial_capital'] as num?)?.toDouble() ?? 0;
-        final progress =
-            target > 0 ? (raised / target).clamp(0.0, 1.0) : 0.0;
+  Widget _icon(IconData i, Color c) => Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: c.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(11)),
+        child: Icon(i, size: 18, color: c),
+      );
 
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.indigo.shade50, Colors.white],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.indigo.shade100),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.rocket_launch,
-                      size: 18, color: Colors.indigo),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text('Levée & Budget (depuis BP)',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 14)),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            FinancePage(projectCode: projectCode),
-                      ),
-                    ),
-                    child: const Text('Finance',
-                        style: TextStyle(fontSize: 11)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (b == null)
-                const Text(
-                  'Aucune donnée budget — génère le Business Plan pour injecter automatiquement.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                )
-              else ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _FundChip('Capital', capital),
-                    _FundChip('Levé', raised),
-                    _FundChip('Cible', target),
-                    _FundChip('Reste', gap, highlight: true),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 8,
-                    backgroundColor: Colors.grey.shade200,
-                    valueColor:
-                        const AlwaysStoppedAnimation(Colors.indigo),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${(progress * 100).toStringAsFixed(0)}% de la cible atteinte',
-                  style:
-                      const TextStyle(fontSize: 11, color: Colors.grey),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _FundChip extends StatelessWidget {
-  const _FundChip(this.label, this.value, {this.highlight = false});
-  final String label;
-  final double value;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(label,
-            style: TextStyle(
-                fontSize: 10,
-                color: highlight ? Colors.red : Colors.grey)),
-        Text(
-          '\$${value.toStringAsFixed(0)}',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 13,
-            color: highlight ? Colors.red.shade700 : Colors.black87,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════
-// MODULES ENTERPRISE — TOUTES LES CARTES CONNECTÉES
-// ═══════════════════════════════════════════════════════════════
-
-class _EnterpriseModulesGrid extends StatelessWidget {
-  const _EnterpriseModulesGrid({
-    required this.projectCode,
-    required this.projectName,
-  });
-
-  final String projectCode;
-  final String projectName;
-
-  @override
-  Widget build(BuildContext context) {
-    final modules = <_ModItem>[
-      _ModItem(
-        'Business Plan A4',
-        Icons.menu_book,
-        Colors.indigo,
-        'Éditer · PDF · sections',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                BpDocumentEditorPage(projectCode: projectCode),
-          ),
-        ),
-      ),
-      _ModItem(
-        'Prévisionnel 12 mois',
-        Icons.timeline,
-        Colors.teal,
-        'Cashflow · scénarios',
-        () {
-          // Branche ta page Previsionnel12mPage si le fichier existe :
-          // Navigator.push(context, MaterialPageRoute(
-          //   builder: (_) => Previsionnel12mPage(projectCode: projectCode)));
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => FinancePage(projectCode: projectCode),
-            ),
-          );
-        },
-      ),
-      _ModItem(
-        'Pipeline commercial',
-        Icons.hub,
-        Colors.orange,
-        'Leads · conversion',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => TasksPage(projectCode: projectCode),
-          ),
-        ),
-      ),
-      _ModItem(
-        'Équipe & RH',
-        Icons.groups,
-        Colors.purple,
-        'Rôles · hiring plan',
-        () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content: Text(
-                    'Équipe : données Pre-Flight BP affichées ci-dessous')),
-          );
-        },
-      ),
-      _ModItem(
-        'Produit / Roadmap',
-        Icons.inventory_2,
-        Colors.blue,
-        'MVP · releases',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => RoadmapPage(projectCode: projectCode),
-          ),
-        ),
-      ),
-      _ModItem(
-        'Conformité légale',
-        Icons.gavel,
-        Colors.red,
-        'Licences · checklist',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => RiskPage(projectCode: projectCode),
-          ),
-        ),
-      ),
-      _ModItem(
-        'KPI Board',
-        Icons.insights,
-        Colors.green,
-        'North Star · cohortes',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ReportsPage(projectCode: projectCode),
-          ),
-        ),
-      ),
-      _ModItem(
-        'Investisseurs CRM',
-        Icons.handshake,
-        Colors.brown,
-        'Deck · follow-ups',
-        () {
-          // Branche InvestorsCrmPage si dispo :
-          // Navigator.push(context, MaterialPageRoute(
-          //   builder: (_) => InvestorsCrmPage(projectCode: projectCode)));
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  MarketRadarPage(projectCode: projectCode),
-            ),
-          );
-        },
-      ),
-      // Modules bonus branchés
-      _ModItem(
-        'Market Radar',
-        Icons.radar,
-        Colors.cyan,
-        'Signaux · concurrence',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                MarketRadarPage(projectCode: projectCode),
-          ),
-        ),
-      ),
-      _ModItem(
-        'Experiment Center',
-        Icons.science,
-        Colors.deepPurple,
-        'Hypothèses · validation',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                ExperimentPage(projectCode: projectCode),
-          ),
-        ),
-      ),
-      _ModItem(
-        'Reporting Auto',
-        Icons.assessment,
-        Colors.blueGrey,
-        'Hebdo · mensuel IA',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ReportsPage(projectCode: projectCode),
-          ),
-        ),
-      ),
-      _ModItem(
-        'Fournisseurs',
-        Icons.local_shipping,
-        Colors.amber.shade800,
-        'Scores · statuts',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                SuppliersPage(projectCode: projectCode),
-          ),
-        ),
-      ),
-    ];
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: modules.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 1.55,
-      ),
-      itemBuilder: (context, i) {
-        final m = modules[i];
-        return InkWell(
-          onTap: m.onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: m.color.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(m.icon, size: 18, color: m.color),
-                ),
-                const Spacer(),
-                Text(m.title,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 12)),
-                const SizedBox(height: 2),
-                Text(m.subtitle,
-                    style: const TextStyle(
-                        fontSize: 10, color: Colors.grey)),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _ModItem {
-  const _ModItem(
-      this.title, this.icon, this.color, this.subtitle, this.onTap);
-  final String title;
-  final IconData icon;
-  final Color color;
-  final String subtitle;
-  final VoidCallback onTap;
-}
-
-// ═══════════════════════════════════════════════════════════════
-// OKR / ROADMAP / TEAM / PRODUCT / SUPPLIERS / KANBAN
-// (identiques à ton code, avec navigation déjà OK)
-// ═══════════════════════════════════════════════════════════════
-
-class _OkrCard extends StatelessWidget {
-  const _OkrCard({
-    required this.title,
-    required this.current,
-    required this.target,
-    required this.unit,
-    required this.progress,
-    required this.index,
-  });
-
-  final String title;
-  final num current;
-  final num target;
-  final String unit;
-  final num progress;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = index == 0 ? Colors.blue : Colors.orange;
-    return Container(
-      width: 200,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: color.shade50,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.flag, size: 16, color: color),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 12),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                    Text(
-                      '${current.toInt()} / ${target.toInt()} $unit',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: color,
-                          fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: (progress / 100).clamp(0.0, 1.0),
-              minHeight: 6,
-              backgroundColor: Colors.grey.shade200,
-              valueColor: AlwaysStoppedAnimation(color),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text('${progress.toInt()}%', style: const TextStyle(fontSize: 10)),
-        ],
-      ),
-    );
-  }
-}
-
-class _RoadmapStrip extends StatelessWidget {
-  const _RoadmapStrip({required this.client, required this.projectCode});
-  final SupabaseClient client;
-  final String projectCode;
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<dynamic>>(
-      future: client
-          .from('thix_execution_roadmap')
-          .select()
-          .eq('project_code', projectCode)
-          .order('order_index')
-          .limit(6)
-          .then((v) => v as List<dynamic>),
-      builder: (c, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const SizedBox(
-              height: 80,
-              child: Center(child: CircularProgressIndicator()));
-        }
-        final list = snap.data ?? [];
-        if (list.isEmpty) {
-          return const _EmptyBox(
-              'Roadmap vide — ouvrir module Roadmap pour créer le template');
-        }
-        return GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => RoadmapPage(projectCode: projectCode),
-            ),
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: list.map<Widget>((r) {
-                  final i = list.indexOf(r);
-                  final status = r['status']?.toString() ?? 'todo';
-                  final isDone = status == 'done';
-                  final isCurrent = status == 'doing';
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 16),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: isDone
-                                ? Colors.green.shade100
-                                : isCurrent
-                                    ? Colors.white
-                                    : Colors.grey.shade100,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isDone
-                                  ? Colors.green
-                                  : isCurrent
-                                      ? Colors.blue
-                                      : Colors.grey.shade300,
-                              width: isCurrent ? 2 : 1,
-                            ),
-                          ),
-                          child: Center(
-                            child: isDone
-                                ? const Icon(Icons.check,
-                                    size: 18, color: Colors.green)
-                                : Text('${r['order_index'] ?? i + 1}',
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: isCurrent
-                                            ? Colors.blue
-                                            : Colors.grey)),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        SizedBox(
-                          width: 80,
-                          child: Text(
-                            r['title']?.toString() ?? '',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: isCurrent
-                                    ? FontWeight.bold
-                                    : FontWeight.normal),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _TeamCard extends StatelessWidget {
-  const _TeamCard({required this.client, required this.projectCode});
-  final SupabaseClient client;
-  final String projectCode;
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: client
-          .from('thix_bp_config')
-          .select('founder_name, missing_roles, stage')
-          .eq('project_code', projectCode)
-          .maybeSingle()
-          .then((v) =>
-              v == null ? null : Map<String, dynamic>.from(v)),
-      builder: (context, snap) {
-        final d = snap.data;
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: d == null
-              ? const Text('Équipe non renseignée (Pre-Flight BP)',
-                  style: TextStyle(fontSize: 12, color: Colors.grey))
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (d['founder_name'] != null)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const CircleAvatar(
-                            child: Icon(Icons.person, size: 18)),
-                        title: Text(d['founder_name'].toString(),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 13)),
-                        subtitle: Text(
-                            'CEO · ${d['stage'] ?? 'Idée'}',
-                            style: const TextStyle(fontSize: 11)),
-                      ),
-                    if (d['missing_roles'] != null) ...[
-                      const SizedBox(height: 4),
-                      Text('Rôles à pourvoir',
-                          style: TextStyle(
-                              fontSize: 11, color: Colors.grey.shade600)),
-                      const SizedBox(height: 4),
-                      Text(d['missing_roles'].toString(),
-                          style: const TextStyle(fontSize: 12)),
-                    ],
-                  ],
-                ),
-        );
-      },
-    );
-  }
-}
-
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.client, required this.projectCode});
-  final SupabaseClient client;
-  final String projectCode;
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: client
-          .from('thix_bp_config')
-          .select('product_name, usp, persona, acquisition_channel')
-          .eq('project_code', projectCode)
-          .maybeSingle()
-          .then((v) =>
-              v == null ? null : Map<String, dynamic>.from(v)),
-      builder: (context, snap) {
-        final d = snap.data;
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: d == null
-              ? const Text(
-                  'Produit non défini — renseigne le Pre-Flight BP',
-                  style: TextStyle(fontSize: 12, color: Colors.grey))
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(d['product_name']?.toString() ?? 'Produit',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 14)),
-                    if (d['usp'] != null) ...[
-                      const SizedBox(height: 6),
-                      Text('USP : ${d['usp']}',
-                          style: const TextStyle(fontSize: 12)),
-                    ],
-                    if (d['persona'] != null) ...[
-                      const SizedBox(height: 4),
-                      Text('Persona : ${d['persona']}',
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
-                    ],
-                    if (d['acquisition_channel'] != null) ...[
-                      const SizedBox(height: 4),
-                      Text('Acquisition : ${d['acquisition_channel']}',
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
-                    ],
-                  ],
-                ),
-        );
-      },
-    );
-  }
-}
-
-class _SuppliersStrip extends StatelessWidget {
-  const _SuppliersStrip(
-      {required this.client, required this.projectCode});
-  final SupabaseClient client;
-  final String projectCode;
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<List<dynamic>>(
-      future: client
-          .from('thix_execution_suppliers')
-          .select()
-          .eq('project_code', projectCode)
-          .limit(3)
-          .then((v) => v as List<dynamic>),
-      builder: (c, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const SizedBox(
-              height: 60,
-              child: Center(child: CircularProgressIndicator()));
-        }
-        final list = snap.data ?? [];
-        if (list.isEmpty) {
-          return const _EmptyBox('Aucun fournisseur enregistré');
-        }
-        return GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  SuppliersPage(projectCode: projectCode),
-            ),
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              children: list
-                  .map<Widget>((s) => ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(Icons.business, size: 16),
-                        ),
-                        title: Text(s['name']?.toString() ?? '',
-                            style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold)),
-                        subtitle: Text(s['category']?.toString() ?? '',
-                            style: const TextStyle(fontSize: 10)),
-                        trailing: Chip(
-                          label: Text(s['status']?.toString() ?? '',
-                              style: const TextStyle(fontSize: 9)),
-                        ),
-                      ))
-                  .toList(),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _KanbanCard extends ConsumerWidget {
-  const _KanbanCard({
-    required this.projectCode,
-    required this.tasksStream,
-  });
-
-  final String projectCode;
-  final AsyncValue tasksStream;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Auto-Kanban',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    Text('Tâches IA + BP',
-                        style:
-                            TextStyle(fontSize: 11, color: Colors.grey)),
-                  ],
-                ),
-              ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF1F3FF),
-                  foregroundColor: Colors.indigo,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        TasksPage(projectCode: projectCode),
-                  ),
-                ),
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: const Text('Ouvrir', style: TextStyle(fontSize: 11)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          tasksStream.when(
-            loading: () => const CircularProgressIndicator(),
-            error: (e, _) => Text('$e'),
-            data: (tasks) {
-              if (tasks.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: Text(
-                        'Aucune tâche — ouvrir Kanban ou générer via IA',
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.grey)),
-                  ),
-                );
-              }
-              return Column(
-                children: tasks.take(5).map<Widget>((t) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      children: [
-                        GestureDetector(
-                          onTap: () async {
-                            if (t.status != 'done') {
-                              await ref
-                                  .read(executionRepositoryProvider)
-                                  .completeTask(t.id);
-                            }
-                          },
-                          child: Icon(
-                            t.status == 'done'
-                                ? Icons.check_circle
-                                : Icons.radio_button_unchecked,
-                            color: t.status == 'done'
-                                ? Colors.green
-                                : Colors.grey,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            t.title,
-                            style: TextStyle(
-                              fontSize: 12,
-                              decoration: t.status == 'done'
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (t.isAiSuggested)
-                          const Icon(Icons.auto_awesome,
-                              size: 14, color: Colors.indigo),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RiskComplianceRow extends StatelessWidget {
-  const _RiskComplianceRow({
-    required this.projectCode,
-    required this.risksAsync,
-  });
-  final String projectCode;
-  final AsyncValue risksAsync;
-
-  @override
-  Widget build(BuildContext context) {
-    final openCount = risksAsync.maybeWhen(
-      data: (risks) =>
-          risks.where((r) => r.status != 'closed').length,
-      orElse: () => null,
-    );
-    final criticalCount = risksAsync.maybeWhen(
-      data: (risks) => risks
-          .where((r) =>
-              r.status != 'closed' && (r.isCritical || r.isHigh))
-          .length,
-      orElse: () => 0,
-    );
-
-    return Row(
-      children: [
-        Expanded(
-          child: _MiniActionCard(
-            icon: Icons.warning_amber,
-            color: (criticalCount ?? 0) > 0 ? Colors.red : Colors.orange,
-            title: 'Risques',
-            subtitle: openCount != null
-                ? '$openCount ouverts · ${criticalCount ?? 0} élevés'
-                : 'Matrice · mitigation',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => RiskPage(projectCode: projectCode),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _MiniActionCard(
-            icon: Icons.verified_user,
-            color: Colors.green,
-            title: 'Compliance',
-            subtitle: 'Licences · checklist',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => RiskPage(projectCode: projectCode),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MiniActionCard extends StatelessWidget {
-  const _MiniActionCard({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 22),
+  Widget _line(IconData i, Color c, String title, String sub, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Row(children: [
+            _icon(i, c),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
-                  Text(subtitle,
-                      style: const TextStyle(
-                          fontSize: 10, color: Colors.grey)),
-                ],
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _ts(13, w: FontWeight.w600)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: _ts(11, c: _C.soft)),
+              ]),
             ),
-          ],
+            const Icon(Icons.chevron_right_rounded, size: 18, color: _C.soft),
+          ]),
         ),
-      ),
-    );
-  }
-}
+      );
 
-// ═══════════════════════════════════════════════════════════════
-// UI helpers
-// ═══════════════════════════════════════════════════════════════
+  Widget _progress(String title, String detail, double value) => Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(title, style: _ts(12.5, w: FontWeight.w600)),
+          Text(detail, style: _ts(11, c: _C.soft)),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: value, minHeight: 5, color: _C.iris, backgroundColor: _C.line, borderRadius: BorderRadius.circular(4)),
+        ]),
+      );
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.onViewAll});
-  final String title;
-  final VoidCallback onViewAll;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title,
-            style: const TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 14)),
-        TextButton(
-          onPressed: onViewAll,
-          child: const Text('Voir tout', style: TextStyle(fontSize: 11)),
-        ),
-      ],
-    );
-  }
-}
-
-class _EmptyBox extends StatelessWidget {
-  const _EmptyBox(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Center(
-        child: Text(text,
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
-            textAlign: TextAlign.center),
-      ),
-    );
-  }
-}
-
-class _BottomKpi extends StatelessWidget {
-  const _BottomKpi({
-    required this.icon,
-    required this.iconBg,
-    required this.iconColor,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final Color iconBg;
-  final Color iconColor;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: iconBg,
-            borderRadius: BorderRadius.circular(8),
+  Widget _score(int? score, VoidCallback report) => _card(
+        padding: const EdgeInsets.all(16),
+        Row(children: [
+          SizedBox(
+            width: 58,
+            height: 58,
+            child: Stack(fit: StackFit.expand, children: [
+              CircularProgressIndicator(value: (score ?? 0) / 100, strokeWidth: 5, color: _C.iris, backgroundColor: _C.line),
+              Center(child: Text(score?.toString() ?? '—', style: _ts(16, w: FontWeight.w800))),
+            ]),
           ),
-          child: Icon(icon, size: 14, color: iconColor),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Santé du projet', style: _ts(14.5, w: FontWeight.w700)),
+              Text('Indice indicatif sur les données saisies', style: _ts(11, c: _C.soft)),
+            ]),
+          ),
+          IconButton(tooltip: 'Copier le rapport flash', icon: const Icon(Icons.copy_all_rounded, size: 20, color: _C.iris), onPressed: report),
+        ]),
+      );
+
+  Widget _finances(double treasury, double burn, double runway, double mrr, Map<String, dynamic>? b) {
+    Widget kpi(String label, String value, Color c) => Expanded(
+          child: Column(children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: _ts(14, c: c, w: FontWeight.w800))),
+            Text(label, style: _ts(10.5, c: _C.soft)),
+          ]),
+        );
+    double n(String k) => (b?[k] as num?)?.toDouble() ?? 0;
+    final target = n('funding_target');
+    final raised = n('funding_raised');
+    return _card(
+      padding: const EdgeInsets.all(14),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          kpi('Trésorerie', ExecutionUtils.formatCurrency(treasury), _C.iris),
+          kpi('Burn / mois', ExecutionUtils.formatCurrency(burn), _C.coral),
+          kpi('Runway', runway > 0 ? '${runway.toStringAsFixed(1)} mois' : '—', _C.mint),
+          kpi('MRR', ExecutionUtils.formatCurrency(mrr), _C.amber),
+        ]),
+        if (b != null) ...[
+          const SizedBox(height: 10),
+          _progress(
+            'Levée : ${ExecutionUtils.formatCurrency(raised)} sur ${ExecutionUtils.formatCurrency(target)}',
+            'Capital initial : ${ExecutionUtils.formatCurrency(n('initial_capital'))}',
+            target > 0 ? (raised / target).clamp(0.0, 1.0).toDouble() : 0,
+          ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _search() => TextField(
+        onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+        style: _ts(13),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: Colors.white,
+          hintText: 'Rechercher un module…',
+          prefixIcon: const Icon(Icons.search_rounded, size: 18, color: _C.soft),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _C.line)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _C.iris)),
         ),
-        const SizedBox(width: 6),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label,
-                style: const TextStyle(fontSize: 9, color: Colors.grey)),
-            Text(value,
-                style: const TextStyle(
-                    fontSize: 11, fontWeight: FontWeight.bold)),
-          ],
+      );
+
+  Widget _modules(Map<String, dynamic>? cfg) {
+    void info(String title, Map<String, String> fields) => _sheet(title, [
+          for (final f in fields.entries) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${f.value} : ${cfg?[f.key] ?? 'non renseigné'}', style: _ts(13))),
+        ]);
+    final all = [
+      _Mod('Business Plan', Icons.menu_book_outlined, _C.iris, _bp),
+      _Mod('Prévisionnel', Icons.timeline_rounded, _C.mint, _finance),
+      _Mod('Pipeline', Icons.hub_outlined, _C.amber, _tasksPage),
+      _Mod('Équipe & RH', Icons.groups_outlined, _C.orchid, () => info('Équipe et rôles', {'founder_name': 'Fondateur', 'stage': 'Stade', 'missing_roles': 'Rôles à pourvoir'})),
+      _Mod('Produit', Icons.inventory_2_outlined, _C.coral, () => info('Produit et MVP', {'product_name': 'Produit', 'usp': 'USP', 'persona': 'Persona', 'acquisition_channel': 'Acquisition'})),
+      _Mod('Roadmap', Icons.map_outlined, _C.iris, _roadmap),
+      _Mod('Conformité', Icons.gavel_rounded, _C.coral, _risksPage),
+      _Mod('KPI Board', Icons.insights_rounded, _C.mint, _reports),
+      _Mod('Investisseurs', Icons.handshake_outlined, _C.amber, _radar),
+      _Mod('Market Radar', Icons.radar_rounded, _C.iris, _radar),
+      _Mod('Expériences', Icons.science_outlined, _C.orchid, () => _go(ExperimentPage(projectCode: code))),
+      _Mod('Fournisseurs', Icons.local_shipping_outlined, _C.amber, _suppliers),
+    ];
+    final mods = all.where((m) => m.title.toLowerCase().contains(_query)).toList();
+    if (mods.isEmpty) return _empty('Aucun module trouvé');
+    return LayoutBuilder(builder: (context, box) {
+      final cols = box.maxWidth >= 600 ? 6 : 3;
+      final w = ((box.maxWidth - 8 * (cols - 1)) / cols).floorToDouble();
+      return Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final m in mods)
+          SizedBox(
+            width: w,
+            child: _card(
+              padding: EdgeInsets.zero,
+              InkWell(
+                onTap: m.open,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                  child: Column(children: [
+                    _icon(m.icon, m.color),
+                    const SizedBox(height: 7),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(m.title, style: _ts(11.5, w: FontWeight.w600))),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
+
+  Widget _tasks(List<dynamic> tasks) {
+    final list = tasks.where((t) => _taskFilter == 0 || (t.status == 'done') == (_taskFilter == 2)).take(5).toList();
+    return _card(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Wrap(spacing: 6, children: [
+        for (final (i, label) in const ['Toutes', 'À faire', 'Terminées'].indexed)
+          ChoiceChip(label: Text(label, style: _ts(11)), selected: _taskFilter == i, showCheckmark: false, selectedColor: _C.iris.withValues(alpha: 0.14), onSelected: (_) => setState(() => _taskFilter = i)),
+      ]),
+      if (list.isEmpty) _empty('Aucune tâche'),
+      for (final t in list)
+        Row(children: [
+          IconButton(
+            tooltip: 'Terminer',
+            icon: Icon(t.status == 'done' ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 19, color: t.status == 'done' ? _C.mint : _C.soft),
+            onPressed: t.status == 'done'
+                ? null
+                : () async {
+                    try {
+                      await ref.read(executionRepositoryProvider).completeTask(t.id);
+                      if (mounted) ref.invalidate(executionTasksProvider(code));
+                    } catch (_) {
+                      _toast('Impossible de terminer la tâche');
+                    }
+                  },
+          ),
+          Expanded(child: Text('${t.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: _ts(12.5, d: t.status == 'done' ? TextDecoration.lineThrough : null))),
+          if (t.isAiSuggested == true) const Icon(Icons.auto_awesome_rounded, size: 14, color: _C.iris),
+        ]),
+    ]));
+  }
+
+  // ── Navigation ─────────────────────────────────────────────────────────
+  Widget _nav() {
+    Widget item(IconData i, String label, VoidCallback tap, {bool active = false, bool create = false}) => Expanded(
+          child: InkWell(
+            onTap: tap,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: create ? 32 : 52,
+                height: 32,
+                decoration: BoxDecoration(
+                  gradient: create ? _C.grad : null,
+                  color: active ? _C.iris.withValues(alpha: 0.1) : null,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(i, size: 20, color: create ? Colors.white : (active ? _C.iris : _C.ink)),
+              ),
+              const SizedBox(height: 4),
+              Text(label, style: _ts(11, c: active ? _C.iris : _C.ink, w: active ? FontWeight.w700 : FontWeight.w500)),
+            ]),
+          ),
+        );
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.82),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+              child: Row(children: [
+                item(Icons.home_outlined, 'Accueil', () {
+                  if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+                }, active: true),
+                item(Icons.shield_outlined, 'Risques', _risksPage),
+                item(Icons.add_rounded, 'Tâche', _tasksPage, create: true),
+                item(Icons.description_outlined, 'BP Doc', _bp),
+                item(Icons.insert_chart_outlined_rounded, 'Rapports', _reports),
+              ]),
+            ),
+          ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _BottomNav extends StatelessWidget {
-  const _BottomNav({required this.projectCode});
-  final String projectCode;
+// ── Simulateur ───────────────────────────────────────────────────────────
+class _Simulator extends StatefulWidget {
+  const _Simulator({required this.treasury, required this.burn});
+  final double treasury, burn;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.05), blurRadius: 10)
-        ],
-      ),
-      child: SafeArea(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _NavItem(
-                icon: Icons.home,
-                label: 'Accueil',
-                active: true,
-                onTap: () {}),
-            _NavItem(
-              icon: Icons.pie_chart,
-              label: 'Risques',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => RiskPage(projectCode: projectCode),
-                ),
-              ),
-            ),
-            GestureDetector(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      TasksPage(projectCode: projectCode),
-                ),
-              ),
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF3B82F6),
-                  shape: BoxShape.circle,
-                ),
-                child:
-                    const Icon(Icons.add, color: Colors.white, size: 28),
-              ),
-            ),
-            _NavItem(
-              icon: Icons.folder,
-              label: 'BP Doc',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      BpDocumentEditorPage(projectCode: projectCode),
-                ),
-              ),
-            ),
-            _NavItem(
-              icon: Icons.assessment,
-              label: 'Reports',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      ReportsPage(projectCode: projectCode),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  State<_Simulator> createState() => _SimulatorState();
 }
 
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    this.active = false,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
+class _SimulatorState extends State<_Simulator> {
+  double _cost = 0, _income = 0;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: active ? Colors.blue : Colors.grey, size: 22),
-          Text(label,
-              style: TextStyle(
-                fontSize: 10,
-                color: active ? Colors.blue : Colors.grey,
-                fontWeight:
-                    active ? FontWeight.bold : FontWeight.normal,
-              )),
-        ],
-      ),
-    );
+    if (widget.burn <= 0 || widget.treasury <= 0) {
+      return Text('Renseignez la trésorerie et le burn dans Finance pour simuler.', style: _ts(12, c: _C.soft));
+    }
+    // Le burn est traité comme la dépense nette mensuelle.
+    final net = widget.burn * (1 + _cost / 100) - widget.burn * _income / 100;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(net <= 0 ? 'Autofinancé dans ce scénario' : 'Runway simulé : ${(widget.treasury / net).toStringAsFixed(1)} mois', style: _ts(14, c: _C.iris, w: FontWeight.w800)),
+      const SizedBox(height: 8),
+      Text('Dépenses : ${_cost > 0 ? '+' : ''}${_cost.round()} %', style: _ts(11.5, c: _C.soft)),
+      Slider(value: _cost, min: -50, max: 50, divisions: 20, activeColor: _C.coral, onChanged: (v) => setState(() => _cost = v)),
+      Text('Nouveaux revenus : ${ExecutionUtils.formatCurrency(widget.burn * _income / 100)} / mois', style: _ts(11.5, c: _C.soft)),
+      Slider(value: _income, min: 0, max: 150, divisions: 30, activeColor: _C.mint, onChanged: (v) => setState(() => _income = v)),
+      for (var m = 1; m <= 6; m++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 5),
+          child: Row(children: [
+            SizedBox(width: 28, child: Text('M$m', style: _ts(10.5, c: _C.soft))),
+            Expanded(
+              child: LinearProgressIndicator(
+                value: ((widget.treasury - net * m) / widget.treasury).clamp(0.0, 1.0).toDouble(),
+                minHeight: 5,
+                color: _C.iris,
+                backgroundColor: _C.line,
+              ),
+            ),
+            SizedBox(
+              width: 92,
+              child: Text(ExecutionUtils.formatCurrency(math.max(0.0, widget.treasury - net * m)), textAlign: TextAlign.end, style: _ts(10.5)),
+            ),
+          ]),
+        ),
+    ]);
   }
 }
