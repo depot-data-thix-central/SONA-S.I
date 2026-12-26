@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'test_lab_campaign_page.dart';
 import 'test_lab_core.dart';
-import 'test_lab_create_page.dart' hide TlCampaign, TlUi, tlCard, tlCategories, tlStatuses;
+import 'test_lab_create_page.dart' show TestLabCreatePage;
 import 'test_lab_repository.dart';
 
 class TestLabHomePage extends ConsumerWidget {
