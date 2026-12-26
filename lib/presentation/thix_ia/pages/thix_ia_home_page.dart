@@ -96,7 +96,7 @@ class _Mod {
 // ── Providers ────────────────────────────────────────────────────────────
 final _myProjectsProvider = Provider<AsyncValue<List<ThixProject>>>((ref) {
   final uid = Supabase.instance.client.auth.currentUser?.id;
-  if (uid == null) return const <ThixProject>[];
+  if (uid == null) return const AsyncValue<List<ThixProject>>.data(<ThixProject>[]);
   return ref.watch(projectsProvider).when(
         loading: () => const AsyncValue.loading(),
         error: (e, s) => AsyncValue.error(e, s),
