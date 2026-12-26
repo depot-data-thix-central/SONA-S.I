@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../core/constants/thix_ia_routes.dart';
 import 'sona_i18n.dart';
-import 'sona_surfaces.dart';
+import 'sona_language.dart';
 import 'sona_tokens.dart';
 
 enum SxTab { home, projects }
@@ -13,8 +13,7 @@ class SxShell extends StatelessWidget {
   final Widget child;
 
   void _go(BuildContext context, int i) {
-    if (i == tab.index) return;
-    context.go(i == 0 ? ThixIARoutes.home : ThixIARoutes.projects);
+    if (i != tab.index) context.go(i == 0 ? ThixIARoutes.home : ThixIARoutes.projects);
   }
 
   @override
@@ -25,12 +24,11 @@ class SxShell extends StatelessWidget {
       (Icons.space_dashboard_outlined, Sl.home.of(context)),
       (Icons.folder_open_rounded, Sl.projects.of(context)),
     ];
-
     return Scaffold(
       backgroundColor: Sx.white,
       body: SafeArea(
         child: Row(children: [
-          if (wide) ...[
+          if (wide)
             NavigationRail(
               backgroundColor: Sx.white,
               indicatorColor: Sx.mist,
@@ -42,25 +40,26 @@ class SxShell extends StatelessWidget {
                   NavigationRailDestination(icon: Icon(icon), label: Text(label)),
               ],
             ),
-            const VerticalDivider(width: 1, color: Sx.line),
-          ],
-          Expanded(child: child),
+          Expanded(
+            child: Column(children: [
+              const Align(alignment: AlignmentDirectional.centerEnd, child: SxLanguageButton()),
+              Expanded(child: child),
+            ]),
+          ),
         ]),
       ),
       bottomNavigationBar: wide
           ? null
-          : SxGlass(
-              child: NavigationBar(
-                height: 64,
-                backgroundColor: Colors.transparent,
-                indicatorColor: Sx.mist,
-                selectedIndex: tab.index,
-                onDestinationSelected: (i) => _go(context, i),
-                destinations: [
-                  for (final (icon, label) in items)
-                    NavigationDestination(icon: Icon(icon), label: label),
-                ],
-              ),
+          : NavigationBar(
+              height: 64,
+              backgroundColor: Sx.white,
+              indicatorColor: Sx.mist,
+              selectedIndex: tab.index,
+              onDestinationSelected: (i) => _go(context, i),
+              destinations: [
+                for (final (icon, label) in items)
+                  NavigationDestination(icon: Icon(icon), label: label),
+              ],
             ),
     );
   }
