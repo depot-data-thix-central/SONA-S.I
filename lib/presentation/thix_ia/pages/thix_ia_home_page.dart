@@ -14,8 +14,12 @@ import '../providers/thix_ia_provider.dart';
 import '../providers/analysis_provider.dart';
 import '../providers/active_project_provider.dart';
 
-// ── Design tokens ────────────────────────────────────────────────────────
-abstract final class _C {
+// ── Design tokens « Iris » ───────────────────────────────────────────────
+/// Thème visuel partagé de SONA S.I (verre dépoli + dégradé iris/orchidée).
+/// 👉 Pour l'appliquer aux autres pages : déplacez cette classe dans
+/// `lib/core/theme/sona_iris.dart` (ou importez ce fichier) puis utilisez
+/// `SonaDesign.bg`, `SonaDesign.iris`, `SonaDesign.grad`, `SonaDesign.text(...)`.
+abstract final class SonaDesign {
   static const bg = Color(0xFFFBFAFF);
   static const ink = Color(0xFF221B35);
   static const soft = Color(0xFF766F8A);
@@ -26,14 +30,49 @@ abstract final class _C {
   static const mint = Color(0xFF0FAF8F);
   static const amber = Color(0xFFE8833A);
   static const maxW = 720.0;
-  static const grad = LinearGradient(colors: [iris, orchid], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  static const grad = LinearGradient(
+    colors: [iris, orchid],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  /// Style de texte standard du thème.
+  static TextStyle text(double size, {Color c = ink, FontWeight w = FontWeight.w400, double? h, double? ls}) =>
+      TextStyle(fontSize: size, color: c, fontWeight: w, height: h, letterSpacing: ls);
+}
+
+/// Alias interne (raccourci de lecture).
+abstract final class _C {
+  static const bg = SonaDesign.bg;
+  static const ink = SonaDesign.ink;
+  static const soft = SonaDesign.soft;
+  static const line = SonaDesign.line;
+  static const iris = SonaDesign.iris;
+  static const orchid = SonaDesign.orchid;
+  static const coral = SonaDesign.coral;
+  static const mint = SonaDesign.mint;
+  static const amber = SonaDesign.amber;
+  static const maxW = SonaDesign.maxW;
+  static const grad = SonaDesign.grad;
 }
 
 TextStyle _ts(double size, {Color c = _C.ink, FontWeight w = FontWeight.w400, double? h, double? ls}) =>
-    TextStyle(fontSize: size, color: c, fontWeight: w, height: h, letterSpacing: ls);
+    SonaDesign.text(size, c: c, w: w, h: h, ls: ls);
+
+// ── Langue (sélecteur de l'accueil) ──────────────────────────────────────
+/// Langue choisie via le sélecteur (null = langue de l'application).
+/// Pour un changement global de l'app, branchez plutôt votre provider de locale.
+String? _selLang;
 
 extension _L10n on BuildContext {
-  String t(String fr, String en) => Localizations.localeOf(this).languageCode == 'fr' ? fr : en;
+  String t(String fr, String en, [String? sw]) {
+    final code = _selLang ?? Localizations.maybeLocaleOf(this)?.languageCode ?? 'fr';
+    return switch (code) {
+      'fr' => fr,
+      'sw' => sw ?? en,
+      _ => en,
+    };
+  }
 }
 
 String _clean(Object? v, [int max = 60]) {
@@ -144,10 +183,11 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
   Future<ThixProject?> _pick(String title) async {
     final projects = ref.read(_myProjectsProvider).valueOrNull ?? <ThixProject>[];
     if (projects.isEmpty) {
-      final go = await _sheet<bool>(context.t('Aucun projet', 'No project'), (ctx) => [
-            Text(context.t('Créez un projet avant de lancer une analyse.', 'Create a project before starting an analysis.'), style: _ts(13, c: _C.soft)),
+      final go = await _sheet<bool>(context.t('Aucun projet', 'No project', 'Hakuna mradi'), (ctx) => [
+            Text(context.t('Créez un projet avant de lancer une analyse.', 'Create a project before starting an analysis.', 'Unda mradi kabla ya kuanza uchambuzi.'),
+                style: _ts(13, c: _C.soft)),
             const SizedBox(height: 16),
-            _Btn(context.t('Créer un projet', 'Create a project'), () => Navigator.pop(ctx, true)),
+            _Btn(context.t('Créer un projet', 'Create a project', 'Unda mradi'), () => Navigator.pop(ctx, true)),
           ]);
       if (go == true && mounted) _newProject();
       return null;
@@ -161,7 +201,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
               onTap: () => Navigator.pop(ctx, p),
             ),
           const SizedBox(height: 8),
-          _Btn(context.t('Nouveau projet', 'New project'), () {
+          _Btn(context.t('Nouveau projet', 'New project', 'Mradi mpya'), () {
             Navigator.pop(ctx);
             _newProject();
           }, light: true),
@@ -172,16 +212,16 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
   }
 
   Future<void> _with(void Function(ThixProject) then) async {
-    final p = await _pick(context.t('Choisir un projet', 'Select a project'));
+    final p = await _pick(context.t('Choisir un projet', 'Select a project', 'Chagua mradi'));
     if (p != null && mounted) then(p);
   }
 
   Future<void> _quick(ThixQuickAction action) async {
     final title = switch (action) {
-      ThixQuickAction.idea => context.t('Diagnostic', 'Diagnosis'),
-      ThixQuickAction.market => context.t('Analyse de marché', 'Market analysis'),
-      ThixQuickAction.businessPlan => context.t('Analyse financière', 'Financial analysis'),
-      ThixQuickAction.legal => context.t('Analyse juridique', 'Legal analysis'),
+      ThixQuickAction.idea => context.t('Diagnostic', 'Diagnosis', 'Uchunguzi'),
+      ThixQuickAction.market => context.t('Analyse de marché', 'Market analysis', 'Uchambuzi wa soko'),
+      ThixQuickAction.businessPlan => context.t('Analyse financière', 'Financial analysis', 'Uchambuzi wa fedha'),
+      ThixQuickAction.legal => context.t('Analyse juridique', 'Legal analysis', 'Uchambuzi wa kisheria'),
     };
     final p = await _pick(title);
     if (p == null || !mounted) return;
@@ -204,17 +244,17 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
       }
       nav.pop();
       if (!mounted) return;
-      _toast(context.t('Analyse démarrée', 'Analysis started'), _C.mint);
+      _toast(context.t('Analyse démarrée', 'Analysis started', 'Uchambuzi umeanza'), _C.mint);
       context.push(ThixIARoutes.projectDetailPath(p.projectCode));
     } catch (e) {
       nav.pop();
-      if (mounted) _toast('${context.t('Erreur', 'Error')} : ${_err(e)}', _C.coral);
+      if (mounted) _toast('${context.t('Erreur', 'Error', 'Hitilafu')} : ${_err(e)}', _C.coral);
     }
   }
 
   void _info(String title, String phase, String desc, List<String> features) {
     _sheet<void>(title, (ctx) => [
-          Text('${context.t('Bientôt', 'Soon')} · $phase', style: _ts(12, c: _C.coral, w: FontWeight.w700)),
+          Text('${context.t('Bientôt', 'Soon', 'Hivi karibuni')} · $phase', style: _ts(12, c: _C.coral, w: FontWeight.w700)),
           const SizedBox(height: 10),
           Text(desc, style: _ts(13, h: 1.5)),
           const SizedBox(height: 14),
@@ -227,16 +267,18 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                 Expanded(child: Text(f, style: _ts(12.5, h: 1.4))),
               ]),
             ),
-          Text(context.t('Module en construction. Aucune action n’est simulée.', 'Module under construction. No action is simulated.'), style: _ts(11, c: _C.soft)),
+          Text(context.t('Module en construction. Aucune action n’est simulée.', 'Module under construction. No action is simulated.'),
+              style: _ts(11, c: _C.soft)),
           const SizedBox(height: 14),
-          _Btn(context.t('Fermer', 'Close'), () => Navigator.pop(ctx), light: true),
+          _Btn(context.t('Fermer', 'Close', 'Funga'), () => Navigator.pop(ctx), light: true),
         ]);
   }
 
   void _testLab() => _info(
         'SONA TEST LAB',
         'Phase 4',
-        context.t('Validez vos produits auprès de vrais testeurs : aliments, boissons, mode, beauté, technologie, agriculture, numérique et services.',
+        context.t(
+            'Validez vos produits auprès de vrais testeurs : aliments, boissons, mode, beauté, technologie, agriculture, numérique et services.',
             'Validate your products with real testers: food, beverages, fashion, beauty, tech, agriculture, digital and services.'),
         [
           context.t('Campagnes à distance, en personne, échantillon, dégustation, pilote B2B', 'Remote, in-person, sample, tasting and B2B pilot campaigns'),
@@ -248,17 +290,21 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
       );
 
   List<(IconData, Color, String)> _alerts(List<ThixProject> projects) => [
-        if (projects.isEmpty) (Icons.rocket_launch_outlined, _C.iris, context.t('Créez votre premier projet pour démarrer.', 'Create your first project to begin.')),
+        if (projects.isEmpty)
+          (Icons.rocket_launch_outlined, _C.iris,
+              context.t('Créez votre premier projet pour démarrer.', 'Create your first project to begin.', 'Unda mradi wako wa kwanza kuanza.')),
         for (final p in projects)
           if (!p.isActive)
-            (Icons.edit_note_rounded, _C.amber, context.t('${p.name} est en brouillon : lancez une analyse.', '${p.name} is a draft: run an analysis.'))
+            (Icons.edit_note_rounded, _C.amber,
+                context.t('${p.name} est en brouillon : lancez une analyse.', '${p.name} is a draft: run an analysis.', '${p.name} ni rasimu: anzisha uchambuzi.'))
           else if (p.progress < 0.5)
-            (Icons.trending_up_rounded, _C.coral, context.t('${p.name} : ${(p.progress * 100).round()} %, complétez le diagnostic.', '${p.name}: ${(p.progress * 100).round()}%, complete the diagnosis.')),
+            (Icons.trending_up_rounded, _C.coral,
+                context.t('${p.name} : ${(p.progress * 100).round()} %, complétez le diagnostic.', '${p.name}: ${(p.progress * 100).round()}%, complete the diagnosis.', '${p.name}: ${(p.progress * 100).round()}%, kamilisha uchunguzi.')),
       ];
 
   void _openAlerts(List<(IconData, Color, String)> alerts) {
-    _sheet<void>(context.t('Alertes', 'Alerts'), (ctx) => [
-          if (alerts.isEmpty) Text(context.t('Tout est à jour.', 'Everything is up to date.'), style: _ts(13, c: _C.soft)),
+    _sheet<void>(context.t('Alertes', 'Alerts', 'Tahadhari'), (ctx) => [
+          if (alerts.isEmpty) Text(context.t('Tout est à jour.', 'Everything is up to date.', 'Kila kitu ni sawa.'), style: _ts(13, c: _C.soft)),
           for (final a in alerts) _Row(icon: a.$1, color: a.$2, title: a.$3, lines: 3),
         ]);
   }
@@ -269,30 +315,171 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
 
     return switch (_tab) {
       0 => [
-          _Mod(Icons.health_and_safety_outlined, context.t('Diagnostic', 'Diagnosis'), context.t('Maturité et forces', 'Maturity and strengths'), () => _quick(ThixQuickAction.idea)),
-          _Mod(Icons.query_stats_rounded, context.t('Marché', 'Market'), 'TAM · SAM · SOM', () => _quick(ThixQuickAction.market), color: _C.coral),
-          _Mod(Icons.payments_outlined, 'Finance', context.t('Scénarios et seuil', 'Scenarios and break-even'), () => _quick(ThixQuickAction.businessPlan), color: _C.mint),
-          _Mod(Icons.gavel_rounded, context.t('Réglementaire', 'Regulatory'), context.t('Lois et licences', 'Laws and licenses'), () => _quick(ThixQuickAction.legal), color: _C.amber),
-          _Mod(Icons.flag_outlined, context.t('Stratégie', 'Strategy'), 'SWOT · Porter', () => go((p) => ThixIARoutes.withCode(ThixIARoutes.strategy, p.projectCode)), color: _C.orchid),
+          _Mod(Icons.health_and_safety_outlined, context.t('Diagnostic', 'Diagnosis', 'Uchunguzi'),
+              context.t('Maturité et forces', 'Maturity and strengths', 'Ukomavu na nguvu'), () => _quick(ThixQuickAction.idea)),
+          _Mod(Icons.query_stats_rounded, context.t('Marché', 'Market', 'Soko'), 'TAM · SAM · SOM',
+              () => _quick(ThixQuickAction.market), color: _C.coral),
+          _Mod(Icons.payments_outlined, 'Finance', context.t('Scénarios et seuil', 'Scenarios and break-even', 'Hali na kizingiti'),
+              () => _quick(ThixQuickAction.businessPlan), color: _C.mint),
+          _Mod(Icons.gavel_rounded, context.t('Réglementaire', 'Regulatory', 'Udhibiti'),
+              context.t('Lois et licences', 'Laws and licenses', 'Sheria na leseni'), () => _quick(ThixQuickAction.legal), color: _C.amber),
+          _Mod(Icons.flag_outlined, context.t('Stratégie', 'Strategy', 'Mkakati'), 'SWOT · Porter',
+              () => go((p) => ThixIARoutes.withCode(ThixIARoutes.strategy, p.projectCode)), color: _C.orchid),
         ],
       1 => [
-          _Mod(Icons.description_outlined, 'Business Plan', context.t('Dossier complet', 'Full dossier'), () => go((p) => ThixIARoutes.businessPath(p.projectCode))),
-          _Mod(Icons.folder_open_rounded, 'Documents', 'Studio & exports', () => go((p) => ThixIARoutes.documentsPath(p.projectCode)), color: _C.amber),
-          _Mod(Icons.picture_as_pdf_outlined, context.t('Rapports', 'Reports'), context.t('PDF et partage', 'PDF and sharing'), () => go((p) => ThixIARoutes.reportsPath(p.projectCode)), color: _C.coral),
-          _Mod(Icons.design_services_outlined, 'Design', 'UX/UI & prototype', () => go((p) => ThixIARoutes.withCode(ThixIARoutes.design, p.projectCode)), color: _C.mint),
+          _Mod(Icons.description_outlined, 'Business Plan', context.t('Dossier complet', 'Full dossier', 'Faili kamili'),
+              () => go((p) => ThixIARoutes.businessPath(p.projectCode))),
+          _Mod(Icons.folder_open_rounded, 'Documents', 'Studio & exports',
+              () => go((p) => ThixIARoutes.documentsPath(p.projectCode)), color: _C.amber),
+          _Mod(Icons.picture_as_pdf_outlined, context.t('Rapports', 'Reports', 'Ripoti'),
+              context.t('PDF et partage', 'PDF and sharing', 'PDF na kushiriki'),
+              () => go((p) => ThixIARoutes.reportsPath(p.projectCode)), color: _C.coral),
+          _Mod(Icons.design_services_outlined, 'Design', 'UX/UI & prototype',
+              () => go((p) => ThixIARoutes.withCode(ThixIARoutes.design, p.projectCode)), color: _C.mint),
         ],
       2 => [
-          _Mod(Icons.rocket_launch_outlined, context.t('Exécution', 'Execution'), context.t('Tâches et KPI', 'Tasks and KPIs'), () => go((p) => '${ThixIARoutes.projectDetailPath(p.projectCode)}/execution')),
-          _Mod(Icons.forum_outlined, 'Copilot', context.t('Suivi permanent', 'Ongoing coaching'), () => go((p) => ThixIARoutes.chatPath(p.projectCode)), color: _C.coral),
-          _Mod(Icons.travel_explore_rounded, context.t('Recherche', 'Research'), context.t('Sources et faits', 'Sources and facts'), () => go((p) => ThixIARoutes.researchPath(p.projectCode)), color: _C.mint),
+          _Mod(Icons.rocket_launch_outlined, context.t('Exécution', 'Execution', 'Utekelezaji'),
+              context.t('Tâches et KPI', 'Tasks and KPIs', 'Kazi na KPI'),
+              () => go((p) => '${ThixIARoutes.projectDetailPath(p.projectCode)}/execution')),
+          _Mod(Icons.forum_outlined, 'Copilot', context.t('Suivi permanent', 'Ongoing coaching', 'Ufuatiliaji wa kudumu'),
+              () => go((p) => ThixIARoutes.chatPath(p.projectCode)), color: _C.coral),
+          _Mod(Icons.travel_explore_rounded, context.t('Recherche', 'Research', 'Utafiti'),
+              context.t('Sources et faits', 'Sources and facts', 'Vyanzo na ukweli'),
+              () => go((p) => ThixIARoutes.researchPath(p.projectCode)), color: _C.mint),
         ],
       _ => [
-          _Mod(Icons.emoji_events_outlined, context.t('Opportunités', 'Opportunities'), context.t('Subventions et concours', 'Grants and contests'), () => _info(context.t('Opportunités', 'Opportunities'), 'Phase 6', context.t('Subventions, appels à projets, concours, incubateurs et financement, avec critères et dates vérifiés.', 'Grants, calls, contests, incubators and funding, with verified criteria and deadlines.'), [context.t('Adéquation expliquée', 'Explained fit'), context.t('Checklist de candidature', 'Application checklist')]), color: _C.amber, soon: true),
-          _Mod(Icons.handshake_outlined, 'Matching', context.t('Investisseurs et mentors', 'Investors and mentors'), () => _info('Business Matching', 'Phase 6', context.t('Mentors, investisseurs, talents et partenaires, avec consentement et suivi.', 'Mentors, investors, talents and partners, with consent and tracking.'), [context.t('Pertinence expliquée', 'Explained relevance'), context.t('Coordonnées protégées', 'Protected contacts')]), color: _C.coral, soon: true),
-          _Mod(Icons.trending_up_rounded, 'Investor Readiness', context.t('Préparation à la levée', 'Funding readiness'), () => _info('Investor Readiness', 'Phase 6', context.t('Évaluez la préparation à l’investissement, sans garantie de financement.', 'Assess investment readiness, without any funding guarantee.'), [context.t('Questions d’investisseurs simulées', 'Simulated investor questions'), context.t('Documents manquants', 'Missing documents')]), color: _C.mint, soon: true),
+          _Mod(
+              Icons.emoji_events_outlined,
+              context.t('Opportunités', 'Opportunities', 'Fursa'),
+              context.t('Subventions et concours', 'Grants and contests', 'Ruzuku na mashindano'),
+              () => _info(
+                  context.t('Opportunités', 'Opportunities', 'Fursa'),
+                  'Phase 6',
+                  context.t(
+                      'Subventions, appels à projets, concours, incubateurs et financement, avec critères et dates vérifiés.',
+                      'Grants, calls, contests, incubators and funding, with verified criteria and deadlines.'),
+                  [context.t('Adéquation expliquée', 'Explained fit'), context.t('Checklist de candidature', 'Application checklist')]),
+              color: _C.amber,
+              soon: true),
+          _Mod(
+              Icons.handshake_outlined,
+              'Matching',
+              context.t('Investisseurs et mentors', 'Investors and mentors', 'Wawekezaji na washauri'),
+              () => _info(
+                  'Business Matching',
+                  'Phase 6',
+                  context.t('Mentors, investisseurs, talents et partenaires, avec consentement et suivi.',
+                      'Mentors, investors, talents and partners, with consent and tracking.'),
+                  [context.t('Pertinence expliquée', 'Explained relevance'), context.t('Coordonnées protégées', 'Protected contacts')]),
+              color: _C.coral,
+              soon: true),
+          _Mod(
+              Icons.trending_up_rounded,
+              'Investor Readiness',
+              context.t('Préparation à la levée', 'Funding readiness', 'Utayari wa ufadhili'),
+              () => _info(
+                  'Investor Readiness',
+                  'Phase 6',
+                  context.t('Évaluez la préparation à l’investissement, sans garantie de financement.',
+                      'Assess investment readiness, without any funding guarantee.'),
+                  [context.t('Questions d’investisseurs simulées', 'Simulated investor questions'), context.t('Documents manquants', 'Missing documents')]),
+              color: _C.mint,
+              soon: true),
         ],
     };
   }
+
+  // ── Barre supérieure fixe (verre dépoli, comme la barre du bas) ────────
+  Widget _topBar(String name, String photo) => ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Material(
+            color: Colors.white.withValues(alpha: 0.8),
+            child: Container(
+              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: _C.line))),
+              child: SafeArea(
+                bottom: false,
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _C.maxW),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('SONA S.I', style: _ts(11, c: _C.iris, w: FontWeight.w800)),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${context.t('Bonjour', 'Hello', 'Habari')}, $name',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _ts(17, w: FontWeight.w700, ls: -0.3),
+                            ),
+                          ]),
+                        ),
+                        _langSelector(),
+                        const SizedBox(width: 8),
+                        CircleAvatar(
+                          radius: 17,
+                          backgroundColor: _C.line,
+                          foregroundImage: photo.startsWith('http') ? NetworkImage(photo) : null,
+                          child: Text(
+                            name.isEmpty ? 'S' : name.characters.first.toUpperCase(),
+                            style: _ts(13, c: _C.iris, w: FontWeight.w700),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  // ── Sélecteur de langue ────────────────────────────────────────────────
+  Widget _langSelector() {
+    final current = _selLang ?? Localizations.maybeLocaleOf(context)?.languageCode ?? 'fr';
+    final label = switch (current) { 'fr' => 'FR', 'sw' => 'SW', _ => 'EN' };
+    return PopupMenuButton<String>(
+      tooltip: context.t('Langue', 'Language', 'Lugha'),
+      initialValue: current,
+      onSelected: (v) => setState(() => _selLang = v),
+      color: Colors.white,
+      elevation: 4,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      itemBuilder: (_) => [
+        _langItem('fr', 'Français', '🇫🇷'),
+        _langItem('en', 'English', '🇬🇧'),
+        _langItem('sw', 'Kiswahili', '🇹🇿'),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _C.line),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.language_rounded, size: 15, color: _C.iris),
+          const SizedBox(width: 5),
+          Text(label, style: _ts(11, c: _C.iris, w: FontWeight.w800)),
+        ]),
+      ),
+    );
+  }
+
+  PopupMenuItem<String> _langItem(String code, String label, String flag) => PopupMenuItem<String>(
+        value: code,
+        height: 40,
+        child: Row(children: [
+          Text(flag, style: const TextStyle(fontSize: 15)),
+          const SizedBox(width: 8),
+          Text(label, style: _ts(13, w: FontWeight.w600)),
+        ]),
+      );
 
   // ── Build ──────────────────────────────────────────────────────────────
   @override
@@ -304,7 +491,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
     final analyses = ref.watch(lastAnalysesProvider);
     final projects = mine.valueOrNull ?? const <ThixProject>[];
     final alerts = _alerts(projects);
-    final name = _clean(profile?['display_name'] ?? profile?['full_name'] ?? context.t('à vous', 'there'));
+    final name = _clean(profile?['display_name'] ?? profile?['full_name'] ?? context.t('à vous', 'there', 'rafiki'));
     final photo = (profile?['avatar_url'] ?? profile?['photo_url'])?.toString() ?? '';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -315,7 +502,9 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
         bottomNavigationBar: _NavBar(
           alertCount: alerts.length,
           onHome: () {
-            if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+            if (_scroll.hasClients) {
+              _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+            }
           },
           onProjects: () => context.push(ThixIARoutes.projects),
           onCreate: _newProject,
@@ -326,87 +515,80 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
           const Positioned(top: -90, right: -70, child: _Halo(_C.orchid, 280)),
           const Positioned(top: 180, left: -110, child: _Halo(_C.coral, 240)),
           const Positioned(bottom: 60, right: -90, child: _Halo(_C.mint, 250)),
-          Builder(builder: (inner) {
-            final pad = MediaQuery.of(inner).padding;
-            return RefreshIndicator(
-              color: _C.iris,
-              onRefresh: () async {
-                ref.invalidate(thixIaCurrentProfileProvider);
-                await ref.read(projectsProvider.notifier).refresh();
-              },
-              child: ListView(
-                controller: _scroll,
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(16, pad.top + 12, 16, pad.bottom + 16),
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: _C.maxW),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Row(children: [
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('SONA S.I', style: _ts(12, c: _C.iris, w: FontWeight.w800)),
-                              const SizedBox(height: 3),
-                              Text('${context.t('Bonjour', 'Hello')}, $name', maxLines: 1, overflow: TextOverflow.ellipsis, style: _ts(21, w: FontWeight.w700, ls: -0.4)),
-                            ]),
-                          ),
-                          CircleAvatar(
-                            radius: 19,
-                            backgroundColor: _C.line,
-                            foregroundImage: photo.startsWith('http') ? NetworkImage(photo) : null,
-                            child: Text(name.isEmpty ? 'S' : name.characters.first.toUpperCase(), style: _ts(14, c: _C.iris, w: FontWeight.w700)),
-                          ),
-                        ]),
-                        const SizedBox(height: 16),
-                        _hero(active, actions, projects.isNotEmpty),
-                        const SizedBox(height: 10),
-                        _kpis(projects),
-                        const SizedBox(height: 22),
-                        _tabs(),
-                        const SizedBox(height: 10),
-                        _grid(_modules()),
-                        const SizedBox(height: 10),
-                        _Glass(
-                          child: _Row(
-                            icon: Icons.science_outlined,
-                            color: _C.mint,
-                            title: 'SONA TEST LAB',
-                            sub: context.t('Testez vos produits avec de vrais testeurs', 'Test your products with real testers'),
-                            badge: context.t('Bientôt', 'Soon'),
-                            onTap: _testLab,
-                          ),
+          Column(children: [
+            _topBar(name, photo),
+            Expanded(
+              child: Builder(builder: (inner) {
+                final pad = MediaQuery.of(inner).padding;
+                return RefreshIndicator(
+                  color: _C.iris,
+                  onRefresh: () async {
+                    ref.invalidate(thixIaCurrentProfileProvider);
+                    await ref.read(projectsProvider.notifier).refresh();
+                  },
+                  child: ListView(
+                    controller: _scroll,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(16, 12, 16, pad.bottom + 16),
+                    children: [
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: _C.maxW),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            _hero(active, actions, projects.isNotEmpty),
+                            const SizedBox(height: 10),
+                            _kpis(projects),
+                            const SizedBox(height: 20),
+                            _tabs(),
+                            const SizedBox(height: 10),
+                            _grid(_modules()),
+                            const SizedBox(height: 10),
+                            _Glass(
+                              child: _Row(
+                                icon: Icons.science_outlined,
+                                color: _C.mint,
+                                title: 'SONA TEST LAB',
+                                sub: context.t('Testez vos produits avec de vrais testeurs', 'Test your products with real testers',
+                                    'Jaribu bidhaa zako na wajaribio halisi'),
+                                badge: context.t('Bientôt', 'Soon', 'Hivi karibuni'),
+                                onTap: _testLab,
+                              ),
+                            ),
+                            if (actions.isNotEmpty) ...[
+                              _title(context.t('Prochaines actions', 'Next actions', 'Hatua zinazofuata')),
+                              _Glass(
+                                child: Column(children: [
+                                  for (final a in actions.take(4))
+                                    _Row(
+                                      icon: Icons.check_rounded,
+                                      color: _C.mint,
+                                      title: a,
+                                      lines: 3,
+                                      onTap: active == null
+                                          ? null
+                                          : () => context.push(ThixIARoutes.projectDetailPath(active.projectCode)),
+                                    ),
+                                ]),
+                              ),
+                            ],
+                            if (analyses.isNotEmpty) ...[
+                              _title(context.t('Analyses récentes', 'Recent analyses', 'Uchambuzi wa hivi karibuni')),
+                              _Glass(child: Column(children: [for (final a in analyses) _analysis(a)])),
+                            ],
+                            _title(context.t('Mes projets', 'My projects', 'Miradi yangu'),
+                                onAll: () => context.push(ThixIARoutes.projects)),
+                            _searchField(),
+                            const SizedBox(height: 10),
+                            _projects(mine),
+                          ]),
                         ),
-                        if (actions.isNotEmpty) ...[
-                          _title(context.t('Prochaines actions', 'Next actions')),
-                          _Glass(
-                            child: Column(children: [
-                              for (final a in actions.take(4))
-                                _Row(
-                                  icon: Icons.check_rounded,
-                                  color: _C.mint,
-                                  title: a,
-                                  lines: 3,
-                                  onTap: active == null ? null : () => context.push(ThixIARoutes.projectDetailPath(active.projectCode)),
-                                ),
-                            ]),
-                          ),
-                        ],
-                        if (analyses.isNotEmpty) ...[
-                          _title(context.t('Analyses récentes', 'Recent analyses')),
-                          _Glass(child: Column(children: [for (final a in analyses) _analysis(a)])),
-                        ],
-                        _title(context.t('Mes projets', 'My projects'), onAll: () => context.push(ThixIARoutes.projects)),
-                        _searchField(),
-                        const SizedBox(height: 10),
-                        _projects(mine),
-                      ]),
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            );
-          }),
+                );
+              }),
+            ),
+          ]),
         ]),
       ),
     );
@@ -428,9 +610,11 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
   Widget _title(String text, {VoidCallback? onAll}) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 22, 0, 8),
         child: Row(children: [
-          Expanded(child: Text(text, style: _ts(15, w: FontWeight.w700))),
+          Expanded(child: Text(text, style: _ts(14.5, w: FontWeight.w700))),
           if (onAll != null)
-            TextButton(onPressed: onAll, child: Text(context.t('Tout voir', 'See all'), style: _ts(12, c: _C.iris, w: FontWeight.w700))),
+            TextButton(
+                onPressed: onAll,
+                child: Text(context.t('Tout voir', 'See all', 'Ona zote'), style: _ts(12, c: _C.iris, w: FontWeight.w700))),
         ]),
       );
 
@@ -439,21 +623,27 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
     final title = p != null
         ? _clean(p.name)
         : hasProjects
-            ? context.t('Sélectionnez un projet', 'Select a project')
-            : context.t('Lancez votre premier projet', 'Start your first project');
+            ? context.t('Sélectionnez un projet', 'Select a project', 'Chagua mradi')
+            : context.t('Lancez votre premier projet', 'Start your first project', 'Anzisha mradi wako wa kwanza');
     final sub = p != null
-        ? (actions.isNotEmpty ? actions.first : context.t('Lancez une analyse pour obtenir vos prochaines actions.', 'Run an analysis to get your next actions.'))
-        : context.t('SONA challenge vos hypothèses et construit votre plan d’action.', 'SONA challenges your assumptions and builds your action plan.');
+        ? (actions.isNotEmpty
+            ? actions.first
+            : context.t('Lancez une analyse pour obtenir vos prochaines actions.',
+                'Run an analysis to get your next actions.', 'Anzisha uchambuzi kupata hatua zako zinazofuata.'))
+        : context.t('SONA challenge vos hypothèses et construit votre plan d’action.',
+            'SONA challenges your assumptions and builds your action plan.',
+            'SONA inapinga dhana zako na kujenga mpango wako wa utekelezaji.');
 
     return _Glass(
       blur: true,
       padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         InkWell(
-          onTap: () => _pick(context.t('Changer de projet', 'Switch project')),
+          onTap: () => _pick(context.t('Changer de projet', 'Switch project', 'Badilisha mradi')),
           borderRadius: BorderRadius.circular(8),
           child: Row(children: [
-            Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _ts(18, w: FontWeight.w700, ls: -0.3))),
+            Expanded(
+                child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _ts(17, w: FontWeight.w700, ls: -0.3))),
             const Icon(Icons.unfold_more_rounded, size: 20, color: _C.soft),
           ]),
         ),
@@ -477,15 +667,21 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
         Row(children: [
           Expanded(
             child: p != null
-                ? _Btn(context.t('Continuer', 'Continue'), () => context.push(ThixIARoutes.projectDetailPath(p.projectCode)))
+                ? _Btn(context.t('Continuer', 'Continue', 'Endelea'),
+                    () => context.push(ThixIARoutes.projectDetailPath(p.projectCode)))
                 : _Btn(
-                    hasProjects ? context.t('Choisir', 'Select') : context.t('Créer un projet', 'Create a project'),
-                    hasProjects ? () => _pick(context.t('Choisir un projet', 'Select a project')) : _newProject,
+                    hasProjects ? context.t('Choisir', 'Select', 'Chagua') : context.t('Créer un projet', 'Create a project', 'Unda mradi'),
+                    hasProjects
+                        ? () => _pick(context.t('Choisir un projet', 'Select a project', 'Chagua mradi'))
+                        : _newProject,
                   ),
           ),
           if (p != null) ...[
             const SizedBox(width: 8),
-            Expanded(child: _Btn(context.t('Analyser', 'Analyze'), () => context.push(ThixIARoutes.analysisPath(p.projectCode)), light: true)),
+            Expanded(
+                child: _Btn(context.t('Analyser', 'Analyze', 'Chambua'),
+                    () => context.push(ThixIARoutes.analysisPath(p.projectCode)),
+                    light: true)),
             const SizedBox(width: 4),
             IconButton(
               tooltip: 'Copilot',
@@ -511,16 +707,21 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
     return _Glass(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(children: [
-        kpi('${list.length}', context.t('Projets', 'Projects'), _C.iris),
+        kpi('${list.length}', context.t('Projets', 'Projects', 'Miradi'), _C.iris),
         kpi('$analyses', 'Analyses', _C.coral),
-        kpi('${list.where((p) => p.isActive).length}', context.t('Actifs', 'Active'), _C.mint),
-        kpi('$avg %', context.t('Progression', 'Progress'), _C.amber),
+        kpi('${list.where((p) => p.isActive).length}', context.t('Actifs', 'Active', 'Hai'), _C.mint),
+        kpi('$avg %', context.t('Progression', 'Progress', 'Maendeleo'), _C.amber),
       ]),
     );
   }
 
   Widget _tabs() {
-    final labels = [context.t('Analyser', 'Analyze'), context.t('Construire', 'Build'), context.t('Exécuter', 'Execute'), context.t('Développer', 'Grow')];
+    final labels = [
+      context.t('Analyser', 'Analyze', 'Chambua'),
+      context.t('Construire', 'Build', 'Jenga'),
+      context.t('Exécuter', 'Execute', 'Tekeleza'),
+      context.t('Développer', 'Grow', 'Kuza'),
+    ];
     return _Glass(
       padding: const EdgeInsets.all(4),
       child: Row(children: [
@@ -536,10 +737,12 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                   duration: const Duration(milliseconds: 200),
                   height: 36,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(gradient: _tab == i ? _C.grad : null, borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(
+                      gradient: _tab == i ? _C.grad : null, borderRadius: BorderRadius.circular(14)),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(labels[i], style: _ts(12, c: _tab == i ? Colors.white : _C.soft, w: FontWeight.w700)),
+                    child: Text(labels[i],
+                        style: _ts(12, c: _tab == i ? Colors.white : _C.soft, w: FontWeight.w700)),
                   ),
                 ),
               ),
@@ -551,10 +754,10 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
 
   Widget _analysis(ProjectAnalysis a) {
     final (label, color) = switch (a.status) {
-      AnalysisStatus.completed => (context.t('Terminé', 'Done'), _C.mint),
-      AnalysisStatus.running || AnalysisStatus.queued => (context.t('En cours', 'Running'), _C.iris),
-      AnalysisStatus.failed => (context.t('Échec', 'Failed'), _C.coral),
-      AnalysisStatus.cancelled => (context.t('Annulée', 'Cancelled'), _C.soft),
+      AnalysisStatus.completed => (context.t('Terminé', 'Done', 'Imekamilika'), _C.mint),
+      AnalysisStatus.running || AnalysisStatus.queued => (context.t('En cours', 'Running', 'Inaendelea'), _C.iris),
+      AnalysisStatus.failed => (context.t('Échec', 'Failed', 'Imeshindwa'), _C.coral),
+      AnalysisStatus.cancelled => (context.t('Annulée', 'Cancelled', 'Imeghairiwa'), _C.soft),
     };
     return _Row(icon: Icons.insights_rounded, color: color, title: '${a.title ?? a.type}', sub: label);
   }
@@ -566,7 +769,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
           style: _ts(13),
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _C.soft),
-            hintText: context.t('Rechercher un projet…', 'Search a project…'),
+            hintText: context.t('Rechercher un projet…', 'Search a project…', 'Tafuta mradi…'),
             hintStyle: _ts(13, c: _C.soft),
             filled: false,
             border: InputBorder.none,
@@ -579,15 +782,21 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
 
   Widget _projects(AsyncValue<List<ThixProject>> mine) => mine.when(
         loading: () => const Center(child: CircularProgressIndicator(color: _C.iris, strokeWidth: 2.5)),
-        error: (e, _) => Text('${context.t('Erreur de chargement', 'Loading error')} : ${_err(e)}', style: _ts(12.5, c: _C.coral)),
+        error: (e, _) => Text('${context.t('Erreur de chargement', 'Loading error', 'Hitilafu ya kupakia')} : ${_err(e)}',
+            style: _ts(12.5, c: _C.coral)),
         data: (list) {
           final q = _query.trim().toLowerCase();
-          final found = list.where((p) => q.isEmpty || '${p.name} ${p.projectCode} ${p.sector}'.toLowerCase().contains(q)).take(6).toList();
+          final found = list
+              .where((p) => q.isEmpty || '${p.name} ${p.projectCode} ${p.sector}'.toLowerCase().contains(q))
+              .take(6)
+              .toList();
           if (found.isEmpty) {
             return _Glass(
               child: _Row(
                 icon: Icons.folder_open_rounded,
-                title: q.isEmpty ? context.t('Créer un projet', 'Create a project') : context.t('Aucun résultat', 'No results'),
+                title: q.isEmpty
+                    ? context.t('Créer un projet', 'Create a project', 'Unda mradi')
+                    : context.t('Aucun résultat', 'No results', 'Hakuna matokeo'),
                 onTap: q.isEmpty ? _newProject : null,
               ),
             );
@@ -600,7 +809,11 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                   color: p.isActive ? _C.mint : (p.isArchived ? _C.soft : _C.amber),
                   title: _clean(p.name),
                   sub: '${_clean(p.projectCode, 24)} · ${p.sector} · ${(p.progress * 100).round()} %',
-                  badge: p.isActive ? context.t('Actif', 'Active') : (p.isArchived ? context.t('Archivé', 'Archived') : context.t('Brouillon', 'Draft')),
+                  badge: p.isActive
+                      ? context.t('Actif', 'Active', 'Hai')
+                      : (p.isArchived
+                          ? context.t('Archivé', 'Archived', 'Imehifadhiwa')
+                          : context.t('Brouillon', 'Draft', 'Rasimu')),
                   onTap: () => context.push(ThixIARoutes.projectDetailPath(p.projectCode)),
                 ),
             ]),
@@ -620,25 +833,26 @@ class _Tile extends StatelessWidget {
           onTap: m.onTap,
           borderRadius: BorderRadius.circular(18),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 116),
-            padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
+            constraints: const BoxConstraints(minHeight: 98),
+            padding: const EdgeInsets.fromLTRB(6, 11, 6, 8),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Badge(
                 isLabelVisible: m.soon,
                 backgroundColor: _C.coral,
-                offset: const Offset(16, -6),
-                label: Text(context.t('Bientôt', 'Soon')),
+                offset: const Offset(12, -5),
+                label: Text(context.t('Bientôt', 'Soon', 'Karibu'), style: _ts(8.5, c: Colors.white, w: FontWeight.w700)),
                 child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: m.color.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(13)),
-                  child: Icon(m.icon, size: 20, color: m.color),
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: m.color.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(10)),
+                  child: Icon(m.icon, size: 17, color: m.color),
                 ),
               ),
-              const SizedBox(height: 9),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(m.title, style: _ts(12.5, w: FontWeight.w700))),
-              const SizedBox(height: 2),
-              Text(m.sub, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: _ts(10.5, c: _C.soft, h: 1.3)),
+              const SizedBox(height: 7),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(m.title, style: _ts(11.5, w: FontWeight.w700))),
+              const SizedBox(height: 1),
+              Text(m.sub, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                  style: _ts(9.5, c: _C.soft, h: 1.25)),
             ]),
           ),
         ),
@@ -769,7 +983,11 @@ class _Sheet extends StatelessWidget {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: _C.line, borderRadius: BorderRadius.circular(2)))),
+                  Center(
+                      child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(color: _C.line, borderRadius: BorderRadius.circular(2)))),
                   const SizedBox(height: 14),
                   Text(title, style: _ts(17, w: FontWeight.w700)),
                   const SizedBox(height: 10),
@@ -807,7 +1025,8 @@ class _NavBar extends StatelessWidget {
                 width: 52,
                 height: 32,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: selected ? _C.iris.withValues(alpha: 0.1) : null, borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(
+                    color: selected ? _C.iris.withValues(alpha: 0.1) : null, borderRadius: BorderRadius.circular(16)),
                 child: icon,
               ),
               const SizedBox(height: 4),
@@ -839,10 +1058,10 @@ class _NavBar extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
                       child: Row(children: [
-                        _item(context.t('Accueil', 'Home'), _icon(Icons.home_outlined, _C.iris), onHome, selected: true),
-                        _item(context.t('Projets', 'Projects'), _icon(Icons.folder_outlined), onProjects),
+                        _item(context.t('Accueil', 'Home', 'Nyumbani'), _icon(Icons.home_outlined, _C.iris), onHome, selected: true),
+                        _item(context.t('Projets', 'Projects', 'Miradi'), _icon(Icons.folder_outlined), onProjects),
                         _item(
-                          context.t('Créer', 'Create'),
+                          context.t('Créer', 'Create', 'Unda'),
                           Container(
                             width: 32,
                             height: 32,
@@ -853,7 +1072,7 @@ class _NavBar extends StatelessWidget {
                         ),
                         _item('Test Lab', _icon(Icons.science_outlined), onLab),
                         _item(
-                          context.t('Alertes', 'Alerts'),
+                          context.t('Alertes', 'Alerts', 'Tahadhari'),
                           Badge(
                             isLabelVisible: alertCount > 0,
                             backgroundColor: _C.coral,
