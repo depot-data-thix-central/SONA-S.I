@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'test_lab_campaign_page.dart';
 import 'test_lab_core.dart';
-import 'test_lab_create_page.dart';
+import 'test_lab_create_page.dart' hide TlCampaign, TlUi, tlCard, tlCategories, tlStatuses;
 import 'test_lab_repository.dart';
 
 class TestLabHomePage extends ConsumerWidget {
@@ -61,7 +61,7 @@ class TestLabHomePage extends ConsumerWidget {
         floatingActionButton: FloatingActionButton.extended(
           backgroundColor: TlUi.iris,
           foregroundColor: Colors.white,
-          onPressed: () => open(const TestLabCreatePage()),
+          onPressed: () => open(TestLabCreatePage()),
           icon: const Icon(Icons.add_rounded, size: 20),
           label: const Text('Campagne'),
         ),
