@@ -1,3 +1,4 @@
+Dart
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,19 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
   String _search = '';
   String _category = 'all';
 
+  // Cache des médias pour éviter les requêtes répétées.
+  final Map<String, Future<List<({String name, String url})>>>
+      _mediaFutures = {};
+
+  Future<List<({String name, String url})>> _mediaFuture(
+    String campaignId,
+  ) {
+    return _mediaFutures.putIfAbsent(
+      campaignId,
+      () => ref.read(tlRepoProvider).media('$campaignId/product'),
+    );
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -33,10 +47,12 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
 
     if (mounted) {
       ref.invalidate(tlHomeProvider);
+      _mediaFutures.clear();
     }
   }
 
   Future<void> _refresh() async {
+    _mediaFutures.clear();
     await ref.refresh(tlHomeProvider.future);
   }
 
@@ -45,11 +61,13 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
 
     final name = campaign.name.toLowerCase();
     final city = campaign.text('city').toLowerCase();
-    final category = (tlCategories[campaign.category] ?? campaign.category)
-        .toLowerCase();
+    final product = campaign.text('product').toLowerCase();
+    final category =
+        (tlCategories[campaign.category] ?? campaign.category).toLowerCase();
 
     final matchesSearch = query.isEmpty ||
         name.contains(query) ||
+        product.contains(query) ||
         city.contains(query) ||
         category.contains(query);
 
@@ -104,6 +122,10 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
       ),
     );
   }
+
+  // ============================================================
+  // SEARCH
+  // ============================================================
 
   Widget _searchField() {
     return Container(
@@ -191,6 +213,10 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
       ),
     );
   }
+
+  // ============================================================
+  // INTRO
+  // ============================================================
 
   Widget _intro(bool admin) {
     return Container(
@@ -297,8 +323,8 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
           ),
           if (admin) ...[
             const SizedBox(height: 12),
-            Row(
-              children: const [
+            const Row(
+              children: [
                 Icon(
                   Icons.admin_panel_settings_outlined,
                   size: 15,
@@ -365,14 +391,141 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
     );
   }
 
+  // ============================================================
+  // CAMPAIGN PHOTO
+  // ============================================================
+
+  Widget _campaignThumbnail(TlCampaign campaign) {
+    return FutureBuilder<List<({String name, String url})>>(
+      future: _mediaFuture(campaign.id),
+      builder: (context, snapshot) {
+        final media = snapshot.data;
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return _thumbnailPlaceholder(
+            child: const SizedBox(
+              height: 20,
+              width: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: TlUi.iris,
+              ),
+            ),
+          );
+        }
+
+        if (snapshot.hasError || media == null || media.isEmpty) {
+          return _thumbnailPlaceholder(
+            child: const Icon(
+              Icons.science_outlined,
+              size: 28,
+              color: TlUi.iris,
+            ),
+          );
+        }
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(13),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.network(
+                media.first.url,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+
+                  return _thumbnailPlaceholder(
+                    child: const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: TlUi.iris,
+                      ),
+                    ),
+                  );
+                },
+                errorBuilder: (_, __, ___) {
+                  return _thumbnailPlaceholder(
+                    child: const Icon(
+                      Icons.broken_image_outlined,
+                      size: 27,
+                      color: TlUi.soft,
+                    ),
+                  );
+                },
+              ),
+              if (media.length > 1)
+                Positioned(
+                  right: 5,
+                  bottom: 5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.photo_library_outlined,
+                          size: 11,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${media.length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _thumbnailPlaceholder({required Widget child}) {
+    return Container(
+      width: 88,
+      height: 104,
+      decoration: BoxDecoration(
+        color: TlUi.iris.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Center(child: child),
+    );
+  }
+
+  // ============================================================
+  // CAMPAIGN CARD
+  // ============================================================
+
   Widget _campaignCard(TlCampaign campaign) {
     final category =
         tlCategories[campaign.category] ?? campaign.category;
 
     final status = tlStatuses[campaign.status] ?? campaign.status;
 
+    final city = [
+      campaign.text('city'),
+      campaign.text('country'),
+    ].where((value) => value.isNotEmpty).join(', ');
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 11),
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
@@ -382,7 +535,7 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
             TestLabCampaignPage(id: campaign.id),
           ),
           child: Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(17),
               border: Border.all(color: TlUi.line),
@@ -390,73 +543,81 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 43,
-                  height: 43,
-                  decoration: BoxDecoration(
-                    color: TlUi.iris.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(
-                    Icons.science_outlined,
-                    color: TlUi.iris,
-                    size: 21,
-                  ),
+                SizedBox(
+                  width: 88,
+                  height: 104,
+                  child: _campaignThumbnail(campaign),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        campaign.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: TlUi.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Wrap(
-                        spacing: 7,
-                        runSpacing: 6,
-                        children: [
-                          _tag(category),
-                          _tag(campaign.text('city')),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      Row(
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: TlUi.iris,
-                              shape: BoxShape.circle,
-                            ),
+                  child: SizedBox(
+                    height: 104,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          campaign.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: TlUi.ink,
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              status,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: TlUi.soft,
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          campaign.text('product'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: TlUi.soft,
+                            height: 1.3,
+                          ),
+                        ),
+                        const Spacer(),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 5,
+                          children: [
+                            _tag(category),
+                            if (city.isNotEmpty) _tag(city),
+                          ],
+                        ),
+                        const Spacer(),
+                        Row(
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: TlUi.mint,
+                                shape: BoxShape.circle,
                               ),
                             ),
-                          ),
-                          const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 12,
-                            color: TlUi.soft,
-                          ),
-                        ],
-                      ),
-                    ],
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                status,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: TlUi.soft,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 12,
+                              color: TlUi.soft,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -479,6 +640,8 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
       ),
       child: Text(
         text.isEmpty ? 'Non précisé' : text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
@@ -487,6 +650,10 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
       ),
     );
   }
+
+  // ============================================================
+  // EMPTY STATE
+  // ============================================================
 
   Widget _emptyState({
     required IconData icon,
@@ -550,6 +717,10 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
     );
   }
 
+  // ============================================================
+  // CAMPAIGN LIST
+  // ============================================================
+
   Widget _campaignList(
     List<TlCampaign> campaigns, {
     required String emptyTitle,
@@ -574,7 +745,9 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
           ],
           if (items.isEmpty)
             _emptyState(
-              icon: searchable ? Icons.search_off_rounded : Icons.science_outlined,
+              icon: searchable
+                  ? Icons.search_off_rounded
+                  : Icons.science_outlined,
               title: _search.isNotEmpty
                   ? 'Aucun résultat'
                   : emptyTitle,
@@ -591,17 +764,20 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
               searchable ? 'Campagnes disponibles' : 'Vos activités',
               subtitle: '${items.length} résultat(s)',
             ),
-            for (final campaign in items)
-              _campaignCard(campaign),
+            for (final campaign in items) _campaignCard(campaign),
           ],
         ],
       ),
     );
   }
 
+  // ============================================================
+  // ADMIN MODERATION
+  // ============================================================
+
   Widget _moderationTab(
     List<TlCampaign> campaigns,
-    dynamic repo,
+    TlRepository repo,
   ) {
     return RefreshIndicator(
       color: TlUi.iris,
@@ -634,9 +810,7 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
                   title: 'Impossible de charger les signalements',
                   message: 'Veuillez réessayer.',
                   actionLabel: 'Réessayer',
-                  onAction: () {
-                    setState(() {});
-                  },
+                  onAction: () => setState(() {}),
                 );
               }
 
@@ -678,7 +852,7 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
 
   Widget _reportCard(
     Map<String, dynamic> report,
-    dynamic repo,
+    TlRepository repo,
   ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -743,6 +917,7 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
                 await repo.resolve(id);
 
                 if (mounted) {
+                  setState(() {});
                   ref.invalidate(tlHomeProvider);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
@@ -754,7 +929,9 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Impossible de traiter ce signalement.'),
+                      content: Text(
+                        'Impossible de traiter ce signalement.',
+                      ),
                     ),
                   );
                 }
@@ -770,6 +947,10 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
       ),
     );
   }
+
+  // ============================================================
+  // MAIN
+  // ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -832,6 +1013,7 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
       data: (d) {
         final admin = d.admin;
 
+        // Les campagnes publiées directement sont visibles ici.
         final discover = d.campaigns
             .where(
               (c) =>
@@ -882,7 +1064,10 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
               actions: [
                 IconButton(
                   tooltip: 'Actualiser',
-                  onPressed: () => ref.invalidate(tlHomeProvider),
+                  onPressed: () {
+                    _mediaFutures.clear();
+                    ref.invalidate(tlHomeProvider);
+                  },
                   icon: const Icon(
                     Icons.refresh_rounded,
                     color: TlUi.ink,
@@ -953,8 +1138,7 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
                             'Découvrez les campagnes et postulez '
                             'pour participer à des tests.',
                       ),
-                      if (admin)
-                        _moderationTab(d.campaigns, repo),
+                      if (admin) _moderationTab(d.campaigns, repo),
                     ],
                   ),
                 ),
