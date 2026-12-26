@@ -1,17 +1,16 @@
-// SONA S.I — Command Center (White Frosted Glass).
-// Tableau de bord : accueil, KPI, prochaine décision, modules, projets récents.
-//
-// Logique métier préservée : actions rapides (marché/finance/juridique/idée),
-// sélecteur de projet, alertes, KPI, carte décision, modules, dock, profil.
-// Amélioration majeure : le filtre « mes projets » utilise désormais ThixProject.ownerId
-// (champ réel du modèle) au lieu du brute-force 5 tables × 9 colonnes. Repli RLS
-// conservé : si aucun ownerId n'est renseigné, le serveur (RLS) fait foi.
+// SONA S.I — Accueil / Dashboard. Refonte 100 % White Frosted Glass (cahier §8).
+// Blanc dominant, bleu profond structurant, or discret. Glass sur surfaces clés.
+// Logique métier préservée : providers, actions rapides, picker, alertes, quota.
+// Nouveaux espaces (§8.2/§3.1) : KPI, prochaines actions, catalogue groupé par
+// objectif, spotlight TEST LAB. Modules non connectés = « Bientôt » + fiche (AC-13).
 import 'dart:ui';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:sona_ai/core/theme/sona_glass.dart';
@@ -20,10 +19,10 @@ import '../models/thix_project.dart';
 import '../models/project_analysis.dart';
 import '../providers/thix_ia_provider.dart';
 import '../providers/analysis_provider.dart';
+import '../providers/active_project_provider.dart';
 
 String _lang(BuildContext c) => Localizations.localeOf(c).languageCode.toLowerCase();
 String _s(BuildContext c, String fr, String en) => _lang(c) == 'fr' ? fr : en;
-bool _reduceMotion(BuildContext c) => MediaQuery.of(c).disableAnimations;
 
 const int _kMaxName = 60, _kMaxRole = 40, _kMaxCode = 24, _kMaxSector = 40;
 
@@ -36,7 +35,7 @@ class _Sanitizer {
   static String err(Object e) { final m = e.toString(); return m.length > 120 ? '${m.substring(0, 120)}…' : m; }
 }
 
-/// Filtre « mes projets » propre : ownerId du modèle, repli RLS serveur.
+/// Filtre « mes projets » : ownerId du modèle, repli RLS serveur.
 final _myProjectsProvider = Provider<AsyncValue<List<ThixProject>>>((ref) {
   final all = ref.watch(projectsProvider);
   final uid = Supabase.instance.client.auth.currentUser?.id;
@@ -46,7 +45,7 @@ final _myProjectsProvider = Provider<AsyncValue<List<ThixProject>>>((ref) {
     data: (d) {
       if (uid == null) return AsyncValue.data(d);
       final hasOwnerInfo = d.any((p) => p.ownerId.isNotEmpty);
-      if (!hasOwnerInfo) return AsyncValue.data(d); // RLS filtre côté serveur
+      if (!hasOwnerInfo) return AsyncValue.data(d);
       return AsyncValue.data(d.where((p) => p.ownerId == uid).toList());
     },
   );
@@ -166,320 +165,463 @@ class _ThixIaHomePageState extends ConsumerState<ThixIaHomePage> {
 
   void _newProject() { HapticFeedback.mediumImpact(); context.push(ThixIARoutes.createProject); }
 
-  void _openAlerts(List<ThixProject> projects) {
+  void _openModuleInfo(String title, String phase, String desc, List<String> features) {
+    showModalBottomSheet(context: context, backgroundColor: Colors.transparent, isScrollControlled: true,
+        builder: (_) => _ModuleInfoSheet(title: title, phase: phase, desc: desc, features: features));
+  }
+
+  void _openTestLab() => _openModuleInfo(
+        'SONA TEST LAB', 'Phase 4',
+        _s(context,
+            'Validez vos produits auprès de vrais testeurs et consommateurs : aliments, boissons, mode, beauté, technologie, agriculture, numérique et services.',
+            'Validate your products with real testers and consumers: food, beverages, fashion, beauty, tech, agriculture, digital and services.'),
+        [
+          _s(context, 'Campagnes : à distance, en personne, échantillon, dégustation, pilote B2B', 'Campaigns: remote, in-person, sample, tasting, B2B pilot'),
+          _s(context, 'Profils testeurs, matching transparent et consentements', 'Tester profiles, transparent matching and consents'),
+          _s(context, 'Questionnaires structurés et collecte de feedback', 'Structured questionnaires and feedback collection'),
+          _s(context, 'AI Test Analyzer : thèmes, limites d\'échantillon, recommandations', 'AI Test Analyzer: themes, sample limits, recommendations'),
+          _s(context, 'Sécurité alimentaire : ingrédients, allergènes, protocole', 'Food safety: ingredients, allergens, protocol'),
+        ],
+      );
+
+  List<(IconData, Color, String)> _alerts(List<ThixProject> projects) {
     final alerts = <(IconData, Color, String)>[];
     if (projects.isEmpty) alerts.add((Icons.rocket_launch_rounded, SonaGlass.blue, _s(context, 'Créez votre premier projet pour démarrer.', 'Create your first project to begin.')));
     for (final p in projects) {
       if (!p.isActive) alerts.add((Icons.edit_note_rounded, SonaGlass.warn, _s(context, '${p.name} est en brouillon — lancez une analyse.', '${p.name} is a draft — run an analysis.')));
       else if (p.progress < 0.5) alerts.add((Icons.trending_up_rounded, SonaGlass.gold, _s(context, '${p.name} : progression ${(p.progress * 100).round()}% — complétez le diagnostic.', '${p.name}: ${(p.progress * 100).round()}% — complete the diagnosis.')));
     }
+    return alerts;
+  }
+
+  void _openAlerts(List<ThixProject> projects) {
     showModalBottomSheet(context: context, backgroundColor: Colors.transparent, isScrollControlled: true,
-        builder: (_) => _AlertsSheet(alerts: alerts, onCreate: _newProject));
+        builder: (_) => _AlertsSheet(alerts: _alerts(projects), onCreate: _newProject));
   }
 
   @override
   Widget build(BuildContext context) {
     final mineAsync = ref.watch(_myProjectsProvider);
     final profileAsync = ref.watch(thixIaCurrentProfileProvider);
+    final activeProject = ref.watch(activeProjectProvider).value;
+    final nextActions = ref.watch(activeProjectNextActionsProvider);
     final recentAnalyses = ref.watch(lastAnalysesProvider);
+    final projects = mineAsync.valueOrNull ?? const <ThixProject>[];
+    final alertCount = _alerts(projects).length;
     final bottom = MediaQuery.of(context).padding.bottom;
-    final reduce = _reduceMotion(context);
 
     Widget gap(double h) => SliverToBoxAdapter(child: SizedBox(height: h));
-    Widget box(Widget c) => SliverToBoxAdapter(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: SonaGlass.maxW), child: Padding(padding: const EdgeInsets.symmetric(horizontal: SonaGlass.pad), child: c))));
-
-    final hero = _Hero(onStart: _newProject, onAction: _onQuickAction);
+    Widget box(Widget c) => SliverToBoxAdapter(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: SonaGlass.maxW), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: c))));
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
         backgroundColor: SonaGlass.bg,
-        body: SonaScene(
-          child: RefreshIndicator(
-            color: SonaGlass.deep, backgroundColor: Colors.white,
-            onRefresh: () async {
-              ref.invalidate(thixIaCurrentProfileProvider);
-              await ref.read(projectsProvider.notifier).refresh();
-            },
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-              slivers: [
-                _TopBar(onBell: () => _openAlerts(mineAsync.valueOrNull ?? const [])),
-                gap(6),
-                box(_Welcome(profileAsync: profileAsync)),
-                gap(14),
-                box(reduce ? hero : hero.animate().fadeIn(duration: 400.ms).slideY(begin: 0.04, duration: 400.ms, curve: Curves.easeOutCubic)),
-                gap(18),
-                box(_Kpis(mineAsync: mineAsync)),
-                gap(18),
-                box(_DecisionCard(mineAsync: mineAsync, onCreate: _newProject, onAnalyse: () => _onQuickAction(ThixQuickAction.market))),
-                gap(20),
-                box(SectionTitle(icon: Icons.auto_awesome_rounded, title: _s(context, 'Modules intelligents', 'Intelligent modules'))),
+        body: RefreshIndicator(
+          color: SonaGlass.deep, backgroundColor: Colors.white,
+          onRefresh: () async {
+            ref.invalidate(thixIaCurrentProfileProvider);
+            await ref.read(projectsProvider.notifier).refresh();
+          },
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            slivers: [
+              _HomeHeader(profileAsync: profileAsync, alertCount: alertCount, onBell: () => _openAlerts(projects)),
+              gap(4),
+              box(_Greeting(profileAsync: profileAsync, active: activeProject, onSwitch: () => _pickProject(_s(context, 'Changer de projet', 'Switch project')))),
+              gap(16),
+              box(_FocusPanel(
+                project: activeProject, nextActions: nextActions, hasProjects: projects.isNotEmpty,
+                onOpen: () => context.push(ThixIARoutes.projectDetailPath(activeProject!.projectCode)),
+                onAnalyse: () => context.push(ThixIARoutes.analysisPath(activeProject!.projectCode)),
+                onCreate: _newProject, onSelect: () => _pickProject(_s(context, 'Choisir un projet', 'Select a project')),
+              )),
+              gap(16),
+              box(_KpiStrip(projects: projects)),
+              gap(20),
+              box(_QuickActions(onNew: _newProject, onAnalyse: () => _onQuickAction(ThixQuickAction.market), onCopilot: () => _withProject((p) => context.push(ThixIARoutes.chatPath(p.projectCode))))),
+              gap(24),
+              box(_GroupLabel(text: _s(context, 'Analyser', 'Analyze'))),
+              gap(10),
+              _ModuleRow(cards: [
+                _ModuleCard(icon: Icons.health_and_safety_rounded, title: _s(context, 'Diagnostic', 'Diagnosis'), sub: _s(context, 'Maturité & forces', 'Maturity & strengths'), onTap: () => _onQuickAction(ThixQuickAction.idea)),
+                _ModuleCard(icon: Icons.query_stats_rounded, title: _s(context, 'Marché', 'Market'), sub: 'TAM · SAM · SOM', onTap: () => _onQuickAction(ThixQuickAction.market)),
+                _ModuleCard(icon: Icons.payments_rounded, title: 'Finance', sub: _s(context, 'Scénarios & seuil', 'Scenarios & break-even'), onTap: () => _onQuickAction(ThixQuickAction.businessPlan)),
+                _ModuleCard(icon: Icons.gavel_rounded, title: _s(context, 'Réglementaire', 'Regulatory'), sub: _s(context, 'Lois & licences', 'Laws & licenses'), onTap: () => _onQuickAction(ThixQuickAction.legal)),
+                _ModuleCard(icon: Icons.flag_rounded, title: _s(context, 'Stratégie', 'Strategy'), sub: 'SWOT · Porter', onTap: () => _withProject((p) => context.push(ThixIARoutes.withCode(ThixIARoutes.strategy, p.projectCode)))),
+              ]),
+              gap(20),
+              box(_GroupLabel(text: _s(context, 'Construire', 'Build'))),
+              gap(10),
+              _ModuleRow(cards: [
+                _ModuleCard(icon: Icons.description_rounded, title: 'Business Plan', sub: _s(context, 'Dossier complet', 'Full dossier'), onTap: () => _withProject((p) => context.push(ThixIARoutes.businessPath(p.projectCode)))),
+                _ModuleCard(icon: Icons.folder_open_rounded, title: 'Documents', sub: _s(context, 'Studio & exports', 'Studio & exports'), onTap: () => _withProject((p) => context.push(ThixIARoutes.documentsPath(p.projectCode)))),
+                _ModuleCard(icon: Icons.picture_as_pdf_rounded, title: _s(context, 'Rapports', 'Reports'), sub: _s(context, 'PDF & partage', 'PDF & share'), onTap: () => _withProject((p) => context.push(ThixIARoutes.reportsPath(p.projectCode)))),
+                _ModuleCard(icon: Icons.design_services_rounded, title: 'Design', sub: _s(context, 'UX/UI & prototype', 'UX/UI & prototype'), onTap: () => _withProject((p) => context.push(ThixIARoutes.withCode(ThixIARoutes.design, p.projectCode)))),
+              ]),
+              gap(20),
+              box(_GroupLabel(text: _s(context, 'Exécuter', 'Execute'))),
+              gap(10),
+              _ModuleRow(cards: [
+                _ModuleCard(icon: Icons.rocket_launch_rounded, title: _s(context, 'Exécution', 'Execution'), sub: _s(context, 'Tâches & KPI', 'Tasks & KPIs'), onTap: () => _withProject((p) => context.push('${ThixIARoutes.projectDetailPath(p.projectCode)}/execution'))),
+                _ModuleCard(icon: Icons.forum_rounded, title: 'Copilot', sub: _s(context, 'Suivi permanent', 'Ongoing coaching'), onTap: () => _withProject((p) => context.push(ThixIARoutes.chatPath(p.projectCode)))),
+                _ModuleCard(icon: Icons.travel_explore_rounded, title: _s(context, 'Recherche', 'Research'), sub: _s(context, 'Sources & faits', 'Sources & facts'), onTap: () => _withProject((p) => context.push(ThixIARoutes.researchPath(p.projectCode)))),
+              ]),
+              gap(24),
+              box(_TestLabSpotlight(onDiscover: _openTestLab)),
+              gap(20),
+              box(_GroupLabel(text: _s(context, 'Développer', 'Grow'))),
+              gap(10),
+              _ModuleRow(cards: [
+                _ModuleCard(icon: Icons.emoji_events_rounded, title: _s(context, 'Opportunités', 'Opportunities'), sub: _s(context, 'Subventions & concours', 'Grants & contests'), soon: true, onTap: () => _openModuleInfo(_s(context, 'Opportunités', 'Opportunities'), 'Phase 6', _s(context, 'Subventions, appels à projets, concours, incubateurs et financement, avec critères et dates limites vérifiés.', 'Grants, calls, contests, incubators and funding, with verified criteria and deadlines.'), [_s(context, 'Adéquation projet expliquée', 'Explained project fit'), _s(context, 'Checklist de candidature', 'Application checklist')])),
+                _ModuleCard(icon: Icons.handshake_rounded, title: 'Matching', sub: _s(context, 'Investisseurs & mentors', 'Investors & mentors'), soon: true, onTap: () => _openModuleInfo('Business Matching', 'Phase 6', _s(context, 'Mentors, investisseurs, talents et partenaires pertinents, avec consentement et suivi.', 'Relevant mentors, investors, talents and partners, with consent and tracking.'), [_s(context, 'Pertinence expliquée', 'Explained relevance'), _s(context, 'Coordonnées protégées', 'Protected contacts')])),
+                _ModuleCard(icon: Icons.trending_up_rounded, title: 'Investor Readiness', sub: _s(context, 'Préparation levée', 'Funding readiness'), soon: true, onTap: () => _openModuleInfo('Investor Readiness', 'Phase 6', _s(context, 'Évaluez la préparation à l\'investissement et la cohérence du dossier, sans garantie de financement.', 'Assess investment readiness and dossier consistency, without funding guarantee.'), [_s(context, 'Questions d\'investisseurs simulées', 'Simulated investor questions'), _s(context, 'Documents manquants', 'Missing documents')])),
+              ]),
+              if (nextActions.isNotEmpty) ...[
+                gap(24),
+                box(_GroupLabel(text: _s(context, 'Prochaines actions', 'Next actions'))),
                 gap(10),
-                box(_Modules(onAction: _onQuickAction,
-                    onCopilot: () => _withProject((p) => context.push(ThixIARoutes.chatPath(p.projectCode))),
-                    onExecution: () => _withProject((p) => context.push('${ThixIARoutes.projectDetailPath(p.projectCode)}/execution')))),
-                if (recentAnalyses.isNotEmpty) ...[
-                  gap(20),
-                  box(SectionTitle(icon: Icons.bolt_rounded, title: _s(context, 'Dernières analyses', 'Latest analyses'))),
-                  gap(10),
-                  box(_RecentAnalyses(analyses: recentAnalyses)),
-                ],
-                gap(20),
-                box(SectionTitle(icon: Icons.folder_rounded, title: _s(context, 'Projets récents', 'Recent projects'), actionLabel: _s(context, 'Tout voir', 'See all'), onAction: () => context.push(ThixIARoutes.projects))),
-                gap(10),
-                box(_SearchField(controller: _search, hint: _s(context, 'Rechercher un projet…', 'Search a project…'), onChanged: (v) => setState(() => _query = v))),
-                gap(10),
-                box(_RecentList(mineAsync: mineAsync, query: _query, onOpen: (c) => context.push(ThixIARoutes.projectDetailPath(c)), onCreate: _newProject)),
-                gap(96 + bottom),
+                box(_NextActions(actions: nextActions, onOpen: activeProject == null ? null : () => context.push(ThixIARoutes.projectDetailPath(activeProject.projectCode)))),
               ],
-            ),
+              if (recentAnalyses.isNotEmpty) ...[
+                gap(24),
+                box(_GroupLabel(text: _s(context, 'Analyses récentes', 'Recent analyses'))),
+                gap(10),
+                _AnalysesStrip(analyses: recentAnalyses),
+              ],
+              gap(24),
+              box(Row(children: [
+                Expanded(child: _GroupLabel(text: _s(context, 'Mes projets', 'My projects'))),
+                TextButton(onPressed: () => context.push(ThixIARoutes.projects), child: Text(_s(context, 'Tout voir', 'See all'), style: SonaGlass.label(size: 12, c: SonaGlass.blue, w: FontWeight.w800))),
+              ])),
+              gap(10),
+              box(_SearchField(controller: _search, hint: _s(context, 'Rechercher un projet…', 'Search a project…'), onChanged: (v) => setState(() => _query = v))),
+              gap(12),
+              box(_RecentProjects(mineAsync: mineAsync, query: _query, onOpen: (c) => context.push(ThixIARoutes.projectDetailPath(c)), onCreate: _newProject)),
+              gap(28 + bottom),
+            ],
           ),
         ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-        floatingActionButton: _Dock(onNew: _newProject, onProjects: () => context.push(ThixIARoutes.projects)),
+        bottomNavigationBar: _BottomBar(onProjects: () => context.push(ThixIARoutes.projects), onNew: _newProject, onCopilot: () => _withProject((p) => context.push(ThixIARoutes.chatPath(p.projectCode)))),
       ),
     );
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.onBell});
+// ── Header ───────────────────────────────────────────────────────────────
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({required this.profileAsync, required this.alertCount, required this.onBell});
+  final AsyncValue<Map<String, dynamic>?> profileAsync;
+  final int alertCount;
   final VoidCallback onBell;
   @override
-  Widget build(BuildContext context) => SliverAppBar(
-        pinned: true, elevation: 0, scrolledUnderElevation: 0, toolbarHeight: 58,
-        automaticallyImplyLeading: false, backgroundColor: Colors.transparent, surfaceTintColor: Colors.transparent,
-        flexibleSpace: ClipRect(child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: Container(color: Colors.white.withValues(alpha: 0.8)))),
-        titleSpacing: 0,
-        title: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: SonaGlass.maxW), child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: SonaGlass.pad),
-          child: Row(children: [
-            Container(width: 36, height: 36, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(11), boxShadow: SonaGlass.shadow(0.18)), child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 18)),
-            const SizedBox(width: 10),
-            Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text.rich(TextSpan(children: [TextSpan(text: 'Sona', style: SonaGlass.display(size: 16)), TextSpan(text: ' S.I', style: SonaGlass.display(size: 16, c: SonaGlass.blue))])),
-              Text('Business Intelligence Copilot', maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 10)),
-            ])),
-            GlassIconButton(icon: Icons.notifications_none_rounded, onTap: onBell, label: _s(context, 'Alertes', 'Alerts')),
-          ]),
-        ))),
-      );
-}
-
-class _Welcome extends StatelessWidget {
-  const _Welcome({required this.profileAsync});
-  final AsyncValue<Map<String, dynamic>?> profileAsync;
-  String? _pick(Map<String, dynamic>? p, List<String> k) { if (p == null) return null; for (final x in k) { final v = (p[x] as String?)?.trim(); if (v != null && v.isNotEmpty) return v; } return null; }
-  @override
-  Widget build(BuildContext context) => profileAsync.when(
-        loading: () => const SizedBox(height: 46, child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: SonaGlass.deep)))),
-        error: (_, __) => _body(context, _s(context, 'Utilisateur', 'User'), null, null, ''),
-        data: (p) {
-          final city = (p?['city'] as String?)?.trim(); final country = (p?['country'] as String?)?.trim();
-          final loc = [if (city != null && city.isNotEmpty) city, if (country != null && country.isNotEmpty) country].join(', ');
-          return _body(context, _Sanitizer.text(_pick(p, ['display_name', 'full_name']) ?? _s(context, 'Utilisateur', 'User'), maxLength: _kMaxName), _pick(p, ['avatar_url', 'photo_url']), _Sanitizer.text(_pick(p, ['role_title', 'occupation', 'profession']), maxLength: _kMaxRole), _Sanitizer.text(loc, maxLength: 40));
-        },
-      );
-  Widget _body(BuildContext c, String name, String? photo, String? role, String loc) {
-    final h = DateTime.now().hour;
-    final greet = h < 12 ? _s(c, 'Bonjour', 'Good morning') : h < 18 ? _s(c, 'Bon après-midi', 'Good afternoon') : _s(c, 'Bonsoir', 'Good evening');
-    return Row(children: [
-      Avatar(name: name, photo: photo),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('$greet,', style: SonaGlass.body(size: 11.5, w: FontWeight.w600)),
-        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.display(size: 18)),
-        if ((role != null && role.isNotEmpty) || loc.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Wrap(spacing: 6, runSpacing: 3, children: [
-            if (role != null && role.isNotEmpty) _chip(Icons.work_outline_rounded, role, SonaGlass.deep),
-            if (loc.isNotEmpty) _chip(Icons.location_on_outlined, loc, SonaGlass.soft),
-          ]),
-        ],
-      ])),
-    ]);
-  }
-  Widget _chip(IconData i, String t, Color col) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(color: col.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(7)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 11, color: col), const SizedBox(width: 4), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.label(size: 10, c: col)))]),
-      );
-}
-
-class _Hero extends StatelessWidget {
-  const _Hero({required this.onStart, required this.onAction});
-  final VoidCallback onStart;
-  final void Function(ThixQuickAction) onAction;
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(SonaGlass.rXl),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(SonaGlass.rXl), boxShadow: SonaGlass.shadow(0.2)),
-            padding: const EdgeInsets.all(18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white.withValues(alpha: 0.28))),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.psychology_alt_rounded, size: 12, color: Colors.white), const SizedBox(width: 5), Text('THINK · CHALLENGE · EXECUTE', style: SonaGlass.label(size: 9, c: Colors.white, ls: 0.8))])),
-              const SizedBox(height: 12),
-              Text(_s(context, 'Votre prochaine décision, éclairée par l’IA', 'Your next decision, powered by AI'), style: SonaGlass.display(size: 20, c: Colors.white)),
-              const SizedBox(height: 4),
-              Text(_s(context, 'Analysez, critiquez, planifiez et exécutez.', 'Analyze, challenge, plan and execute.'), style: SonaGlass.body(size: 12, c: Colors.white.withValues(alpha: 0.9))),
-              const SizedBox(height: 14),
-              Semantics(button: true, label: _s(context, 'Créer un projet', 'Create a project'),
-                child: Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(14), onTap: onStart, child: Container(
-                  height: 46, padding: const EdgeInsets.only(left: 14, right: 6),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: SonaGlass.shadow(0.12)),
-                  child: Row(children: [
-                    const Icon(Icons.edit_note_rounded, color: SonaGlass.soft, size: 20), const SizedBox(width: 8),
-                    Expanded(child: Text(_s(context, 'Décrivez votre projet…', 'Describe your project…'), maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 13, w: FontWeight.w600))),
-                    Container(width: 34, height: 34, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 18)),
-                  ]),
-                )))),
-              const SizedBox(height: 12),
-              Wrap(spacing: 7, runSpacing: 7, children: [
-                GlassChip(icon: Icons.query_stats_rounded, label: _s(context, 'Marché', 'Market'), onDark: true, onTap: () => onAction(ThixQuickAction.market)),
-                GlassChip(icon: Icons.payments_rounded, label: 'Finance', onDark: true, onTap: () => onAction(ThixQuickAction.businessPlan)),
-                GlassChip(icon: Icons.gavel_rounded, label: _s(context, 'Juridique', 'Legal'), onDark: true, onTap: () => onAction(ThixQuickAction.legal)),
-              ]),
-            ]),
-          ),
-        ),
-      );
-}
-
-class _Kpis extends StatelessWidget {
-  const _Kpis({required this.mineAsync});
-  final AsyncValue<List<ThixProject>> mineAsync;
-  @override
-  Widget build(BuildContext context) => mineAsync.when(
-        loading: () => const SizedBox(height: 70, child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: SonaGlass.deep)))),
-        error: (_, __) => const SizedBox.shrink(),
-        data: (list) {
-          final active = list.where((p) => p.isActive).length;
-          final analyses = list.fold<int>(0, (s, p) => s + p.analysesCount);
-          final countries = list.map((p) => p.country.trim()).where((c) => c.isNotEmpty).toSet().length;
-          final avg = list.isEmpty ? 0 : (list.fold<double>(0, (s, p) => s + p.progress) / list.length * 100).round();
-          final items = [
-            KpiTile(value: '$analyses', label: _s(context, 'Analyses', 'Analyses'), icon: Icons.insights_rounded, tint: SonaGlass.deep),
-            KpiTile(value: '$active', label: _s(context, 'Projets actifs', 'Active'), icon: Icons.rocket_launch_rounded, tint: SonaGlass.blue),
-            KpiTile(value: '$countries', label: _s(context, 'Pays', 'Countries'), icon: Icons.public_rounded, tint: SonaGlass.gold),
-            KpiTile(value: '$avg%', label: _s(context, 'Progression', 'Progress'), icon: Icons.donut_large_rounded, tint: SonaGlass.success),
-          ];
-          return GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 2.5, children: items);
-        },
-      );
-}
-
-class _DecisionCard extends StatelessWidget {
-  const _DecisionCard({required this.mineAsync, required this.onCreate, required this.onAnalyse});
-  final AsyncValue<List<ThixProject>> mineAsync;
-  final VoidCallback onCreate, onAnalyse;
-  @override
   Widget build(BuildContext context) {
-    final list = mineAsync.valueOrNull ?? const <ThixProject>[];
-    final String title; final String sub; final IconData icon; final VoidCallback onTap; final String cta;
-    if (list.isEmpty) {
-      icon = Icons.rocket_launch_rounded; title = _s(context, 'Commencez votre premier projet', 'Start your first project');
-      sub = _s(context, 'SONA analysera votre idée et proposera un plan.', 'SONA will analyze your idea and propose a plan.');
-      cta = _s(context, 'Créer un projet', 'Create a project'); onTap = onCreate;
-    } else {
-      final target = list.firstWhere((p) => p.progress < 1, orElse: () => list.first);
-      icon = Icons.flag_rounded; title = _s(context, 'Prochaine décision : ${target.name}', 'Next decision: ${target.name}');
-      sub = _s(context, 'Progression ${(target.progress * 100).round()}%. Lancez une analyse pour avancer.', '${(target.progress * 100).round()}% complete. Run an analysis to move forward.');
-      cta = _s(context, 'Lancer une analyse', 'Run an analysis'); onTap = onAnalyse;
-    }
-    return GlassCard(
-      tint: SonaGlass.gold,
-      child: Row(children: [
-        Container(width: 40, height: 40, decoration: BoxDecoration(color: SonaGlass.gold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: SonaGlass.gold, size: 20)),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.display(size: 14)),
-          const SizedBox(height: 2),
-          Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 11)),
-        ])),
-        const SizedBox(width: 8),
-        GlassButton(label: cta, onTap: onTap),
-      ]),
+    final p = profileAsync.valueOrNull;
+    final name = _Sanitizer.text((p?['display_name'] ?? p?['full_name'] ?? 'S') as String?, maxLength: _kMaxName);
+    final photo = (p?['avatar_url'] ?? p?['photo_url']) as String?;
+    return SliverAppBar(
+      pinned: true, elevation: 0, scrolledUnderElevation: 0, toolbarHeight: 62, automaticallyImplyLeading: false,
+      backgroundColor: Colors.transparent, surfaceTintColor: Colors.transparent,
+      flexibleSpace: ClipRect(child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: Container(color: Colors.white.withValues(alpha: 0.85)))),
+      titleSpacing: 0,
+      title: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: SonaGlass.maxW), child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(children: [
+          Text.rich(TextSpan(children: [
+            TextSpan(text: 'SONA', style: SonaGlass.display(size: 19, w: FontWeight.w900, ls: -0.5)),
+            TextSpan(text: ' S.I', style: SonaGlass.display(size: 19, w: FontWeight.w900, c: SonaGlass.gold, ls: -0.5)),
+          ])),
+          const Spacer(),
+          Stack(clipBehavior: Clip.none, children: [
+            GlassIconButton(icon: Icons.notifications_none_rounded, onTap: onBell, label: _s(context, 'Alertes', 'Alerts')),
+            if (alertCount > 0) Positioned(right: 2, top: 2, child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: SonaGlass.gold, shape: BoxShape.circle), child: Text('$alertCount', style: SonaGlass.label(size: 8, c: Colors.white, w: FontWeight.w900)))),
+          ]),
+          const SizedBox(width: 10),
+          Avatar(name: name, photo: photo, size: 38),
+        ]),
+      ))),
     );
   }
 }
 
-class _Modules extends StatelessWidget {
-  const _Modules({required this.onAction, required this.onCopilot, required this.onExecution});
-  final void Function(ThixQuickAction) onAction;
-  final VoidCallback onCopilot, onExecution;
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.profileAsync, required this.active, required this.onSwitch});
+  final AsyncValue<Map<String, dynamic>?> profileAsync;
+  final ThixProject? active;
+  final VoidCallback onSwitch;
+  String _date() {
+    final now = DateTime.now();
+    const days = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+    const months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    return '${days[now.weekday - 1]} ${now.day} ${months[now.month - 1]}';
+  }
   @override
   Widget build(BuildContext context) {
-    final tiles = <Widget>[
-      ModuleTile(icon: Icons.health_and_safety_rounded, title: _s(context, 'Diagnostic', 'Diagnosis'), subtitle: _s(context, 'Maturité & forces', 'Maturity & strengths'), tint: SonaGlass.deep, onTap: () => onAction(ThixQuickAction.idea)),
-      ModuleTile(icon: Icons.query_stats_rounded, title: _s(context, 'Marché', 'Market'), subtitle: 'TAM · SAM · SOM', tint: SonaGlass.blue, onTap: () => onAction(ThixQuickAction.market)),
-      ModuleTile(icon: Icons.payments_rounded, title: 'Finance', subtitle: _s(context, 'Scénarios & seuil', 'Scenarios & break-even'), tint: SonaGlass.success, onTap: () => onAction(ThixQuickAction.businessPlan)),
-      ModuleTile(icon: Icons.gavel_rounded, title: _s(context, 'Réglementaire', 'Regulatory'), subtitle: _s(context, 'Lois & licences', 'Laws & licenses'), tint: SonaGlass.gold, onTap: () => onAction(ThixQuickAction.legal)),
-      ModuleTile(icon: Icons.forum_rounded, title: 'Copilot', subtitle: _s(context, 'Suivi permanent', 'Ongoing coaching'), tint: SonaGlass.blue, onTap: onCopilot),
-      ModuleTile(icon: Icons.rocket_launch_rounded, title: _s(context, 'Exécution', 'Execution'), subtitle: _s(context, 'Tâches & KPI', 'Tasks & KPIs'), tint: SonaGlass.deep, onTap: onExecution),
-    ];
-    return GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.5, children: tiles);
+    final p = profileAsync.valueOrNull;
+    final name = _Sanitizer.text((p?['display_name'] ?? p?['full_name'] ?? _s(context, 'à vous', 'there')) as String?, maxLength: _kMaxName);
+    final h = DateTime.now().hour;
+    final greet = h < 12 ? _s(context, 'Bonjour', 'Good morning') : h < 18 ? _s(context, 'Bon après-midi', 'Good afternoon') : _s(context, 'Bonsoir', 'Good evening');
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(_date(), style: SonaGlass.label(size: 11, c: SonaGlass.soft, ls: 0.3)),
+      const SizedBox(height: 4),
+      Text('$greet, $name', style: SonaGlass.display(size: 24, w: FontWeight.w900, ls: -0.6)),
+      const SizedBox(height: 10),
+      InkWell(onTap: onSwitch, borderRadius: BorderRadius.circular(11), child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11), border: Border.all(color: SonaGlass.line)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.folder_rounded, size: 15, color: SonaGlass.deep),
+          const SizedBox(width: 7),
+          Flexible(child: Text(active == null ? _s(context, 'Aucun projet actif — choisir', 'No active project — select') : _Sanitizer.text(active!.name, maxLength: _kMaxName), maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.label(size: 12, c: SonaGlass.ink))),
+          const SizedBox(width: 6),
+          const Icon(Icons.unfold_more_rounded, size: 15, color: SonaGlass.soft),
+        ]),
+      )),
+    ]);
   }
 }
 
-class _RecentAnalyses extends StatelessWidget {
-  const _RecentAnalyses({required this.analyses});
-  final List<ProjectAnalysis> analyses;
+// ── Focus panel (blanc, anneau de progression) ───────────────────────────
+class _FocusPanel extends StatelessWidget {
+  const _FocusPanel({required this.project, required this.nextActions, required this.hasProjects, required this.onOpen, required this.onAnalyse, required this.onCreate, required this.onSelect});
+  final ThixProject? project;
+  final List<String> nextActions;
+  final bool hasProjects;
+  final VoidCallback onOpen, onAnalyse, onCreate, onSelect;
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 78,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: analyses.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (_, i) {
-            final a = analyses[i];
-            final (label, color) = switch (a.status) {
-              AnalysisStatus.completed => (_s(context, 'Terminé', 'Done'), SonaGlass.success),
-              AnalysisStatus.running || AnalysisStatus.queued => (_s(context, 'En cours', 'Running'), SonaGlass.blue),
-              AnalysisStatus.failed => (_s(context, 'Échec', 'Failed'), SonaGlass.danger),
-              AnalysisStatus.cancelled => (_s(context, 'Annulée', 'Cancelled'), SonaGlass.soft),
-            };
-            return Container(
-              width: 190, padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line), boxShadow: SonaGlass.shadow(0.04)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(a.title ?? a.type, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.label(size: 12, c: SonaGlass.ink)),
-                const SizedBox(height: 5),
-                Row(children: [
-                  Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                  const SizedBox(width: 6),
-                  Text(label, style: SonaGlass.body(size: 10.5, c: color)),
-                ]),
-              ]),
-            );
-          },
-        ),
-      );
+  Widget build(BuildContext context) {
+    if (project == null) {
+      return GlassCard(radius: SonaGlass.rXl, padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(width: 46, height: 46, decoration: BoxDecoration(color: SonaGlass.gold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.auto_awesome_rounded, color: SonaGlass.gold, size: 24)),
+        const SizedBox(height: 14),
+        Text(hasProjects ? _s(context, 'Sélectionnez un projet', 'Select a project') : _s(context, 'Lancez votre premier projet', 'Start your first project'), style: SonaGlass.display(size: 19)),
+        const SizedBox(height: 6),
+        Text(_s(context, 'SONA analyse votre idée, challenge vos hypothèses et construit votre plan d\'action.', 'SONA analyzes your idea, challenges your assumptions and builds your action plan.'), style: SonaGlass.body(size: 13, h: 1.5)),
+        const SizedBox(height: 16),
+        GlassButton(label: hasProjects ? _s(context, 'Choisir un projet', 'Select a project') : _s(context, 'Créer un projet', 'Create a project'), icon: hasProjects ? Icons.folder_open_rounded : Icons.add_rounded, expanded: true, onTap: hasProjects ? onSelect : onCreate),
+      ]));
+    }
+    final p = project!;
+    final progress = p.progress.clamp(0.0, 1.0);
+    final action = nextActions.isNotEmpty ? nextActions.first : _s(context, 'Lancez une analyse pour obtenir vos prochaines actions.', 'Run an analysis to get your next actions.');
+    return GlassCard(radius: SonaGlass.rXl, padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        SizedBox(width: 72, height: 72, child: CustomPaint(painter: _RingPainter(progress), child: Center(child: Text('${(progress * 100).round()}%', style: SonaGlass.display(size: 17, w: FontWeight.w900))))),
+        const SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_s(context, 'Projet actif', 'Active project'), style: SonaGlass.label(size: 10, c: SonaGlass.gold, ls: 0.5)),
+          const SizedBox(height: 3),
+          Text(_Sanitizer.text(p.name, maxLength: _kMaxName), maxLines: 2, overflow: TextOverflow.ellipsis, style: SonaGlass.display(size: 17)),
+          const SizedBox(height: 3),
+          Text('${p.sector} · ${p.country}', maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 11.5)),
+        ])),
+      ]),
+      const SizedBox(height: 16),
+      Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: SonaGlass.mist.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(SonaGlass.rMd)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.flag_rounded, size: 16, color: SonaGlass.deep),
+          const SizedBox(width: 9),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_s(context, 'Prochaine action', 'Next action'), style: SonaGlass.label(size: 10, c: SonaGlass.deep)),
+            const SizedBox(height: 3),
+            Text(action, style: SonaGlass.body(size: 12.5, c: SonaGlass.ink, h: 1.4)),
+          ])),
+        ])),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: GlassButton(label: _s(context, 'Continuer', 'Continue'), icon: Icons.arrow_forward_rounded, onTap: onOpen)),
+        const SizedBox(width: 10),
+        Expanded(child: GlassButton(label: _s(context, 'Analyser', 'Analyze'), icon: Icons.insights_rounded, primary: false, onTap: onAnalyse)),
+      ]),
+    ]));
+  }
 }
 
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.value);
+  final double value;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.width / 2 - 5;
+    final track = Paint()..color = SonaGlass.line..style = PaintingStyle.stroke..strokeWidth = 7;
+    canvas.drawCircle(center, radius, track);
+    final arc = Paint()..color = SonaGlass.deep..style = PaintingStyle.stroke..strokeWidth = 7..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCircle(center: center, radius: radius), -math.pi / 2, 2 * math.pi * value, false, arc);
+  }
+  @override
+  bool shouldRepaint(covariant _RingPainter old) => old.value != value;
+}
+
+// ── KPI strip ────────────────────────────────────────────────────────────
+class _KpiStrip extends StatelessWidget {
+  const _KpiStrip({required this.projects});
+  final List<ThixProject> projects;
+  @override
+  Widget build(BuildContext context) {
+    final analyses = projects.fold<int>(0, (s, p) => s + p.analysesCount);
+    final active = projects.where((p) => p.isActive).length;
+    final avg = projects.isEmpty ? 0 : (projects.fold<double>(0, (s, p) => s + p.progress) / projects.length * 100).round();
+    final items = [
+      ('${projects.length}', _s(context, 'Projets', 'Projects')),
+      ('$analyses', _s(context, 'Analyses', 'Analyses')),
+      ('$active', _s(context, 'Actifs', 'Active')),
+      ('$avg%', _s(context, 'Progression', 'Progress')),
+    ];
+    return Row(children: [
+      for (var i = 0; i < items.length; i++) ...[
+        Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line)),
+          child: Column(children: [Text(items[i].$1, style: SonaGlass.display(size: 19, w: FontWeight.w900)), const SizedBox(height: 2), Text(items[i].$2, style: SonaGlass.body(size: 10))]))),
+        if (i < items.length - 1) const SizedBox(width: 8),
+      ],
+    ]);
+  }
+}
+
+// ── Quick actions ────────────────────────────────────────────────────────
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.onNew, required this.onAnalyse, required this.onCopilot});
+  final VoidCallback onNew, onAnalyse, onCopilot;
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+        GlassButton(label: _s(context, 'Nouveau projet', 'New project'), icon: Icons.add_rounded, onTap: onNew),
+        const SizedBox(width: 8),
+        GlassButton(label: _s(context, 'Analyser', 'Analyze'), icon: Icons.insights_rounded, primary: false, onTap: onAnalyse),
+        const SizedBox(width: 8),
+        GlassButton(label: 'Copilot', icon: Icons.forum_rounded, primary: false, onTap: onCopilot),
+      ]));
+}
+
+// ── Group label + module rows ────────────────────────────────────────────
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel({required this.text});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(width: 3, height: 16, decoration: BoxDecoration(color: SonaGlass.gold, borderRadius: BorderRadius.circular(2))),
+        const SizedBox(width: 9),
+        Text(text.toUpperCase(), style: SonaGlass.label(size: 12, c: SonaGlass.deep, w: FontWeight.w900, ls: 1.0)),
+      ]);
+}
+
+class _ModuleRow extends StatelessWidget {
+  const _ModuleRow({required this.cards});
+  final List<Widget> cards;
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(child: SizedBox(height: 116, child: ListView.separated(
+        scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: cards.length, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (_, i) => cards[i])));
+}
+
+class _ModuleCard extends StatelessWidget {
+  const _ModuleCard({required this.icon, required this.title, required this.sub, required this.onTap, this.soon = false});
+  final IconData icon;
+  final String title, sub;
+  final VoidCallback onTap;
+  final bool soon;
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 150, child: Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(SonaGlass.rMd), onTap: onTap,
+        child: Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line), boxShadow: SonaGlass.shadow(0.04)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(width: 34, height: 34, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)), child: Icon(icon, size: 18, color: SonaGlass.deep)),
+              const Spacer(),
+              if (soon) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: SonaGlass.gold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(6)), child: Text(_s(context, 'Bientôt', 'Soon'), style: SonaGlass.label(size: 8, c: SonaGlass.gold, w: FontWeight.w900))),
+            ]),
+            const Spacer(),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.display(size: 13.5)),
+            const SizedBox(height: 2),
+            Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 10.5)),
+          ])))));
+}
+
+// ── TEST LAB spotlight ───────────────────────────────────────────────────
+class _TestLabSpotlight extends StatelessWidget {
+  const _TestLabSpotlight({required this.onDiscover});
+  final VoidCallback onDiscover;
+  @override
+  Widget build(BuildContext context) => GlassCard(radius: SonaGlass.rXl, padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 46, height: 46, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.science_rounded, color: Colors.white, size: 24)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: Text('SONA TEST LAB', style: SonaGlass.display(size: 16, w: FontWeight.w900))),
+              const SizedBox(width: 8),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: SonaGlass.gold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(7)), child: Text(_s(context, 'Bientôt · Phase 4', 'Soon · Phase 4'), style: SonaGlass.label(size: 8.5, c: SonaGlass.gold, w: FontWeight.w900))),
+            ]),
+            const SizedBox(height: 2),
+            Text(_s(context, 'Le laboratoire de validation produit', 'The product validation lab'), style: SonaGlass.body(size: 11.5)),
+          ])),
+        ]),
+        const SizedBox(height: 14),
+        Text(_s(context, 'Testez aliments, boissons, mode, beauté, tech, agriculture, numérique et services auprès de vrais testeurs. Recrutez, collectez des retours structurés et obtenez un rapport d\'analyse IA.', 'Test food, beverages, fashion, beauty, tech, agriculture, digital and services with real testers. Recruit, collect structured feedback and get an AI analysis report.'), style: SonaGlass.body(size: 12.5, c: SonaGlass.ink, h: 1.5)),
+        const SizedBox(height: 14),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final t in [_s(context, 'Alimentation', 'Food'), _s(context, 'Boissons', 'Beverages'), _s(context, 'Mode', 'Fashion'), _s(context, 'Beauté', 'Beauty'), 'Tech', _s(context, 'Numérique', 'Digital')])
+            Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: SonaGlass.mist, borderRadius: BorderRadius.circular(8)), child: Text(t, style: SonaGlass.label(size: 10, c: SonaGlass.deep))),
+        ]),
+        const SizedBox(height: 16),
+        GlassButton(label: _s(context, 'Découvrir le concept', 'Discover the concept'), icon: Icons.arrow_forward_rounded, expanded: true, onTap: onDiscover),
+      ]));
+}
+
+// ── Next actions ─────────────────────────────────────────────────────────
+class _NextActions extends StatelessWidget {
+  const _NextActions({required this.actions, required this.onOpen});
+  final List<String> actions;
+  final VoidCallback? onOpen;
+  @override
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final a in actions.take(4)) Padding(padding: const EdgeInsets.only(bottom: 9), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(width: 20, height: 20, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.check_rounded, size: 13, color: SonaGlass.deep)),
+            const SizedBox(width: 9),
+            Expanded(child: Text(a, style: SonaGlass.body(size: 12.5, c: SonaGlass.ink, h: 1.4))),
+          ])),
+          if (onOpen != null) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: onOpen, child: Text(_s(context, 'Voir le projet', 'View project'), style: SonaGlass.label(size: 11.5, c: SonaGlass.blue)))),
+        ]));
+}
+
+// ── Analyses strip ───────────────────────────────────────────────────────
+class _AnalysesStrip extends StatelessWidget {
+  const _AnalysesStrip({required this.analyses});
+  final List<ProjectAnalysis> analyses;
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(child: SizedBox(height: 84, child: ListView.separated(
+        scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: analyses.length, separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final a = analyses[i];
+          final (label, color) = switch (a.status) {
+            AnalysisStatus.completed => (_s(context, 'Terminé', 'Done'), SonaGlass.success),
+            AnalysisStatus.running || AnalysisStatus.queued => (_s(context, 'En cours', 'Running'), SonaGlass.blue),
+            AnalysisStatus.failed => (_s(context, 'Échec', 'Failed'), SonaGlass.danger),
+            AnalysisStatus.cancelled => (_s(context, 'Annulée', 'Cancelled'), SonaGlass.soft),
+          };
+          return Container(width: 190, padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(a.title ?? a.type, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.label(size: 12.5, c: SonaGlass.ink)),
+              const SizedBox(height: 6),
+              Row(children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)), const SizedBox(width: 6), Text(label, style: SonaGlass.body(size: 11, c: color))]),
+            ]));
+        })));
+}
+
+// ── Search + recent projects ─────────────────────────────────────────────
 class _SearchField extends StatelessWidget {
   const _SearchField({required this.controller, required this.hint, required this.onChanged});
   final TextEditingController controller;
   final String hint;
   final ValueChanged<String> onChanged;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(SonaGlass.rSm), border: Border.all(color: SonaGlass.line)),
-        child: TextField(
-          controller: controller, onChanged: onChanged,
-          style: SonaGlass.body(size: 13, c: SonaGlass.ink),
-          decoration: InputDecoration(icon: const Icon(Icons.search_rounded, size: 18, color: SonaGlass.soft), hintText: hint, hintStyle: SonaGlass.body(size: 12.5), border: InputBorder.none, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12)),
-        ),
-      );
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rSm), border: Border.all(color: SonaGlass.line)),
+        child: TextField(controller: controller, onChanged: onChanged, style: SonaGlass.body(size: 13, c: SonaGlass.ink),
+          decoration: InputDecoration(icon: const Icon(Icons.search_rounded, size: 18, color: SonaGlass.soft), hintText: hint, hintStyle: SonaGlass.body(size: 12.5), border: InputBorder.none, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12))));
 }
 
-class _RecentList extends StatelessWidget {
-  const _RecentList({required this.mineAsync, required this.query, required this.onOpen, required this.onCreate});
+class _RecentProjects extends StatelessWidget {
+  const _RecentProjects({required this.mineAsync, required this.query, required this.onOpen, required this.onCreate});
   final AsyncValue<List<ThixProject>> mineAsync;
   final String query;
   final void Function(String) onOpen;
@@ -492,57 +634,107 @@ class _RecentList extends StatelessWidget {
           final q = query.trim().toLowerCase();
           final filtered = q.isEmpty ? list : list.where((p) => p.name.toLowerCase().contains(q) || p.projectCode.toLowerCase().contains(q) || p.sector.toLowerCase().contains(q)).toList();
           if (filtered.isEmpty) return EmptyGlass(icon: Icons.folder_open_rounded, title: q.isEmpty ? _s(context, 'Aucun projet', 'No projects') : _s(context, 'Aucun résultat', 'No results'), subtitle: _s(context, 'Créez un projet pour démarrer.', 'Create a project to begin.'), actionLabel: q.isEmpty ? _s(context, 'Créer un projet', 'Create a project') : null, onAction: q.isEmpty ? onCreate : null);
-          return Column(children: filtered.take(6).map((p) {
-            final progress = p.progress.clamp(0.0, 1.0);
-            final name = _Sanitizer.text(p.name, maxLength: _kMaxName);
-            final code = _Sanitizer.text(p.projectCode, maxLength: _kMaxCode);
-            final sector = _Sanitizer.text(p.sector, maxLength: _kMaxSector);
-            return Padding(padding: const EdgeInsets.only(bottom: 8), child: GlassCard(
-              radius: SonaGlass.rMd, padding: const EdgeInsets.all(12), onTap: () => onOpen(p.projectCode),
-              child: Row(children: [
-                Container(width: 38, height: 38, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.folder_rounded, color: SonaGlass.deep, size: 19)),
-                const SizedBox(width: 10),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.display(size: 13.5))),
-                    const SizedBox(width: 6),
-                    Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: (p.isActive ? SonaGlass.success : SonaGlass.warn).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-                      child: Text(p.isActive ? _s(context, 'Actif', 'Active') : _s(context, 'Brouillon', 'Draft'), style: SonaGlass.label(size: 9, c: p.isActive ? SonaGlass.success : SonaGlass.warn))),
-                  ]),
-                  Text('$code • $sector', maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 10.5)),
-                  const SizedBox(height: 6),
-                  Row(children: [Expanded(child: GlassProgress(value: progress)), const SizedBox(width: 7), Text('${(progress * 100).round()}%', style: SonaGlass.label(size: 10, c: SonaGlass.ink))]),
-                ])),
-                const Icon(Icons.chevron_right_rounded, color: SonaGlass.soft, size: 19),
-              ]),
-            ));
-          }).toList());
+          return Column(children: [for (final p in filtered.take(6)) Padding(padding: const EdgeInsets.only(bottom: 10), child: _ProjectCard(project: p, onTap: () => onOpen(p.projectCode)))]);
         },
       );
 }
 
-class _Dock extends StatelessWidget {
-  const _Dock({required this.onNew, required this.onProjects});
-  final VoidCallback onNew, onProjects;
+class _ProjectCard extends StatelessWidget {
+  const _ProjectCard({required this.project, required this.onTap});
+  final ThixProject project;
+  final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(SonaGlass.rLg),
-        child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(SonaGlass.rLg), border: Border.all(color: Colors.white.withValues(alpha: 0.7)), boxShadow: SonaGlass.shadow(0.12)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            GlassButton(label: _s(context, 'Nouveau projet', 'New project'), icon: Icons.add_rounded, onTap: onNew),
-            const SizedBox(width: 6),
-            GlassButton(label: _s(context, 'Mes projets', 'My projects'), icon: Icons.folder_rounded, primary: false, onTap: onProjects),
-          ]),
-        )),
+  Widget build(BuildContext context) {
+    final p = project;
+    final progress = p.progress.clamp(0.0, 1.0);
+    final statusColor = p.isActive ? SonaGlass.success : (p.isArchived ? SonaGlass.soft : SonaGlass.warn);
+    final statusLabel = p.isActive ? _s(context, 'Actif', 'Active') : (p.isArchived ? _s(context, 'Archivé', 'Archived') : _s(context, 'Brouillon', 'Draft'));
+    return Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(SonaGlass.rMd), onTap: onTap,
+      child: Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line), boxShadow: SonaGlass.shadow(0.04)),
+        child: Row(children: [
+          SizedBox(width: 46, height: 46, child: CustomPaint(painter: _RingPainter(progress), child: Center(child: Text('${(progress * 100).round()}', style: SonaGlass.label(size: 11, c: SonaGlass.ink, w: FontWeight.w900))))),
+          const SizedBox(width: 13),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_Sanitizer.text(p.name, maxLength: _kMaxName), maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.display(size: 14)),
+            const SizedBox(height: 3),
+            Text('${_Sanitizer.text(p.projectCode, maxLength: _kMaxCode)} · ${p.sector}', maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 10.5)),
+            const SizedBox(height: 6),
+            Row(children: [
+              Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)), child: Text(statusLabel, style: SonaGlass.label(size: 9, c: statusColor, w: FontWeight.w800))),
+              const SizedBox(width: 8),
+              const Icon(Icons.insights_rounded, size: 12, color: SonaGlass.soft),
+              const SizedBox(width: 3),
+              Text('${p.analysesCount}', style: SonaGlass.body(size: 10)),
+            ]),
+          ])),
+          const Icon(Icons.chevron_right_rounded, color: SonaGlass.soft, size: 20),
+        ]))));
+  }
+}
+
+// ── Bottom bar (neuf, remplace le dock flottant) ─────────────────────────
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.onProjects, required this.onNew, required this.onCopilot});
+  final VoidCallback onProjects, onNew, onCopilot;
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), border: Border(top: BorderSide(color: SonaGlass.line)), boxShadow: SonaGlass.shadow(0.06)),
+        child: SafeArea(top: false, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            _BarItem(icon: Icons.folder_rounded, label: _s(context, 'Projets', 'Projects'), onTap: onProjects),
+            Semantics(button: true, label: _s(context, 'Nouveau projet', 'New project'), child: Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(18), onTap: onNew,
+              child: Container(width: 56, height: 56, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(18), boxShadow: SonaGlass.shadow(0.2)), child: const Icon(Icons.add_rounded, color: Colors.white, size: 28))))),
+            _BarItem(icon: Icons.forum_rounded, label: 'Copilot', onTap: onCopilot),
+          ]))),
       );
 }
 
+class _BarItem extends StatelessWidget {
+  const _BarItem({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => InkWell(borderRadius: BorderRadius.circular(12), onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 22, color: SonaGlass.deep), const SizedBox(height: 3), Text(label, style: SonaGlass.label(size: 10, c: SonaGlass.soft))])));
+}
+
+// ── Sheets ───────────────────────────────────────────────────────────────
 class _LoadingDialog extends StatelessWidget {
   const _LoadingDialog();
   @override
   Widget build(BuildContext context) => Center(child: GlassCard(radius: SonaGlass.rLg, padding: const EdgeInsets.all(22), child: const SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 3, color: SonaGlass.deep))));
+}
+
+class _ModuleInfoSheet extends StatelessWidget {
+  const _ModuleInfoSheet({required this.title, required this.phase, required this.desc, required this.features});
+  final String title, phase, desc;
+  final List<String> features;
+  @override
+  Widget build(BuildContext context) => DraggableScrollableSheet(initialChildSize: 0.55, minChildSize: 0.35, maxChildSize: 0.9, expand: false,
+        builder: (_, ctrl) => ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(SonaGlass.rXl)),
+          child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20), child: Container(color: Colors.white.withValues(alpha: 0.97),
+            child: ListView(controller: ctrl, padding: const EdgeInsets.fromLTRB(22, 12, 22, 24), children: [
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: SonaGlass.line, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(child: Text(title, style: SonaGlass.display(size: 19))),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: SonaGlass.gold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)), child: Text('${_s(context, 'Bientôt', 'Soon')} · $phase', style: SonaGlass.label(size: 10, c: SonaGlass.gold, w: FontWeight.w900))),
+              ]),
+              const SizedBox(height: 12),
+              Text(desc, style: SonaGlass.body(size: 13, c: SonaGlass.ink, h: 1.55)),
+              const SizedBox(height: 16),
+              for (final f in features) Padding(padding: const EdgeInsets.only(bottom: 9), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.check_circle_rounded, size: 16, color: SonaGlass.deep),
+                const SizedBox(width: 9),
+                Expanded(child: Text(f, style: SonaGlass.body(size: 12.5, c: SonaGlass.ink, h: 1.4))),
+              ])),
+              const SizedBox(height: 12),
+              Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: SonaGlass.mist.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(SonaGlass.rSm)),
+                child: Row(children: [const Icon(Icons.info_outline_rounded, size: 15, color: SonaGlass.blue), const SizedBox(width: 8), Expanded(child: Text(_s(context, 'Module en cours de construction. Aucune action n\'est simulée.', 'Module under construction. No action is simulated.'), style: SonaGlass.body(size: 11, c: SonaGlass.ink)))])),
+              const SizedBox(height: 16),
+              GlassButton(label: _s(context, 'Fermer', 'Close'), primary: false, expanded: true, onTap: () => Navigator.pop(context)),
+            ])))));
 }
 
 class _AlertsSheet extends StatelessWidget {
@@ -550,16 +742,13 @@ class _AlertsSheet extends StatelessWidget {
   final List<(IconData, Color, String)> alerts;
   final VoidCallback onCreate;
   @override
-  Widget build(BuildContext context) => DraggableScrollableSheet(
-        initialChildSize: 0.5, minChildSize: 0.3, maxChildSize: 0.85, expand: false,
-        builder: (_, ctrl) => ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(SonaGlass.rXl)),
-          child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20), child: Container(
-            color: Colors.white.withValues(alpha: 0.95),
+  Widget build(BuildContext context) => DraggableScrollableSheet(initialChildSize: 0.5, minChildSize: 0.3, maxChildSize: 0.85, expand: false,
+        builder: (_, ctrl) => ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(SonaGlass.rXl)),
+          child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20), child: Container(color: Colors.white.withValues(alpha: 0.97),
             child: Column(children: [
               const SizedBox(height: 8),
               Container(width: 38, height: 4, decoration: BoxDecoration(color: SonaGlass.line, borderRadius: BorderRadius.circular(3))),
-              Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 8), child: Row(children: [
+              Padding(padding: const EdgeInsets.fromLTRB(20, 12, 12, 8), child: Row(children: [
                 Expanded(child: Text(_s(context, 'Alertes & actions', 'Alerts & actions'), style: SonaGlass.display(size: 16))),
                 GlassIconButton(icon: Icons.close_rounded, onTap: () => Navigator.pop(context)),
               ])),
@@ -567,17 +756,14 @@ class _AlertsSheet extends StatelessWidget {
               Expanded(child: alerts.isEmpty
                   ? Center(child: Text(_s(context, 'Rien à signaler. Tout est à jour.', 'All clear. Everything is up to date.'), style: SonaGlass.body()))
                   : ListView(controller: ctrl, padding: const EdgeInsets.all(16), children: [
-                      for (final a in alerts) Padding(padding: const EdgeInsets.only(bottom: 8), child: GlassCard(radius: SonaGlass.rMd, padding: const EdgeInsets.all(12), child: Row(children: [
+                      for (final a in alerts) Padding(padding: const EdgeInsets.only(bottom: 8), child: Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line)), child: Row(children: [
                         Container(width: 34, height: 34, decoration: BoxDecoration(color: a.$2.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: Icon(a.$1, size: 17, color: a.$2)),
                         const SizedBox(width: 10), Expanded(child: Text(a.$3, style: SonaGlass.body(size: 12, c: SonaGlass.ink))),
                       ]))),
                       const SizedBox(height: 6),
                       GlassButton(label: _s(context, 'Nouveau projet', 'New project'), icon: Icons.add_rounded, expanded: true, onTap: () { Navigator.pop(context); onCreate(); }),
                     ])),
-            ]),
-          )),
-        ),
-      );
+            ])))));
 }
 
 class _ProjectPickerSheet extends StatelessWidget {
@@ -585,33 +771,25 @@ class _ProjectPickerSheet extends StatelessWidget {
   final List<ThixProject> projects;
   final String title;
   @override
-  Widget build(BuildContext context) => DraggableScrollableSheet(
-        initialChildSize: 0.5, minChildSize: 0.35, maxChildSize: 0.85, expand: false,
-        builder: (_, ctrl) => ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(SonaGlass.rXl)),
-          child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20), child: Container(
-            color: Colors.white.withValues(alpha: 0.95),
+  Widget build(BuildContext context) => DraggableScrollableSheet(initialChildSize: 0.5, minChildSize: 0.35, maxChildSize: 0.85, expand: false,
+        builder: (_, ctrl) => ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(SonaGlass.rXl)),
+          child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20), child: Container(color: Colors.white.withValues(alpha: 0.97),
             child: Column(children: [
               const SizedBox(height: 8),
               Container(width: 38, height: 4, decoration: BoxDecoration(color: SonaGlass.line, borderRadius: BorderRadius.circular(3))),
-              Padding(padding: const EdgeInsets.fromLTRB(18, 12, 10, 8), child: Row(children: [
+              Padding(padding: const EdgeInsets.fromLTRB(20, 12, 10, 8), child: Row(children: [
                 Expanded(child: Text(title, style: SonaGlass.display(size: 16))),
                 TextButton.icon(onPressed: () { Navigator.pop(context); context.push(ThixIARoutes.createProject); }, icon: const Icon(Icons.add_rounded, size: 16), label: Text(_s(context, 'Nouveau', 'New'), style: SonaGlass.label(c: SonaGlass.blue, w: FontWeight.w800))),
               ])),
               const Divider(height: 1, color: SonaGlass.line),
               Expanded(child: ListView.builder(controller: ctrl, padding: const EdgeInsets.symmetric(vertical: 6), itemCount: projects.length, itemBuilder: (_, i) {
                 final p = projects[i];
-                return ListTile(
-                  dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
+                return ListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
                   leading: Container(width: 38, height: 38, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.folder_rounded, color: SonaGlass.deep, size: 19)),
                   title: Text(_Sanitizer.text(p.name, maxLength: _kMaxName), maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.display(size: 13.5)),
-                  subtitle: Text('${_Sanitizer.text(p.projectCode, maxLength: _kMaxCode)} • ${(p.progress * 100).round()}%', style: SonaGlass.body(size: 11.5)),
+                  subtitle: Text('${_Sanitizer.text(p.projectCode, maxLength: _kMaxCode)} · ${(p.progress * 100).round()}%', style: SonaGlass.body(size: 11.5)),
                   trailing: const Icon(Icons.chevron_right_rounded, color: SonaGlass.soft, size: 20),
-                  onTap: () => Navigator.pop(context, p),
-                );
+                  onTap: () => Navigator.pop(context, p));
               })),
-            ]),
-          )),
-        ),
-      );
+            ])))));
 }
