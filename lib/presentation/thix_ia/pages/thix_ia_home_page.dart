@@ -328,8 +328,8 @@ class _HomeHeader extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(children: [
           Text.rich(TextSpan(children: [
-            TextSpan(text: 'SONA', style: SonaGlass.display(size: 19, w: FontWeight.w900, ls: -0.5)),
-            TextSpan(text: ' S.I', style: SonaGlass.display(size: 19, w: FontWeight.w900, c: SonaGlass.gold, ls: -0.5)),
+            TextSpan(text: 'SONA', style: SonaGlass.display(size: 19)),
+            TextSpan(text: ' S.I', style: SonaGlass.display(size: 19, c: SonaGlass.gold)),
           ])),
           const Spacer(),
           Stack(clipBehavior: Clip.none, children: [
@@ -337,7 +337,7 @@ class _HomeHeader extends StatelessWidget {
             if (alertCount > 0) Positioned(right: 2, top: 2, child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: SonaGlass.gold, shape: BoxShape.circle), child: Text('$alertCount', style: SonaGlass.label(size: 8, c: Colors.white, w: FontWeight.w900)))),
           ]),
           const SizedBox(width: 10),
-          Avatar(name: name, photo: photo, size: 38),
+          Avatar(name: name, photo: photo),
         ]),
       ))),
     );
@@ -364,17 +364,17 @@ class _Greeting extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(_date(), style: SonaGlass.label(size: 11, c: SonaGlass.soft, ls: 0.3)),
       const SizedBox(height: 4),
-      Text('$greet, $name', style: SonaGlass.display(size: 24, w: FontWeight.w900, ls: -0.6)),
+      Text('$greet, $name', style: SonaGlass.display(size: 24)),
       const SizedBox(height: 10),
       InkWell(onTap: onSwitch, borderRadius: BorderRadius.circular(11), child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11), border: Border.all(color: SonaGlass.line)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.folder_rounded, size: 15, color: SonaGlass.deep),
+          const Icon(Icons.folder_rounded, color: SonaGlass.deep),
           const SizedBox(width: 7),
           Flexible(child: Text(active == null ? _s(context, 'Aucun projet actif — choisir', 'No active project — select') : _Sanitizer.text(active!.name, maxLength: _kMaxName), maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.label(size: 12, c: SonaGlass.ink))),
           const SizedBox(width: 6),
-          const Icon(Icons.unfold_more_rounded, size: 15, color: SonaGlass.soft),
+          const Icon(Icons.unfold_more_rounded, color: SonaGlass.soft),
         ]),
       )),
     ]);
@@ -392,7 +392,7 @@ class _FocusPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     if (project == null) {
       return GlassCard(radius: SonaGlass.rXl, padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 46, height: 46, decoration: BoxDecoration(color: SonaGlass.gold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.auto_awesome_rounded, color: SonaGlass.gold, size: 24)),
+        Container(width: 46, height: 46, decoration: BoxDecoration(color: SonaGlass.gold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.auto_awesome_rounded, color: SonaGlass.gold)),
         const SizedBox(height: 14),
         Text(hasProjects ? _s(context, 'Sélectionnez un projet', 'Select a project') : _s(context, 'Lancez votre premier projet', 'Start your first project'), style: SonaGlass.display(size: 19)),
         const SizedBox(height: 6),
@@ -406,7 +406,7 @@ class _FocusPanel extends StatelessWidget {
     final action = nextActions.isNotEmpty ? nextActions.first : _s(context, 'Lancez une analyse pour obtenir vos prochaines actions.', 'Run an analysis to get your next actions.');
     return GlassCard(radius: SonaGlass.rXl, padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        SizedBox(width: 72, height: 72, child: CustomPaint(painter: _RingPainter(progress), child: Center(child: Text('${(progress * 100).round()}%', style: SonaGlass.display(size: 17, w: FontWeight.w900))))),
+        SizedBox(width: 72, height: 72, child: CustomPaint(painter: _RingPainter(progress), child: Center(child: Text('${(progress * 100).round()}%', style: SonaGlass.display(size: 17))))),
         const SizedBox(width: 16),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_s(context, 'Projet actif', 'Active project'), style: SonaGlass.label(size: 10, c: SonaGlass.gold, ls: 0.5)),
@@ -419,7 +419,7 @@ class _FocusPanel extends StatelessWidget {
       const SizedBox(height: 16),
       Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: SonaGlass.mist.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(SonaGlass.rMd)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.flag_rounded, size: 16, color: SonaGlass.deep),
+          const Icon(Icons.flag_rounded, color: SonaGlass.deep),
           const SizedBox(width: 9),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_s(context, 'Prochaine action', 'Next action'), style: SonaGlass.label(size: 10, c: SonaGlass.deep)),
@@ -471,7 +471,7 @@ class _KpiStrip extends StatelessWidget {
     return Row(children: [
       for (var i = 0; i < items.length; i++) ...[
         Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line)),
-          child: Column(children: [Text(items[i].$1, style: SonaGlass.display(size: 19, w: FontWeight.w900)), const SizedBox(height: 2), Text(items[i].$2, style: SonaGlass.body(size: 10))]))),
+          child: Column(children: [Text(items[i].$1, style: SonaGlass.display(size: 19)), const SizedBox(height: 2), Text(items[i].$2, style: SonaGlass.body(size: 10))]))),
         if (i < items.length - 1) const SizedBox(width: 8),
       ],
     ]);
@@ -524,7 +524,7 @@ class _ModuleCard extends StatelessWidget {
         child: Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line), boxShadow: SonaGlass.shadow(0.04)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Container(width: 34, height: 34, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)), child: Icon(icon, size: 18, color: SonaGlass.deep)),
+              Container(width: 34, height: 34, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: SonaGlass.deep)),
               const Spacer(),
               if (soon) Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: SonaGlass.gold.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(6)), child: Text(_s(context, 'Bientôt', 'Soon'), style: SonaGlass.label(size: 8, c: SonaGlass.gold, w: FontWeight.w900))),
             ]),
@@ -542,11 +542,11 @@ class _TestLabSpotlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GlassCard(radius: SonaGlass.rXl, padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(width: 46, height: 46, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.science_rounded, color: Colors.white, size: 24)),
+          Container(width: 46, height: 46, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.science_rounded, color: Colors.white)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Flexible(child: Text('SONA TEST LAB', style: SonaGlass.display(size: 16, w: FontWeight.w900))),
+              Flexible(child: Text('SONA TEST LAB', style: SonaGlass.display(size: 16))),
               const SizedBox(width: 8),
               Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: SonaGlass.gold.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(7)), child: Text(_s(context, 'Bientôt · Phase 4', 'Soon · Phase 4'), style: SonaGlass.label(size: 8.5, c: SonaGlass.gold, w: FontWeight.w900))),
             ]),
@@ -575,7 +575,7 @@ class _NextActions extends StatelessWidget {
   Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (final a in actions.take(4)) Padding(padding: const EdgeInsets.only(bottom: 9), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(width: 20, height: 20, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.check_rounded, size: 13, color: SonaGlass.deep)),
+            Container(width: 20, height: 20, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)), child: const Icon(Icons.check_rounded, color: SonaGlass.deep)),
             const SizedBox(width: 9),
             Expanded(child: Text(a, style: SonaGlass.body(size: 12.5, c: SonaGlass.ink, h: 1.4))),
           ])),
@@ -617,7 +617,7 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rSm), border: Border.all(color: SonaGlass.line)),
         child: TextField(controller: controller, onChanged: onChanged, style: SonaGlass.body(size: 13, c: SonaGlass.ink),
-          decoration: InputDecoration(icon: const Icon(Icons.search_rounded, size: 18, color: SonaGlass.soft), hintText: hint, hintStyle: SonaGlass.body(size: 12.5), border: InputBorder.none, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12))));
+          decoration: InputDecoration(icon: const Icon(Icons.search_rounded, color: SonaGlass.soft), hintText: hint, hintStyle: SonaGlass.body(size: 12.5), border: InputBorder.none, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12))));
 }
 
 class _RecentProjects extends StatelessWidget {
@@ -662,12 +662,12 @@ class _ProjectCard extends StatelessWidget {
             Row(children: [
               Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)), child: Text(statusLabel, style: SonaGlass.label(size: 9, c: statusColor, w: FontWeight.w800))),
               const SizedBox(width: 8),
-              const Icon(Icons.insights_rounded, size: 12, color: SonaGlass.soft),
+              const Icon(Icons.insights_rounded, color: SonaGlass.soft),
               const SizedBox(width: 3),
               Text('${p.analysesCount}', style: SonaGlass.body(size: 10)),
             ]),
           ])),
-          const Icon(Icons.chevron_right_rounded, color: SonaGlass.soft, size: 20),
+          const Icon(Icons.chevron_right_rounded, color: SonaGlass.soft),
         ]))));
   }
 }
@@ -683,7 +683,7 @@ class _BottomBar extends StatelessWidget {
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             _BarItem(icon: Icons.folder_rounded, label: _s(context, 'Projets', 'Projects'), onTap: onProjects),
             Semantics(button: true, label: _s(context, 'Nouveau projet', 'New project'), child: Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(18), onTap: onNew,
-              child: Container(width: 56, height: 56, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(18), boxShadow: SonaGlass.shadow(0.2)), child: const Icon(Icons.add_rounded, color: Colors.white, size: 28))))),
+              child: Container(width: 56, height: 56, decoration: BoxDecoration(gradient: const LinearGradient(colors: [SonaGlass.deep, SonaGlass.blue]), borderRadius: BorderRadius.circular(18), boxShadow: SonaGlass.shadow(0.2)), child: const Icon(Icons.add_rounded, color: Colors.white))))),
             _BarItem(icon: Icons.forum_rounded, label: 'Copilot', onTap: onCopilot),
           ]))),
       );
@@ -696,7 +696,7 @@ class _BarItem extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => InkWell(borderRadius: BorderRadius.circular(12), onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 22, color: SonaGlass.deep), const SizedBox(height: 3), Text(label, style: SonaGlass.label(size: 10, c: SonaGlass.soft))])));
+        child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: SonaGlass.deep), const SizedBox(height: 3), Text(label, style: SonaGlass.label(size: 10, c: SonaGlass.soft))])));
 }
 
 // ── Sheets ───────────────────────────────────────────────────────────────
@@ -725,13 +725,13 @@ class _ModuleInfoSheet extends StatelessWidget {
               Text(desc, style: SonaGlass.body(size: 13, c: SonaGlass.ink, h: 1.55)),
               const SizedBox(height: 16),
               for (final f in features) Padding(padding: const EdgeInsets.only(bottom: 9), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.check_circle_rounded, size: 16, color: SonaGlass.deep),
+                const Icon(Icons.check_circle_rounded, color: SonaGlass.deep),
                 const SizedBox(width: 9),
                 Expanded(child: Text(f, style: SonaGlass.body(size: 12.5, c: SonaGlass.ink, h: 1.4))),
               ])),
               const SizedBox(height: 12),
               Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: SonaGlass.mist.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(SonaGlass.rSm)),
-                child: Row(children: [const Icon(Icons.info_outline_rounded, size: 15, color: SonaGlass.blue), const SizedBox(width: 8), Expanded(child: Text(_s(context, 'Module en cours de construction. Aucune action n\'est simulée.', 'Module under construction. No action is simulated.'), style: SonaGlass.body(size: 11, c: SonaGlass.ink)))])),
+                child: Row(children: [const Icon(Icons.info_outline_rounded, color: SonaGlass.blue), const SizedBox(width: 8), Expanded(child: Text(_s(context, 'Module en cours de construction. Aucune action n\'est simulée.', 'Module under construction. No action is simulated.'), style: SonaGlass.body(size: 11, c: SonaGlass.ink)))])),
               const SizedBox(height: 16),
               GlassButton(label: _s(context, 'Fermer', 'Close'), primary: false, expanded: true, onTap: () => Navigator.pop(context)),
             ])))));
@@ -757,7 +757,7 @@ class _AlertsSheet extends StatelessWidget {
                   ? Center(child: Text(_s(context, 'Rien à signaler. Tout est à jour.', 'All clear. Everything is up to date.'), style: SonaGlass.body()))
                   : ListView(controller: ctrl, padding: const EdgeInsets.all(16), children: [
                       for (final a in alerts) Padding(padding: const EdgeInsets.only(bottom: 8), child: Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(SonaGlass.rMd), border: Border.all(color: SonaGlass.line)), child: Row(children: [
-                        Container(width: 34, height: 34, decoration: BoxDecoration(color: a.$2.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: Icon(a.$1, size: 17, color: a.$2)),
+                        Container(width: 34, height: 34, decoration: BoxDecoration(color: a.$2.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)), child: Icon(a.$1, color: a.$2)),
                         const SizedBox(width: 10), Expanded(child: Text(a.$3, style: SonaGlass.body(size: 12, c: SonaGlass.ink))),
                       ]))),
                       const SizedBox(height: 6),
@@ -779,16 +779,16 @@ class _ProjectPickerSheet extends StatelessWidget {
               Container(width: 38, height: 4, decoration: BoxDecoration(color: SonaGlass.line, borderRadius: BorderRadius.circular(3))),
               Padding(padding: const EdgeInsets.fromLTRB(20, 12, 10, 8), child: Row(children: [
                 Expanded(child: Text(title, style: SonaGlass.display(size: 16))),
-                TextButton.icon(onPressed: () { Navigator.pop(context); context.push(ThixIARoutes.createProject); }, icon: const Icon(Icons.add_rounded, size: 16), label: Text(_s(context, 'Nouveau', 'New'), style: SonaGlass.label(c: SonaGlass.blue, w: FontWeight.w800))),
+                TextButton.icon(onPressed: () { Navigator.pop(context); context.push(ThixIARoutes.createProject); }, icon: const Icon(Icons.add_rounded), label: Text(_s(context, 'Nouveau', 'New'), style: SonaGlass.label(c: SonaGlass.blue, w: FontWeight.w800))),
               ])),
               const Divider(height: 1, color: SonaGlass.line),
               Expanded(child: ListView.builder(controller: ctrl, padding: const EdgeInsets.symmetric(vertical: 6), itemCount: projects.length, itemBuilder: (_, i) {
                 final p = projects[i];
                 return ListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-                  leading: Container(width: 38, height: 38, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.folder_rounded, color: SonaGlass.deep, size: 19)),
+                  leading: Container(width: 38, height: 38, decoration: BoxDecoration(color: SonaGlass.deep.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.folder_rounded, color: SonaGlass.deep)),
                   title: Text(_Sanitizer.text(p.name, maxLength: _kMaxName), maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.display(size: 13.5)),
                   subtitle: Text('${_Sanitizer.text(p.projectCode, maxLength: _kMaxCode)} · ${(p.progress * 100).round()}%', style: SonaGlass.body(size: 11.5)),
-                  trailing: const Icon(Icons.chevron_right_rounded, color: SonaGlass.soft, size: 20),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: SonaGlass.soft),
                   onTap: () => Navigator.pop(context, p));
               })),
             ])))));
