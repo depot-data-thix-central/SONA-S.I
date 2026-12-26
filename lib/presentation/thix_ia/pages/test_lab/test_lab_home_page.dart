@@ -1015,8 +1015,8 @@ class _TestLabHomePageState extends ConsumerState<TestLabHomePage> {
         final discover = d.campaigns
             .where(
               (c) =>
-                  c.status == 'recruiting' &&
-                  c.ownerId != repo.uid,
+                  c.status == 'recruiting' ||
+                  c.status == 'testing',
             )
             .toList();
 
