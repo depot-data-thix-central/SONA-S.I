@@ -1,3 +1,5 @@
+Dart
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -345,7 +347,7 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
   }
 
   // ============================================================
-  // CAMPAIGN HEADER
+  // CAMPAIGN HEADER + PRODUCT GALLERY
   // ============================================================
 
   Widget _campaignHeader(TlCampaign c) {
@@ -427,6 +429,7 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
             ),
           ),
           const Divider(height: 25),
+
           for (final entry in details.entries)
             if (entry.value.isNotEmpty)
               Padding(
@@ -454,17 +457,34 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
                   ],
                 ),
               ),
+
           const Divider(height: 18),
-          const Text(
-            'Médias du produit',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-            ),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.photo_library_outlined,
+                size: 19,
+                color: Color(0xFF173B69),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Photos et vidéos du produit',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
           ),
-          TlMedia(
+
+          const SizedBox(height: 12),
+
+          TlProductGallery(
+            key: ValueKey(c.id),
             folder: '${c.id}/product',
-            canAdd: false,
           ),
         ],
       ),
@@ -683,7 +703,8 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
         analysis == null
             ? 'Analyser avec SONA IA'
             : 'Relancer l’analyse SONA IA',
-        stats.n < 3 || c.status != 'completed' && c.status != 'testing'
+        stats.n < 3 ||
+                (c.status != 'completed' && c.status != 'testing')
             ? null
             : () => _run(
                   () => _repo.analyze(c.id),
@@ -1233,9 +1254,7 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
 
       _button(
         'Envoyer mon avis',
-        ready
-            ? () => _submitFeedback(c)
-            : null,
+        ready ? () => _submitFeedback(c) : null,
         icon: Icons.send_rounded,
       ),
 
@@ -1355,6 +1374,275 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
           fontSize: 12,
         ),
       ),
+    );
+  }
+}
+
+// ============================================================
+// PRODUCT IMAGE GALLERY
+// ============================================================
+
+class TlProductGallery extends ConsumerStatefulWidget {
+  const TlProductGallery({
+    super.key,
+    required this.folder,
+  });
+
+  final String folder;
+
+  @override
+  ConsumerState<TlProductGallery> createState() =>
+      _TlProductGalleryState();
+}
+
+class _TlProductGalleryState
+    extends ConsumerState<TlProductGallery> {
+  late Future<List<({String name, String url})>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant TlProductGallery oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.folder != widget.folder) {
+      _load();
+    }
+  }
+
+  void _load() {
+    _future = ref.read(tlRepoProvider).media(widget.folder);
+  }
+
+  void _refresh() {
+    setState(_load);
+  }
+
+  void _openImage(String url) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(12),
+          child: Stack(
+            alignment: Alignment.topRight,
+            children: [
+              InteractiveViewer(
+                minScale: 0.7,
+                maxScale: 4,
+                child: Center(
+                  child: Image.network(
+                    url,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox(
+                      height: 250,
+                      child: Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white,
+                          size: 40,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(
+                  Icons.close,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<({String name, String url})>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Color(0xFF173B69),
+              ),
+            ),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF4E8),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.cloud_off_outlined,
+                  color: Color(0xFFB66A20),
+                  size: 19,
+                ),
+                const SizedBox(width: 9),
+                const Expanded(
+                  child: Text(
+                    'Impossible de charger les photos du produit.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF80501F),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Réessayer',
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final media = snapshot.data ?? [];
+
+        final images = media.where((item) {
+          final name = item.name.toLowerCase();
+
+          return name.endsWith('.jpg') ||
+              name.endsWith('.jpeg') ||
+              name.endsWith('.png') ||
+              name.endsWith('.webp');
+        }).toList();
+
+        if (images.isEmpty) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 25),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF6F8FB),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: TlUi.line),
+            ),
+            child: const Column(
+              children: [
+                Icon(
+                  Icons.photo_library_outlined,
+                  size: 32,
+                  color: TlUi.soft,
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'Aucune photo disponible.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: TlUi.soft,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${images.length} photo(s)',
+              style: const TextStyle(
+                color: TlUi.soft,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 9),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: images.length,
+              gridDelegate:
+                  const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: 1,
+              ),
+              itemBuilder: (context, index) {
+                final item = images[index];
+
+                return GestureDetector(
+                  onTap: () => _openImage(item.url),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(
+                          item.url,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+
+                            return Container(
+                              color: const Color(0xFFF0F3F8),
+                              child: const Center(
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Color(0xFF173B69),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                          errorBuilder: (_, __, ___) => Container(
+                            color: const Color(0xFFF0F3F8),
+                            child: const Icon(
+                              Icons.broken_image_outlined,
+                              color: TlUi.soft,
+                            ),
+                          ),
+                        ),
+                        const Positioned(
+                          right: 6,
+                          bottom: 6,
+                          child: Icon(
+                            Icons.zoom_in,
+                            color: Colors.white,
+                            size: 20,
+                            shadows: [
+                              Shadow(
+                                color: Colors.black54,
+                                blurRadius: 5,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 }
