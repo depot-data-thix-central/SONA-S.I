@@ -1,4 +1,4 @@
-// SONA S.I — Accueil, thème « Iris » : blanc clair, violet, corail, menthe, verre dépoli.
+// SONA S.I — Accueil, thème « Iris » : verre dépoli, modules en grille.
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -44,6 +44,15 @@ String _clean(Object? v, [int max = 60]) {
 String _err(Object e) {
   final m = e.toString();
   return m.length > 120 ? '${m.substring(0, 120)}…' : m;
+}
+
+class _Mod {
+  const _Mod(this.icon, this.title, this.sub, this.onTap, {this.color = _C.iris, this.soon = false});
+  final IconData icon;
+  final String title, sub;
+  final VoidCallback onTap;
+  final Color color;
+  final bool soon;
 }
 
 // ── Providers ────────────────────────────────────────────────────────────
@@ -255,34 +264,32 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
   }
 
   // ── Modules ────────────────────────────────────────────────────────────
-  List<Widget> _modules() {
-    _Row m(IconData i, String title, String sub, VoidCallback tap, {Color color = _C.iris, bool soon = false}) =>
-        _Row(icon: i, title: title, sub: sub, onTap: tap, color: color, badge: soon ? context.t('Bientôt', 'Soon') : null);
+  List<_Mod> _modules() {
     void go(String Function(ThixProject) path) => _with((p) => context.push(path(p)));
 
     return switch (_tab) {
       0 => [
-          m(Icons.health_and_safety_outlined, context.t('Diagnostic', 'Diagnosis'), context.t('Maturité et forces', 'Maturity and strengths'), () => _quick(ThixQuickAction.idea)),
-          m(Icons.query_stats_rounded, context.t('Marché', 'Market'), 'TAM · SAM · SOM', () => _quick(ThixQuickAction.market)),
-          m(Icons.payments_outlined, 'Finance', context.t('Scénarios et seuil', 'Scenarios and break-even'), () => _quick(ThixQuickAction.businessPlan)),
-          m(Icons.gavel_rounded, context.t('Réglementaire', 'Regulatory'), context.t('Lois et licences', 'Laws and licenses'), () => _quick(ThixQuickAction.legal)),
-          m(Icons.flag_outlined, context.t('Stratégie', 'Strategy'), 'SWOT · Porter', () => go((p) => ThixIARoutes.withCode(ThixIARoutes.strategy, p.projectCode))),
+          _Mod(Icons.health_and_safety_outlined, context.t('Diagnostic', 'Diagnosis'), context.t('Maturité et forces', 'Maturity and strengths'), () => _quick(ThixQuickAction.idea)),
+          _Mod(Icons.query_stats_rounded, context.t('Marché', 'Market'), 'TAM · SAM · SOM', () => _quick(ThixQuickAction.market), color: _C.coral),
+          _Mod(Icons.payments_outlined, 'Finance', context.t('Scénarios et seuil', 'Scenarios and break-even'), () => _quick(ThixQuickAction.businessPlan), color: _C.mint),
+          _Mod(Icons.gavel_rounded, context.t('Réglementaire', 'Regulatory'), context.t('Lois et licences', 'Laws and licenses'), () => _quick(ThixQuickAction.legal), color: _C.amber),
+          _Mod(Icons.flag_outlined, context.t('Stratégie', 'Strategy'), 'SWOT · Porter', () => go((p) => ThixIARoutes.withCode(ThixIARoutes.strategy, p.projectCode)), color: _C.orchid),
         ],
       1 => [
-          m(Icons.description_outlined, 'Business Plan', context.t('Dossier complet', 'Full dossier'), () => go((p) => ThixIARoutes.businessPath(p.projectCode))),
-          m(Icons.folder_open_rounded, 'Documents', 'Studio & exports', () => go((p) => ThixIARoutes.documentsPath(p.projectCode))),
-          m(Icons.picture_as_pdf_outlined, context.t('Rapports', 'Reports'), context.t('PDF et partage', 'PDF and sharing'), () => go((p) => ThixIARoutes.reportsPath(p.projectCode))),
-          m(Icons.design_services_outlined, 'Design', 'UX/UI & prototype', () => go((p) => ThixIARoutes.withCode(ThixIARoutes.design, p.projectCode))),
+          _Mod(Icons.description_outlined, 'Business Plan', context.t('Dossier complet', 'Full dossier'), () => go((p) => ThixIARoutes.businessPath(p.projectCode))),
+          _Mod(Icons.folder_open_rounded, 'Documents', 'Studio & exports', () => go((p) => ThixIARoutes.documentsPath(p.projectCode)), color: _C.amber),
+          _Mod(Icons.picture_as_pdf_outlined, context.t('Rapports', 'Reports'), context.t('PDF et partage', 'PDF and sharing'), () => go((p) => ThixIARoutes.reportsPath(p.projectCode)), color: _C.coral),
+          _Mod(Icons.design_services_outlined, 'Design', 'UX/UI & prototype', () => go((p) => ThixIARoutes.withCode(ThixIARoutes.design, p.projectCode)), color: _C.mint),
         ],
       2 => [
-          m(Icons.rocket_launch_outlined, context.t('Exécution', 'Execution'), context.t('Tâches et KPI', 'Tasks and KPIs'), () => go((p) => '${ThixIARoutes.projectDetailPath(p.projectCode)}/execution')),
-          m(Icons.forum_outlined, 'Copilot', context.t('Suivi permanent', 'Ongoing coaching'), () => go((p) => ThixIARoutes.chatPath(p.projectCode))),
-          m(Icons.travel_explore_rounded, context.t('Recherche', 'Research'), context.t('Sources et faits', 'Sources and facts'), () => go((p) => ThixIARoutes.researchPath(p.projectCode))),
+          _Mod(Icons.rocket_launch_outlined, context.t('Exécution', 'Execution'), context.t('Tâches et KPI', 'Tasks and KPIs'), () => go((p) => '${ThixIARoutes.projectDetailPath(p.projectCode)}/execution')),
+          _Mod(Icons.forum_outlined, 'Copilot', context.t('Suivi permanent', 'Ongoing coaching'), () => go((p) => ThixIARoutes.chatPath(p.projectCode)), color: _C.coral),
+          _Mod(Icons.travel_explore_rounded, context.t('Recherche', 'Research'), context.t('Sources et faits', 'Sources and facts'), () => go((p) => ThixIARoutes.researchPath(p.projectCode)), color: _C.mint),
         ],
       _ => [
-          m(Icons.emoji_events_outlined, context.t('Opportunités', 'Opportunities'), context.t('Subventions et concours', 'Grants and contests'), () => _info(context.t('Opportunités', 'Opportunities'), 'Phase 6', context.t('Subventions, appels à projets, concours, incubateurs et financement, avec critères et dates vérifiés.', 'Grants, calls, contests, incubators and funding, with verified criteria and deadlines.'), [context.t('Adéquation expliquée', 'Explained fit'), context.t('Checklist de candidature', 'Application checklist')]), color: _C.coral, soon: true),
-          m(Icons.handshake_outlined, 'Matching', context.t('Investisseurs et mentors', 'Investors and mentors'), () => _info('Business Matching', 'Phase 6', context.t('Mentors, investisseurs, talents et partenaires, avec consentement et suivi.', 'Mentors, investors, talents and partners, with consent and tracking.'), [context.t('Pertinence expliquée', 'Explained relevance'), context.t('Coordonnées protégées', 'Protected contacts')]), color: _C.coral, soon: true),
-          m(Icons.trending_up_rounded, 'Investor Readiness', context.t('Préparation à la levée', 'Funding readiness'), () => _info('Investor Readiness', 'Phase 6', context.t('Évaluez la préparation à l’investissement, sans garantie de financement.', 'Assess investment readiness, without any funding guarantee.'), [context.t('Questions d’investisseurs simulées', 'Simulated investor questions'), context.t('Documents manquants', 'Missing documents')]), color: _C.coral, soon: true),
+          _Mod(Icons.emoji_events_outlined, context.t('Opportunités', 'Opportunities'), context.t('Subventions et concours', 'Grants and contests'), () => _info(context.t('Opportunités', 'Opportunities'), 'Phase 6', context.t('Subventions, appels à projets, concours, incubateurs et financement, avec critères et dates vérifiés.', 'Grants, calls, contests, incubators and funding, with verified criteria and deadlines.'), [context.t('Adéquation expliquée', 'Explained fit'), context.t('Checklist de candidature', 'Application checklist')]), color: _C.amber, soon: true),
+          _Mod(Icons.handshake_outlined, 'Matching', context.t('Investisseurs et mentors', 'Investors and mentors'), () => _info('Business Matching', 'Phase 6', context.t('Mentors, investisseurs, talents et partenaires, avec consentement et suivi.', 'Mentors, investors, talents and partners, with consent and tracking.'), [context.t('Pertinence expliquée', 'Explained relevance'), context.t('Coordonnées protégées', 'Protected contacts')]), color: _C.coral, soon: true),
+          _Mod(Icons.trending_up_rounded, 'Investor Readiness', context.t('Préparation à la levée', 'Funding readiness'), () => _info('Investor Readiness', 'Phase 6', context.t('Évaluez la préparation à l’investissement, sans garantie de financement.', 'Assess investment readiness, without any funding guarantee.'), [context.t('Questions d’investisseurs simulées', 'Simulated investor questions'), context.t('Documents manquants', 'Missing documents')]), color: _C.mint, soon: true),
         ],
     };
   }
@@ -358,7 +365,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                         const SizedBox(height: 22),
                         _tabs(),
                         const SizedBox(height: 10),
-                        _Glass(child: Column(children: _modules())),
+                        _grid(_modules()),
                         const SizedBox(height: 10),
                         _Glass(
                           child: _Row(
@@ -406,6 +413,18 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
   }
 
   // ── Sections ───────────────────────────────────────────────────────────
+  Widget _grid(List<_Mod> mods) => LayoutBuilder(builder: (context, box) {
+        const gap = 8.0;
+        final cols = box.maxWidth >= 600 ? mods.length : (mods.length == 4 ? 2 : 3);
+        final width = ((box.maxWidth - gap * (cols - 1)) / cols).floorToDouble();
+        return Wrap(
+          alignment: WrapAlignment.center,
+          spacing: gap,
+          runSpacing: gap,
+          children: [for (final m in mods) SizedBox(width: width, child: _Tile(m))],
+        );
+      });
+
   Widget _title(String text, {VoidCallback? onAll}) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 22, 0, 8),
         child: Row(children: [
@@ -591,6 +610,41 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
 }
 
 // ── Composants ───────────────────────────────────────────────────────────
+class _Tile extends StatelessWidget {
+  const _Tile(this.m);
+  final _Mod m;
+
+  @override
+  Widget build(BuildContext context) => _Glass(
+        child: InkWell(
+          onTap: m.onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 116),
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Badge(
+                isLabelVisible: m.soon,
+                backgroundColor: _C.coral,
+                offset: const Offset(16, -6),
+                label: Text(context.t('Bientôt', 'Soon')),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: m.color.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(13)),
+                  child: Icon(m.icon, size: 20, color: m.color),
+                ),
+              ),
+              const SizedBox(height: 9),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(m.title, style: _ts(12.5, w: FontWeight.w700))),
+              const SizedBox(height: 2),
+              Text(m.sub, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: _ts(10.5, c: _C.soft, h: 1.3)),
+            ]),
+          ),
+        ),
+      );
+}
+
 class _Glass extends StatelessWidget {
   const _Glass({required this.child, this.padding = EdgeInsets.zero, this.blur = false});
   final Widget child;
@@ -613,7 +667,7 @@ class _Glass extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [BoxShadow(color: _C.iris.withValues(alpha: 0.07), blurRadius: 22, offset: const Offset(0, 8), blurStyle: BlurStyle.outer)],
+        boxShadow: [BoxShadow(color: _C.iris.withValues(alpha: 0.08), blurRadius: 14, blurStyle: BlurStyle.outer)],
       ),
       child: ClipRRect(borderRadius: radius, child: body),
     );
