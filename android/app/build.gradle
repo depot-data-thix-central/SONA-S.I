@@ -1,78 +1,3 @@
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-        maven { url 'https://jitpack.io' }
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────
-// FIX screen_protector 1.5.2+ : le plugin n'applique KGP que sur AGP<9
-// en supposant AGP 9+ = Kotlin intégré. Or Flutter 3.44+ met
-// android.builtInKotlin=false → aucune compilation Kotlin → cannot find symbol.
-// On force KGP nous-mêmes AVANT l'évaluation du sous-projet.
-// ─────────────────────────────────────────────────────────────────
-subprojects { p ->
-    if (p.name == "screen_protector") {
-        p.pluginManager.apply("kotlin-android")
-    }
-}
-
-// Donne un namespace aux anciens plugins qui n'en déclarent pas (requis par AGP 8+/9)
-subprojects {
-    plugins.withId("com.android.library") {
-        def androidExt = project.extensions.findByName("android")
-        if (androidExt != null && !androidExt.namespace) {
-            def manifest = project.file("src/main/AndroidManifest.xml")
-            if (manifest.exists()) {
-                def matcher = manifest.getText("UTF-8") =~ /package\s*=\s*"([^"]+)"/
-                if (matcher.find()) {
-                    androidExt.namespace = matcher.group(1)
-                }
-            }
-        }
-    }
-}
-
-// Remonte compileSdk à 36 pour les anciens plugins compilés avec une version trop basse
-def raiseCompileSdk = { p ->
-    if (p.plugins.hasPlugin("com.android.library")) {
-        def ext = p.extensions.findByName("android")
-        if (ext != null) {
-            def current = ext.compileSdk
-            if (current == null || current < 36) {
-                ext.compileSdk = 36
-            }
-        }
-    }
-}
-
-subprojects { p ->
-    if (p.state.executed) {
-        raiseCompileSdk(p)
-    } else {
-        p.afterEvaluate { raiseCompileSdk(p) }
-    }
-}
-
-rootProject.layout.buildDirectory.value(
-    rootProject.layout.buildDirectory.dir("../../build").get()
-)
-
-subprojects {
-    project.layout.buildDirectory.value(
-        rootProject.layout.buildDirectory.dir(project.name).get()
-    )
-}
-
-subprojects {
-    project.evaluationDependsOn(":app")
-}
-
-tasks.register("clean", Delete) {
-    delete rootProject.layout.buildDirectory
-}
-
 plugins {
     id "com.android.application"
     // START: FlutterFire Configuration
@@ -124,10 +49,6 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
-        // ✅ Filtre ABI : seulement quand on NE découpe PAS par architecture.
-        // Avec `flutter build apk --split-per-abi` (build QA), Flutter ajoute
-        // lui-même ses splits : un filtre ndk en plus provoque un conflit Gradle.
-        // Pour la release Shorebird (APK universel + AAB), ARM uniquement.
         if (!project.hasProperty('split-per-abi')) {
             ndk {
                 abiFilters "armeabi-v7a", "arm64-v8a"
@@ -135,18 +56,12 @@ android {
         }
     }
 
-    // ❌ Bloc `splits { abi { ... } }` SUPPRIMÉ :
-    //   - Flutter le génère tout seul avec --split-per-abi
-    //   - `universalApk false` empêchait Shorebird de produire app-release.apk
-
     buildTypes {
         release {
-            // Clé release si key.properties existe, sinon clé debug pour les tests.
             signingConfig = keystorePropertiesFile.exists()
                     ? signingConfigs.release
                     : signingConfigs.debug
 
-            // Obfuscation (R8) et nettoyage des ressources
             minifyEnabled = true
             shrinkResources = true
 
