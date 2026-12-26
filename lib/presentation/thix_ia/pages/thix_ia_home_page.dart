@@ -1,4 +1,5 @@
 // SONA S.I — Accueil, thème « Iris » : équilibré, lisible, KPI colorés.
+// Avatar top bar → ProfilePage (déconnexion, suppression, édition, langue).
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../providers/thix_ia_provider.dart';
 import '../providers/analysis_provider.dart';
 import '../providers/active_project_provider.dart';
 import './test_lab/test_lab_home_page.dart';
+import './profile_page.dart';
 
 // ── Design tokens « Iris » ───────────────────────────────────────────────
 abstract final class SonaDesign {
@@ -172,6 +174,14 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
   void _newProject() {
     HapticFeedback.mediumImpact();
     context.push(ThixIARoutes.createProject);
+  }
+
+  // ✅ Ouvre la page de profil (déconnexion, suppression, édition, langue)
+  void _openProfile() {
+    HapticFeedback.selectionClick();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
+    );
   }
 
   Future<ThixProject?> _pick(String title) async {
@@ -384,13 +394,25 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                         ),
                         _langSelector(),
                         const SizedBox(width: 8),
-                        CircleAvatar(
-                          radius: 17,
-                          backgroundColor: _C.line,
-                          foregroundImage: photo.startsWith('http') ? NetworkImage(photo) : null,
-                          child: Text(
-                            name.isEmpty ? 'S' : name.characters.first.toUpperCase(),
-                            style: _ts(13, c: _C.iris, w: FontWeight.w700),
+                        // ✅ Avatar tappable → ProfilePage
+                        Semantics(
+                          button: true,
+                          label: context.t('Mon profil', 'My profile', 'Wasifu wangu'),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: _openProfile,
+                              child: CircleAvatar(
+                                radius: 17,
+                                backgroundColor: _C.line,
+                                foregroundImage: photo.startsWith('http') ? NetworkImage(photo) : null,
+                                child: Text(
+                                  name.isEmpty ? 'S' : name.characters.first.toUpperCase(),
+                                  style: _ts(13, c: _C.iris, w: FontWeight.w700),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ]),
