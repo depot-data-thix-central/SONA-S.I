@@ -10,6 +10,7 @@ import 'core/theme/thix_design_policy.dart';
 import 'l10n/app_localizations.dart';
 import 'presentation/auth/sona_auth_page.dart';
 import 'presentation/thix_ia/thix_ia_routes.dart';
+import 'presentation/thix_portfolio/router.dart';
 
 const _url = String.fromEnvironment('SUPABASE_URL');
 const _key = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -70,6 +71,7 @@ class _SonaAppState extends State<SonaApp> {
       GoRoute(path: '/login',    builder: (_, s) => const SonaAuthPage(mode: AuthMode.signIn)),
       GoRoute(path: '/register', builder: (_, s) => const SonaAuthPage(mode: AuthMode.signUp)),
       ...ThixIaRouter.routes,
+        ...ThixPortfolioRouter.routes,
     ],
     errorBuilder: (_, state) => _SonaErrorScreen(
       message: 'Route introuvable : ${state.uri}',
