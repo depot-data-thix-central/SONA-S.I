@@ -87,10 +87,11 @@ class GtmTaxSettings {
     this.taxName = 'TVA',
     this.taxRate = 16.0,
     this.taxNumber = '',
-    this.taxIncluded = false,
+    bool pricesIncludeTax = false,
+    bool taxIncluded = false,
     this.exemptionReason = '',
     this.extraTaxes = const [],
-  });
+  }) : taxIncluded = pricesIncludeTax || taxIncluded;
 
   bool get pricesIncludeTax => taxIncluded;
 
