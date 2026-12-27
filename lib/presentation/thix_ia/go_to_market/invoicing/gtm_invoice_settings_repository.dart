@@ -2,7 +2,7 @@
 // SONA S.I — Go to Market · Repository des paramètres documents
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'gtm_invoice_settings_provider.dart';
+import 'gtm_invoice_settings.dart';
 
 class GtmInvoiceSettingsRepository {
   GtmInvoiceSettingsRepository({SupabaseClient? client})
@@ -30,7 +30,6 @@ class GtmInvoiceSettingsRepository {
         Map<String, dynamic>.from(result),
       );
     } on PostgrestException catch (e) {
-      // Table manquante → fallback vide plutôt que crash
       if (e.code == '42P01') return GtmInvoiceSettings.empty(id);
       throw _asAppException(e);
     }
@@ -41,7 +40,6 @@ class GtmInvoiceSettingsRepository {
   Future<GtmInvoiceSettings> saveSettings(GtmInvoiceSettings settings) async {
     final id = _safeId(settings.shopId);
 
-    // Validation du model (businessName, email, URL)
     final err = settings.validate();
     if (err != null) throw ArgumentError(err);
 
@@ -78,10 +76,6 @@ class GtmInvoiceSettingsRepository {
     }
   }
 
-  // ── HELPERS ───────────────────────────────────────────────────
-
-  /// Utile seulement si tu veux tester sans charger tout l'objet.
-  /// Sinon `getSettings().isConfigured` suffit.
   Future<bool> exists(String shopId) async {
     final id = shopId.trim();
     if (id.isEmpty) return false;
@@ -98,6 +92,8 @@ class GtmInvoiceSettingsRepository {
       return false;
     }
   }
+
+  // ── HELPERS ───────────────────────────────────────────────────
 
   String _safeId(String shopId) {
     final id = shopId.trim();
