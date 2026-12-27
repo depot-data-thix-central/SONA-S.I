@@ -1703,8 +1703,8 @@ class _TaskCard extends StatelessWidget {
                 _MiniChip(task.category, const Color(0xFFEFF1FA), const Color(0xFF394A83)),
                 _MiniChip(task.priority.toUpperCase(), _priorityColor.withOpacity(0.11), _priorityColor),
                 _MiniChip(_labels[task.status] ?? task.status, _statusColor.withOpacity(0.11), _statusColor),
-                if (task.isAiSuggested) const _MiniChip('✦ SONA IA', Color(0xFFFFF5E2), Color(0xFF9A7029)),
-                if (task.isLate) const _MiniChip('EN RETARD', Color(0xFFFFEBEE), Colors.red),
+                if (task.isAiSuggested) _MiniChip('✦ SONA IA', Color(0xFFFFF5E2), Color(0xFF9A7029)),
+                if (task.isLate) _MiniChip('EN RETARD', Color(0xFFFFEBEE), Colors.red),
                 if (risk.level == 'high' || risk.level == 'critical')
                   _MiniChip('RISQUE ${risk.level.toUpperCase()}', SonaDesign.coral.withOpacity(0.1), SonaDesign.coral),
                 if (task.dueDate != null)
@@ -1776,5 +1776,29 @@ class _TaskCard extends StatelessWidget {
     final d = date.day.toString().padLeft(2, '0');
     final m = date.month.toString().padLeft(2, '0');
     return '$d/$m/${date.year}';
+  }
+}
+
+
+class _MiniChip extends StatelessWidget {
+  final String label;
+  final Color bg;
+  final Color fg;
+
+  const _MiniChip(this.label, this.bg, this.fg);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg),
+      ),
+    );
   }
 }
