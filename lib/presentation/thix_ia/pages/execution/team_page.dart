@@ -725,7 +725,7 @@ class _RatingSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text('$label : ${value[0]}/5', style: const TextStyle(fontWeight: FontWeight.w600)),
-    Slider(value: value[0].toDouble(), min: 1, max: 5, divisions: 4, activeColor: TeamPage._primary, onChanged: (v) => setS(() => value[0] = v.round())),
+    Slider(value: value[0].toDouble(), min: 1, max: 5, divisions: 4, activeColor: _primary, onChanged: (v) => setS(() => value[0] = v.round())),
   ]);
 }
 
@@ -735,7 +735,7 @@ class _TimelineItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 6), decoration: BoxDecoration(color: TeamPage._primary, shape: BoxShape.circle)),
+    Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 6), decoration: BoxDecoration(color: _primary, shape: BoxShape.circle)),
     const SizedBox(width: 10),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(task.title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -775,7 +775,7 @@ class _SkillsMatrix extends StatelessWidget {
             DataCell(Text(m['name']?.toString() ?? '')),
             ...allSkills.take(5).map((sName) {
               final skill = skills.where((s) => s.name == sName).firstOrNull;
-              return DataCell(Text(skill?.level.toString() ?? '—', style: TextStyle(color: skill != null ? TeamPage._primary : Colors.grey)));
+              return DataCell(Text(skill?.level.toString() ?? '—', style: TextStyle(color: skill != null ? _primary : Colors.grey)));
             }),
           ]);
         }).toList())),
