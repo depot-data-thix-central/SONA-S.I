@@ -727,7 +727,7 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _title('Heatmap d'activité'),
+        _title("Heatmap d'activité"),
         _card(_ActivityHeatmap(tasks: tasks)),
         const SizedBox(height: 16),
         _title('Distribution des tâches'),
