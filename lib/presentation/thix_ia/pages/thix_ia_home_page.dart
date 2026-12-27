@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:go_router/go_router.dart';
 import '../../../core/auth/auth_guard.dart';
 import '../core/constants/thix_ia_routes.dart';
 import '../models/thix_project.dart';
@@ -191,6 +190,14 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
     );
   }
 
+  // ✅ NOUVEAU : Ouvre le portefeuille d'entreprises (thix_portfolio)
+  void _openPortfolio() {
+    HapticFeedback.selectionClick();
+    _guard('/portfolio', () async {
+      if (mounted) context.push('/portfolio');
+    });
+  }
+
   Future<ThixProject?> _pick(String title) async {
     final projects = ref.read(_myProjectsProvider).valueOrNull ?? <ThixProject>[];
     if (projects.isEmpty) {
@@ -356,6 +363,9 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
               () => go((p) => ThixIARoutes.reportsPath(p.projectCode)), color: _C.coral),
           _Mod(Icons.design_services_outlined, 'Design', 'UX/UI & prototype',
               () => go((p) => ThixIARoutes.withCode(ThixIARoutes.design, p.projectCode)), color: _C.mint),
+          // ✅ NOUVEAU : Tuile Portefeuille d'entreprises
+          _Mod(Icons.business_center_outlined, 'Portefeuille', context.t('Mes entreprises', 'My businesses', 'Biashara zangu'),
+              _openPortfolio, color: _C.orchid),
         ],
       2 => [
           _Mod(Icons.rocket_launch_outlined, context.t('Exécution', 'Execution', 'Utekelezaji'),
@@ -419,7 +429,6 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                         ),
                         _langSelector(),
                         const SizedBox(width: 8),
-                        // ✅ Avatar tappable → ProfilePage
                         Semantics(
                           button: true,
                           label: context.t('Mon profil', 'My profile', 'Wasifu wangu'),
@@ -552,6 +561,17 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                             const SizedBox(height: 12),
                             _grid(_modules()),
                             const SizedBox(height: 12),
+                            // ✅ NOUVEAU : Accès direct au portefeuille d'entreprises
+                            _Glass(
+                              child: _Row(
+                                icon: Icons.business_center_outlined,
+                                color: _C.orchid,
+                                title: 'SONA PORTFOLIO',
+                                sub: context.t('Créez et gérez vos vitrines d\'entreprises', 'Create and manage your business pages', 'Unda na simamia biashara zako'),
+                                onTap: _openPortfolio,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
                             _Glass(
                               child: _Row(
                                 icon: Icons.science_outlined,
@@ -719,7 +739,6 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
     );
   }
 
-  // ✅ KPI : 4 couleurs d'origine (iris, coral, mint, amber) + taille lisible
   Widget _kpis(List<ThixProject> list) {
     final analyses = list.fold<int>(0, (s, p) => s + p.analysesCount);
     final avg = list.isEmpty ? 0 : (list.fold<double>(0, (s, p) => s + p.progress) / list.length * 100).round();
@@ -741,7 +760,6 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
     );
   }
 
-  // ✅ Onglets : hauteur 34, texte 12.5, pilule blanche + iris
   Widget _tabs() {
     final labels = [
       context.t('Analyser', 'Analyze', 'Chambua'),
@@ -857,7 +875,6 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
 }
 
 // ── Composants ───────────────────────────────────────────────────────────
-/// Tuile module : icône 32×32 (glyphe 17), couleurs douces par module.
 class _Tile extends StatelessWidget {
   const _Tile(this.m);
   final _Mod m;
