@@ -465,21 +465,23 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
           );
         }
         final f = _savedFilters[i - 1];
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ActionChip(
-            label: Text(f['name']),
-            onPressed: () => _applyFilter(f),
-//             onLongPress: () async {
-              final ok = await _confirm('Supprimer le filtre « ${f['name']} » ?');
-              if (ok && mounted) {
-                setState(() => _savedFilters.removeAt(i - 1));
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setString(_prefsKey + widget.projectCode, jsonEncode(_savedFilters));
-              }
-            },
-          ),
-        );
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              onLongPress: () async {
+                final ok = await _confirm('Supprimer le filtre « ${f['name']} » ?');
+                if (ok && mounted) {
+                  setState(() => _savedFilters.removeAt(i - 1));
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString(_prefsKey + widget.projectCode, jsonEncode(_savedFilters));
+                }
+              },
+              child: ActionChip(
+                label: Text(f['name']),
+                onPressed: () => _applyFilter(f),
+              ),
+            ),
+          );
       },
     ),
   );
