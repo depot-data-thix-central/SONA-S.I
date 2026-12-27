@@ -14,6 +14,7 @@ import '../models/project_analysis.dart';
 import '../providers/thix_ia_provider.dart';
 import '../providers/analysis_provider.dart';
 import '../providers/active_project_provider.dart';
+import './go_to_market/gtm_home_page.dart';
 import './test_lab/test_lab_home_page.dart';
 import './profile_page.dart';
 
@@ -295,15 +296,9 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
         ),
       ]);
 
-  void _goToMarket() => _soon(
-        'Go to Market',
-        context.t('Lancez et vendez depuis un seul espace.', 'Launch and sell from one place.', 'Zindua na uuze mahali pamoja.'),
-        [
-          context.t('Contenus pour les réseaux sociaux', 'Social media content', 'Maudhui ya mitandao ya kijamii'),
-          context.t('Commandes', 'Orders', 'Maagizo'),
-          context.t('Clients', 'Customers', 'Wateja'),
-        ],
-      );
+  void _goToMarket() => _guard(() {
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GtmHomePage()));
+      });
 
   void _testLab() => _guard(() {
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TestLabHomePage()));
@@ -325,7 +320,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
 
   // ── Outils ─────────────────────────────────────────────────────────────
   List<_Tool> _tools() => [
-        (Icons.campaign_outlined, 'Go to Market', _goToMarket, true),
+        (Icons.campaign_outlined, 'Go to Market', _goToMarket, false),
         (Icons.business_center_outlined, 'Portfolio', () => _push('/portfolio'), false),
         (Icons.science_outlined, 'Test Lab', _testLab, false),
         (Icons.health_and_safety_outlined, context.t('Diagnostic', 'Diagnosis', 'Uchunguzi'), () => _quick(ThixQuickAction.idea), false),
