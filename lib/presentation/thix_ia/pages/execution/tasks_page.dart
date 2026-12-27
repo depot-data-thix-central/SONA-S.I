@@ -880,8 +880,8 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
                     onPressed: _creating ? null : () async {
                       if (titleCtrl.text.trim().isEmpty) { _showError('Le titre est obligatoire.'); return; }
                       final hours = double.tryParse(hoursCtrl.text.trim().replaceAll(',', '.'));
-                      if (hoursCtrl.text.trim().isNotEmpty && (hours == null || hours < 0)) { _showError('Le nombre d'heures est invalide.'); return; }
-                      if (startDate != null && dueDate != null && dueDate!.isBefore(startDate!)) { _showError('L'échéance doit être après la date de début.'); return; }
+                      if (hoursCtrl.text.trim().isNotEmpty && (hours == null || hours < 0)) { _showError("Le nombre d'heures est invalide."); return; }
+                      if (startDate != null && dueDate != null && dueDate!.isBefore(startDate!)) { _showError("L'échéance doit être après la date de début."); return; }
 
                       setState(() => _creating = true);
                       try {
