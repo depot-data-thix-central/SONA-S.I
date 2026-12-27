@@ -63,7 +63,7 @@
         ^W       WRAP search if no match found.
         ^L       Enter next character literally into pattern.
  ---------------------------------------------------------------------------
-
+ 
                            JJUUMMPPIINNGG
 
   g  <  ESC-<  HOME *  Go to first line in file (or line _N).
