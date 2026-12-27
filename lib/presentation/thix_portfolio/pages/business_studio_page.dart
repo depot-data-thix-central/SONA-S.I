@@ -19,6 +19,7 @@
 //  Upload → bucket Supabase `business-media` (public).
 // ════════════════════════════════════════════════════════════════════════════
 
+import '../core/thix_design_policy.dart';
 import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';

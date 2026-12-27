@@ -20,6 +20,7 @@
 //    • Toutes les chaînes UI bilingues (formulaire, succès, partage, snackbars)
 // ════════════════════════════════════════════════════════════════════════════
 
+import '../core/thix_design_policy.dart';
 import 'dart:ui'; // ✅ FIX CI v4 : pour ImageFilter.blur
 
 import 'package:flutter/foundation.dart';

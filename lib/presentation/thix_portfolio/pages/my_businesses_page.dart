@@ -13,6 +13,7 @@
 //    • DateFormat locale-aware via Localizations.localeOf
 // ════════════════════════════════════════════════════════════════════════════
 
+import '../core/thix_design_policy.dart';
 import 'dart:ui'; // ✅ FIX CI v2 : pour ImageFilter
 
 import 'package:cached_network_image/cached_network_image.dart';
