@@ -77,10 +77,7 @@ final gtmOverdueInvoicesProvider =
 /// ✅ NOUVEAU — Documents d'un client (pour la fiche client)
 final gtmCustomerDocumentsProvider = FutureProvider.autoDispose.family<
     List<GtmInvoice>, ({String shopId, String customerId})>(
-  (ref, p) => ref.watch(gtmInvoiceRepositoryProvider).getByCustomer(
-        shopId: p.shopId,
-        customerId: p.customerId,
-      ),
+  (ref, p) => ref.watch(gtmInvoiceRepositoryProvider).getDocuments(shopId: p.shopId).then((docs) => docs.where((d) => d.customerId == p.customerId).toList()),
 );
 
 /// ✅ NOUVEAU — Statistiques facturation

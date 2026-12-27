@@ -480,7 +480,7 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
       final controller = ref.read(gtmInvoiceActionsProvider.notifier);
       GtmInvoice saved;
       if (_isEdit) {
-        saved = await controller.update(doc);
+        saved = await controller.updateInvoice(doc);
       } else {
         saved = await controller.create(doc);
       }

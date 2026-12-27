@@ -723,7 +723,7 @@ class _AddExtraDialogState extends State<_AddExtraDialog> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
-            Text(_error!, style: const TextStyle(color: _coral, fontSize: 12)),
+            Text(_error!, style: TextStyle(color: _coral, fontSize: 12)),
           ],
         ],
       ),
