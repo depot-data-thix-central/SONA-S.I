@@ -833,7 +833,7 @@ class SupplierDetailPage extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text('${riskMatrix.probability}/5', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               ])),
-              const Icon(Icons.equal, size: 16, color: Colors.grey),
+              const Icon(Icons.drag_handle, size: 16, color: Colors.grey),
               Expanded(child: Column(children: [
                 Text('Risque', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                 const SizedBox(height: 4),
