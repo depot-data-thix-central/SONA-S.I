@@ -668,6 +668,8 @@ class _AddExtraDialog extends StatefulWidget {
 }
 
 class _AddExtraDialogState extends State<_AddExtraDialog> {
+  static const Color _primary = Color(0xFF4338CA);
+  static const Color _coral = Color(0xFFEF4444);
   final _name = TextEditingController();
   final _rate = TextEditingController();
   String? _error;
