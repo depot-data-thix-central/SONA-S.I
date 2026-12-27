@@ -23,7 +23,7 @@ import 'pages/chat_page.dart';
 import 'pages/bp_document_editor_page.dart';
 
 // ── GO TO MARKET (public) ─────────────────────────────────────
-import 'pages/go_to_market/gtm_public_shop_page.dart';
+import 'go_to_market/gtm_public_shop_page.dart';
 
 // ── EXECUTION MODULE (pilotage SaaS) ──────────────────────────
 import 'pages/execution/execution_dashboard_final.dart';

@@ -14,7 +14,7 @@ import '../models/project_analysis.dart';
 import '../providers/thix_ia_provider.dart';
 import '../providers/analysis_provider.dart';
 import '../providers/active_project_provider.dart';
-import './go_to_market/gtm_home_page.dart';
+import '../go_to_market/gtm_home_page.dart';
 import './test_lab/test_lab_home_page.dart';
 import './profile_page.dart';
 
