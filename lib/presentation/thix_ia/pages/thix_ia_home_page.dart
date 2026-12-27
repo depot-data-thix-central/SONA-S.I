@@ -1,6 +1,5 @@
 // SONA S.I — Accueil : un seul panneau d'icônes rondes, traduction FR / EN / SW.
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -306,26 +305,33 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
           excludeSemantics: true,
           onTap: onTap,
           child: InkResponse(
-            radius: 44,
+            radius: 36,
             onTap: onTap,
             child: Column(children: [
-              Badge(
-                isLabelVisible: soon,
-                backgroundColor: SonaDesign.soft,
-                label: Text(context.t('Bientôt', 'Soon', 'Karibu'), style: const TextStyle(fontSize: 8)),
-                child: Container(
-                  width: 54,
-                  height: 54,
+              Stack(clipBehavior: Clip.none, children: [
+                Container(
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: SonaDesign.iris.withValues(alpha: 0.08),
                     shape: BoxShape.circle,
                     border: Border.all(color: SonaDesign.iris.withValues(alpha: 0.18)),
                   ),
-                  child: Icon(icon, size: 23, color: SonaDesign.iris),
+                  child: Icon(icon, size: 19, color: SonaDesign.iris),
                 ),
-              ),
-              const SizedBox(height: 7),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: _ts(11.5, w: FontWeight.w600))),
+                if (soon)
+                  Positioned(
+                    top: -5,
+                    left: 30,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(color: SonaDesign.soft, borderRadius: BorderRadius.circular(8)),
+                      child: Text(context.t('Bientôt', 'Soon', 'Karibu'), softWrap: false, style: _ts(7.5, c: Colors.white, w: FontWeight.w700)),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 6),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: _ts(11, w: FontWeight.w600))),
             ]),
           ),
         ),
@@ -335,10 +341,10 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
     final tools = _tools();
     final shown = _all ? tools : tools.take(8).toList();
     return _Card(
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       child: LayoutBuilder(builder: (_, box) {
         final width = (box.maxWidth / (box.maxWidth >= 600 ? 6 : 3)).floorToDouble();
-        return Wrap(alignment: WrapAlignment.center, runSpacing: 18, children: [
+        return Wrap(alignment: WrapAlignment.center, runSpacing: 14, children: [
           for (final t in shown) _round(t.$1, t.$2, t.$3, t.$4, width),
           _round(
             _all ? Icons.expand_less_rounded : Icons.more_horiz_rounded,
@@ -374,15 +380,15 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           automaticallyImplyLeading: false,
-          toolbarHeight: 64,
+          toolbarHeight: 54,
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('SONA S.I', style: _ts(10.5, c: SonaDesign.iris, w: FontWeight.w800)),
-            Text('${context.t('Bonjour', 'Hello', 'Habari')}, $name', overflow: TextOverflow.ellipsis, style: _ts(17, w: FontWeight.w700)),
+            Text('SONA S.I', style: _ts(9.5, c: SonaDesign.iris, w: FontWeight.w800)),
+            Text('${context.t('Bonjour', 'Hello', 'Habari')}, $name', overflow: TextOverflow.ellipsis, style: _ts(13.5, w: FontWeight.w600)),
           ]),
           actions: [
             PopupMenuButton<String>(
               tooltip: context.t('Langue', 'Language', 'Lugha'),
-              icon: const Icon(Icons.language_rounded, size: 21, color: SonaDesign.iris),
+              icon: const Icon(Icons.language_rounded, size: 19, color: SonaDesign.iris),
               initialValue: context.lang,
               onSelected: (v) => setState(() => _selLang = v),
               itemBuilder: (_) => const [
@@ -397,10 +403,10 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProfilePage()));
               }),
               icon: CircleAvatar(
-                radius: 16,
+                radius: 14,
                 backgroundColor: SonaDesign.line,
                 foregroundImage: photo.startsWith('http') ? NetworkImage(photo) : null,
-                child: Text(name.isEmpty ? 'S' : name.characters.first.toUpperCase(), style: _ts(12, c: SonaDesign.iris, w: FontWeight.w700)),
+                child: Text(name.isEmpty ? 'S' : name.characters.first.toUpperCase(), style: _ts(11, c: SonaDesign.iris, w: FontWeight.w700)),
               ),
             ),
             const SizedBox(width: 6),
