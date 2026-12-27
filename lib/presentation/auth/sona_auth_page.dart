@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,14 @@ import '../../core/theme/thix_design_policy.dart';
 enum AuthMode { signIn, signUp }
 
 const _baseHref = String.fromEnvironment('BASE_HREF', defaultValue: '/');
+const _pagesUrl = 'https://depot-data-thix-central.github.io/SONA-S.I/';
+const _mobileCallback = 'com.sona.ai://login-callback';
+
+String get _redirectUrl {
+  if (!kIsWeb) return _mobileCallback;
+  if (Uri.base.host == 'depot-data-thix-central.github.io') return _pagesUrl;
+  return '${Uri.base.origin}$_baseHref';
+}
 
 class SonaAuthPage extends StatefulWidget {
   const SonaAuthPage({super.key, required this.mode});
@@ -20,6 +30,7 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
   late AuthMode _mode = widget.mode;
+  StreamSubscription<AuthState>? _authSub;
   bool _loading = false;
   bool _obscure = true;
   String? _error;
@@ -30,7 +41,24 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
       GoRouterState.of(context).uri.queryParameters['from'] ?? '/thix-ia';
 
   @override
+  void initState() {
+    super.initState();
+    // Quitte la page dès que la session arrive (retour de Google).
+    _authSub = _sb.auth.onAuthStateChange.listen(
+      (data) {
+        if (data.event == AuthChangeEvent.signedIn && mounted) context.go(_from);
+      },
+      onError: (Object e) {
+        if (mounted) {
+          setState(() => _error = 'La connexion a échoué. Réessayez.');
+        }
+      },
+    );
+  }
+
+  @override
   void dispose() {
+    _authSub?.cancel();
     _email.dispose();
     _pass.dispose();
     super.dispose();
@@ -45,9 +73,9 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
     try {
       await fn();
     } on AuthException catch (e) {
-      setState(() => _error = e.message);
-    } catch (e) {
-      setState(() => _error = 'Erreur réseau. Réessayez.');
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Erreur réseau. Réessayez.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -57,20 +85,19 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
     final email = _email.text.trim();
     final pass = _pass.text;
     if (email.isEmpty || pass.length < 8) {
-      setState(
-        () => _error = 'Email valide + mot de passe ≥ 8 caractères.',
-      );
+      setState(() => _error = 'Email valide + mot de passe ≥ 8 caractères.');
       return;
     }
     await _run(() async {
       if (_mode == AuthMode.signIn) {
         await _sb.auth.signInWithPassword(email: email, password: pass);
-        if (mounted) context.go(_from);
       } else {
-        final res = await _sb.auth.signUp(email: email, password: pass);
-        if (res.session != null) {
-          if (mounted) context.go(_from);
-        } else {
+        final res = await _sb.auth.signUp(
+          email: email,
+          password: pass,
+          emailRedirectTo: _redirectUrl,
+        );
+        if (res.session == null && mounted) {
           setState(
             () => _info = 'Compte créé. Vérifiez votre email pour confirmer.',
           );
@@ -81,12 +108,9 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
 
   Future<void> _google() async {
     await _run(() async {
-      final redirect = kIsWeb
-          ? '${Uri.base.origin}$_baseHref'
-          : 'com.sona.ai://login-callback';
       await _sb.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: redirect,
+        redirectTo: _redirectUrl,
         authScreenLaunchMode: LaunchMode.externalApplication,
       );
     });
