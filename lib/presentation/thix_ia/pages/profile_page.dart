@@ -1,7 +1,7 @@
 // SONA S.I — Mon profil (thème « Iris » équilibré).
-// Déconnexion, suppression de compte (avec confirmation), édition du profil,
-// changement d'avatar, langue, sécurité, à propos.
-import 'dart:io';
+// Déconnexion, suppression de compte, édition, avatar, langue, sécurité, à propos,
+// et EXPORT COMPLET des données personnelles (RGPD).
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -35,8 +36,7 @@ abstract final class _Iris {
 TextStyle _ts(double s, {Color c = _Iris.ink, FontWeight w = FontWeight.w400, double? h, double? ls}) =>
     TextStyle(fontSize: s, color: c, fontWeight: w, height: h, letterSpacing: ls);
 
-// ── Langue (partagée avec l'accueil via ValueNotifier) ───────────────────
-/// Synchronisation possible : partager cette variable avec sona_home_page.
+// ── Langue ───────────────────────────────────────────────────────────────
 final _langNotifier = ValueNotifier<String?>(null);
 
 String _langCode(BuildContext c) =>
@@ -110,7 +110,6 @@ class ProfilePage extends ConsumerStatefulWidget {
 class _ProfilePageState extends ConsumerState<ProfilePage> {
   bool _busy = false;
 
-  // ── Utilitaires ────────────────────────────────────────────────────────
   String? get _email => Supabase.instance.client.auth.currentUser?.email;
 
   void _toast(String msg, {bool error = false}) {
@@ -137,6 +136,232 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  // ── EXPORT COMPLET DES DONNÉES (RGPD) ─────────────────────────────────
+  Future<void> _exportMyData() async {
+    await _run(() async {
+      final sb = Supabase.instance.client;
+      final user = sb.auth.currentUser!;
+      final uid = user.id;
+
+      final errors = <String>[];
+      final data = <String, dynamic>{};
+
+      // Safe fetch avec capture d'erreur
+      Future<List<Map<String, dynamic>>> safe(
+        String label,
+        Future<dynamic> Function() fn,
+      ) async {
+        try {
+          final res = await fn();
+          if (res is List) {
+            return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          }
+          if (res is Map) return [Map<String, dynamic>.from(res)];
+          return [];
+        } catch (e) {
+          errors.add('$label: $e');
+          return [];
+        }
+      }
+
+      // ── 1. Profil ──
+      try {
+        final p = await sb.from('profiles').select().eq('id', uid).maybeSingle();
+        data['profile'] = p == null ? null : Map<String, dynamic>.from(p);
+      } catch (e) {
+        errors.add('profiles: $e');
+        data['profile'] = null;
+      }
+
+      // ── 2. Projets ──
+      final projects = await safe('thix_projects',
+        () => sb.from('thix_projects').select().eq('owner_id', uid));
+      data['thix_projects'] = projects;
+
+      // Codes projets pour filtrer les tables liées
+      final codes = <String>{};
+      for (final p in projects) {
+        for (final k in ['code', 'project_code']) {
+          final v = p[k]?.toString();
+          if (v != null && v.isNotEmpty) codes.add(v);
+        }
+      }
+      final codesArr = codes.toList();
+
+      Future<List<Map<String, dynamic>>> byProject(String table) async {
+        if (codesArr.isEmpty) return [];
+        return safe(table,
+          () => sb.from(table).select().inFilter('project_code', codesArr));
+      }
+
+      Future<List<Map<String, dynamic>>> byUser(String table) =>
+          safe(table, () => sb.from(table).select().eq('user_id', uid));
+
+      Future<List<Map<String, dynamic>>> byOwnerUid(String table) =>
+          safe(table, () => sb.from(table).select().eq('owner_uid', uid));
+
+      // ── 3. Analyses + Business Plan ──
+      data['thix_analyses'] = await byProject('thix_analyses');
+      data['thix_analysis_sources'] = await byProject('thix_analysis_sources');
+      data['thix_bp_config'] = await byProject('thix_bp_config');
+      data['thix_bp_documents'] = await byProject('thix_bp_documents');
+
+      // ── 4. IA sessions + messages ──
+      final iaSessions = await byProject('thix_ia_sessions');
+      data['thix_ia_sessions'] = iaSessions;
+      final sessionIds = iaSessions
+          .map((s) => s['id']?.toString() ?? '')
+          .where((s) => s.isNotEmpty)
+          .toList();
+      if (sessionIds.isNotEmpty) {
+        data['thix_ia_messages'] = await safe('thix_ia_messages',
+          () => sb.from('thix_ia_messages').select().inFilter('session_id', sessionIds));
+      } else {
+        data['thix_ia_messages'] = await byProject('thix_ia_messages');
+      }
+
+      // ── 5. Chat ──
+      final chats = await byProject('thix_chat_chats');
+      data['thix_chat_chats'] = chats;
+      final chatIds = chats
+          .map((c) => c['id']?.toString() ?? '')
+          .where((c) => c.isNotEmpty)
+          .toList();
+      if (chatIds.isNotEmpty) {
+        data['thix_chat_messages'] = await safe('thix_chat_messages',
+          () => sb.from('thix_chat_messages').select().inFilter('chat_id', chatIds));
+        data['thix_chat_participants'] = await safe('thix_chat_participants',
+          () => sb.from('thix_chat_participants').select().inFilter('chat_id', chatIds));
+        data['thix_chat_reactions'] = await safe('thix_chat_reactions',
+          () => sb.from('thix_chat_reactions').select().inFilter('chat_id', chatIds));
+        data['thix_chat_reads'] = await safe('thix_chat_reads',
+          () => sb.from('thix_chat_reads').select().inFilter('chat_id', chatIds));
+        data['thix_chat_deletions'] = await safe('thix_chat_deletions',
+          () => sb.from('thix_chat_deletions').select().inFilter('chat_id', chatIds));
+      } else {
+        data['thix_chat_messages'] = [];
+        data['thix_chat_participants'] = [];
+        data['thix_chat_reactions'] = [];
+        data['thix_chat_reads'] = [];
+        data['thix_chat_deletions'] = [];
+      }
+
+      // ── 6. Documents ──
+      data['thix_documents'] = await byProject('thix_documents');
+      data['thix_document_chunks'] = await byProject('thix_document_chunks');
+
+      // ── 7. Mémoire projet ──
+      data['thix_project_memories'] = await byProject('thix_project_memories');
+      data['thix_project_facts'] = await byProject('thix_project_facts');
+      data['thix_project_questions'] = await byProject('thix_project_questions');
+      data['thix_insights'] = await byProject('thix_insights');
+
+      // ── 8. Exécution (toutes les tables thix_execution_*) ──
+      const execTables = [
+        'thix_execution_budget',
+        'thix_execution_compliance',
+        'thix_execution_experiments',
+        'thix_execution_finances',
+        'thix_execution_goals',
+        'thix_execution_investors',
+        'thix_execution_kpi_snapshots',
+        'thix_execution_market_signals',
+        'thix_execution_pipeline',
+        'thix_execution_projects',
+        'thix_execution_reports',
+        'thix_execution_risks',
+        'thix_execution_roadmap',
+        'thix_execution_snapshots',
+        'thix_execution_suppliers',
+        'thix_execution_tasks',
+        'thix_execution_team',
+      ];
+      for (final t in execTables) {
+        data[t] = await byProject(t);
+      }
+
+      // ── 9. Portfolio (businesses + tables liées) ──
+      final businesses = await byOwnerUid('businesses');
+      data['businesses'] = businesses;
+      final businessIds = businesses
+          .map((b) => b['id']?.toString() ?? '')
+          .where((b) => b.isNotEmpty)
+          .toList();
+      if (businessIds.isNotEmpty) {
+        data['business_extras'] = await safe('business_extras',
+          () => sb.from('business_extras').select().inFilter('business_id', businessIds));
+        data['business_sections'] = await safe('business_sections',
+          () => sb.from('business_sections').select().inFilter('business_id', businessIds));
+        data['business_stats'] = await safe('business_stats',
+          () => sb.from('business_stats').select().inFilter('business_id', businessIds));
+        data['business_themes'] = await safe('business_themes',
+          () => sb.from('business_themes').select().inFilter('business_id', businessIds));
+      } else {
+        data['business_extras'] = [];
+        data['business_sections'] = [];
+        data['business_stats'] = [];
+        data['business_themes'] = [];
+      }
+
+      // ── 10. Finance personnelle ──
+      data['thix_wallets'] = await byUser('thix_wallets');
+      data['thix_transactions'] = await byUser('thix_transactions');
+      data['thix_savings'] = await byUser('thix_savings');
+      data['thix_loans'] = await byUser('thix_loans');
+      data['thix_investors'] = await byUser('thix_investors');
+      data['thix_investments'] = await byUser('thix_investments');
+
+      // ── 11. Test Lab (optionnel) ──
+      try {
+        final t = await sb.from('test_lab_tester_profiles').select().eq('user_id', uid).maybeSingle();
+        data['test_lab_tester_profiles'] = t == null ? null : Map<String, dynamic>.from(t);
+      } catch (_) {}
+      try {
+        final o = await sb.from('test_lab_organizer_profiles').select().eq('user_id', uid).maybeSingle();
+        data['test_lab_organizer_profiles'] = o == null ? null : Map<String, dynamic>.from(o);
+      } catch (_) {}
+
+      // ── Summary (nb lignes par table) ──
+      final summary = <String, int>{};
+      data.forEach((k, v) {
+        if (v is List) {
+          summary[k] = v.length;
+        } else if (v != null) {
+          summary[k] = 1;
+        } else {
+          summary[k] = 0;
+        }
+      });
+
+      final payload = <String, dynamic>{
+        'export_meta': {
+          'exported_at': DateTime.now().toIso8601String(),
+          'exported_by': 'SONA S.I',
+          'format_version': '1.0',
+        },
+        'account': {
+          'user_id': uid,
+          'email': user.email,
+          'created_at': user.createdAt,
+          'metadata': user.userMetadata,
+        },
+        'summary': summary,
+        'data': data,
+        if (errors.isNotEmpty) 'errors': errors,
+      };
+
+      final json = const JsonEncoder.withIndent('  ').convert(payload);
+      final bytes = utf8.encode(json);
+      final fileName = 'sona_export_${DateTime.now().millisecondsSinceEpoch}.json';
+
+      await Share.shareXFiles(
+        [XFile.fromData(bytes, mimeType: 'application/json', name: fileName)],
+        subject: 'SONA S.I — Export de mes données',
+        text: 'Export complet des données personnelles SONA S.I.',
+      );
+    }, success: _t(context, 'Export prêt', 'Export ready', 'Hamisha tayari'));
   }
 
   // ── Déconnexion ────────────────────────────────────────────────────────
@@ -170,16 +395,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     await _run(() async {
       await Supabase.instance.client.auth.signOut();
     }, success: _t(context, 'Déconnecté', 'Signed out', 'Umetoka'));
-    if (mounted) {
-      // Le listener auth de l'app redirige normalement vers /login.
-      // Sinon, décommenter la ligne suivante avec la route réelle :
-      // context.go('/login');
-    }
   }
 
   // ── Suppression du compte ──────────────────────────────────────────────
   Future<void> _deleteAccount() async {
-    // 1ère confirmation (avertissement fort)
     final step1 = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -224,18 +443,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     );
     if (step1 != true || !mounted) return;
 
-    // 2ème confirmation (taper "SUPPRIMER")
     final word = _t(context, 'SUPPRIMER', 'DELETE', 'FUTA');
     final confirm = await _askTypedConfirmation(word);
     if (confirm != true || !mounted) return;
 
     await _run(() async {
-      // RPC serveur à créer : delete_my_account() qui supprime auth.users
-      // + cascades profiles / projects / analyses / docs / test lab.
       try {
         await Supabase.instance.client.rpc('delete_my_account');
       } catch (_) {
-        // Fallback : si RPC non disponible, on informe l'utilisateur
         throw StateError(
             _t(context, 'Suppression indisponible. Contactez le support.',
                 'Deletion unavailable. Please contact support.',
@@ -310,7 +525,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }, success: _t(context, 'Email de réinitialisation envoyé', 'Reset email sent', 'Barua imetumwa'));
   }
 
-  // ── Édition du profil (bottom sheet) ───────────────────────────────────
+  // ── Édition du profil ──────────────────────────────────────────────────
   Future<void> _editProfile(Map<String, dynamic> current) async {
     final name = TextEditingController(text: current['display_name']?.toString() ?? '');
     final occ = TextEditingController(text: current['occupation']?.toString() ?? '');
@@ -662,7 +877,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       _ => 'English',
                     },
                     onTap: () {
-                      // Ouvre le sélecteur existant (via menu popup)
                       showModalBottomSheet<void>(
                         context: context,
                         backgroundColor: Colors.white,
@@ -726,10 +940,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               ),
               const SizedBox(height: 12),
 
-              // ── Compte (danger zone) ──────────────────────────────
+              // ── Compte (danger zone + export) ─────────────────────
               _sectionTitle(_t(context, 'Compte', 'Account', 'Akaunti'), color: _Iris.coral),
               _Glass(
                 child: Column(children: [
+                  _actionRow(
+                    icon: Icons.download_outlined,
+                    color: _Iris.iris,
+                    title: _t(context, 'Exporter mes données', 'Export my data', 'Hamisha data yangu'),
+                    sub: _t(context, 'Fichier JSON contenant toutes vos données', 'JSON file containing all your data', 'Faili la JSON lenye data yako yote'),
+                    onTap: _busy ? null : _exportMyData,
+                  ),
+                  _divider(),
                   _actionRow(
                     icon: Icons.logout_rounded,
                     color: _Iris.amber,
@@ -765,16 +987,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     icon: Icons.description_outlined,
                     color: _Iris.soft,
                     title: _t(context, 'Conditions d’utilisation', 'Terms of service', 'Masharti ya matumizi'),
-                    sub: 'sona-ai.app/terms',
-                    onTap: () => _open('https://sona-ai.app/terms'),
+                    sub: 'www.thixid.com/sona-conditions-dutilisation',
+                    onTap: () => _open('https://www.thixid.com/sona-conditions-dutilisation'),
                   ),
                   _divider(),
                   _actionRow(
                     icon: Icons.privacy_tip_outlined,
                     color: _Iris.soft,
                     title: _t(context, 'Confidentialité', 'Privacy policy', 'Sera ya faragha'),
-                    sub: 'sona-ai.app/privacy',
-                    onTap: () => _open('https://sona-ai.app/privacy'),
+                    sub: 'www.thixid.com/politique-de-confidentialité',
+                    onTap: () => _open('https://www.thixid.com/politique-de-confidentialit%C3%A9'),
                   ),
                 ]),
               ),
