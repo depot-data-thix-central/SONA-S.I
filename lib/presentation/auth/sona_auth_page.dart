@@ -5,12 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 enum AuthMode { signIn, signUp }
 
 const _baseHref = String.fromEnvironment('BASE_HREF', defaultValue: '/');
 const _pagesUrl = 'https://depot-data-thix-central.github.io/SONA-S.I/';
 const _mobileCallback = 'com.sona.ai://login-callback';
+
+const _termsUrl = 'https://www.thixid.com/sona-conditions-dutilisation';
+const _privacyUrl = 'https://www.thixid.com/politique-de-confidentialit%C3%A9';
 
 const _iris = Color(0xFF6C4CF1);
 const _ink = Color(0xFF221B35);
@@ -48,6 +52,8 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
   bool _verifying = false;
   bool _loading = false;
   bool _obscure = true;
+  bool _acceptTerms = false;
+  bool _acceptPrivacy = false;
   String? _error;
   String? _info;
 
@@ -122,6 +128,15 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
     return false;
   }
 
+  Future<void> _openLegal(String url) async {
+    final uri = Uri.parse(url);
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Impossible d’ouvrir le lien.');
+    }
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     if (_loading || _secondsLeft(_lockedUntil) > 0 || _looksAutomated()) return;
     setState(() {
@@ -164,10 +179,15 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
       setState(() => _error = 'Saisissez un email valide et votre mot de passe.');
       return;
     }
-    if (_mode == AuthMode.signUp &&
-        (pass.length < 10 || !RegExp(r'[A-Za-z]').hasMatch(pass) || !RegExp(r'\d').hasMatch(pass))) {
-      setState(() => _error = 'Mot de passe : 10 caractères minimum, avec lettres et chiffres.');
-      return;
+    if (_mode == AuthMode.signUp) {
+      if (!_acceptTerms || !_acceptPrivacy) {
+        setState(() => _error = 'Vous devez accepter les conditions d’utilisation et la politique de confidentialité.');
+        return;
+      }
+      if (pass.length < 10 || !RegExp(r'[A-Za-z]').hasMatch(pass) || !RegExp(r'\d').hasMatch(pass)) {
+        setState(() => _error = 'Mot de passe : 10 caractères minimum, avec lettres et chiffres.');
+        return;
+      }
     }
     await _run(() async {
       if (_mode == AuthMode.signIn) {
@@ -234,6 +254,53 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
   Widget _message(String text, Color color) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: color, fontSize: 12.5)),
+      );
+
+  Widget _legalRow({
+    required bool value,
+    required ValueChanged<bool?> onChanged,
+    required String prefix,
+    required String linkLabel,
+    required String url,
+  }) =>
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 30,
+            height: 30,
+            child: Checkbox(
+              value: value,
+              onChanged: onChanged,
+              activeColor: _iris,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(prefix, style: const TextStyle(fontSize: 12.2, color: _ink)),
+                  GestureDetector(
+                    onTap: () => _openLegal(url),
+                    child: Text(
+                      linkLabel,
+                      style: const TextStyle(
+                        fontSize: 12.2,
+                        color: _iris,
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       );
 
   @override
@@ -312,6 +379,24 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
                       ),
                       onSubmitted: (_) => _submit(),
                     ),
+                    if (!signIn) ...[
+                      const SizedBox(height: 14),
+                      _legalRow(
+                        value: _acceptTerms,
+                        onChanged: (v) => setState(() => _acceptTerms = v ?? false),
+                        prefix: 'J’accepte les ',
+                        linkLabel: 'Conditions d’utilisation',
+                        url: _termsUrl,
+                      ),
+                      const SizedBox(height: 6),
+                      _legalRow(
+                        value: _acceptPrivacy,
+                        onChanged: (v) => setState(() => _acceptPrivacy = v ?? false),
+                        prefix: 'J’ai lu et j’accepte la ',
+                        linkLabel: 'Politique de confidentialité',
+                        url: _privacyUrl,
+                      ),
+                    ],
                   ],
                   if (locked > 0)
                     _message('Trop d’essais. Réessayez dans $locked s.', const Color(0xFFD64545))
@@ -320,10 +405,18 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
                   if (_info != null) _message(_info!, const Color(0xFF0B8A71)),
                   const SizedBox(height: 18),
                   FilledButton(
-                    onPressed: blocked ? null : (_verifying ? _verify : _submit),
+                    onPressed: blocked
+                        ? null
+                        : (!signIn && !_verifying && (!_acceptTerms || !_acceptPrivacy))
+                            ? () {
+                                setState(() => _error = 'Vous devez accepter les conditions d’utilisation et la politique de confidentialité.');
+                              }
+                            : (_verifying ? _verify : _submit),
                     style: FilledButton.styleFrom(
                       backgroundColor: _iris,
                       foregroundColor: Colors.white,
+                      disabledBackgroundColor: _iris.withValues(alpha: 0.45),
+                      disabledForegroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
