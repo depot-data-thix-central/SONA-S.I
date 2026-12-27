@@ -609,7 +609,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
       builder: (ctx) => AlertDialog(
         title: const Row(children: [Icon(Icons.auto_awesome, color: SonaDesign.iris), SizedBox(width: 8), Expanded(child: Text('Génération IA'))]),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Décris l'objectif que tu souhaites atteindre. SONA IA générera une liste de tâches pour ton projet.'),
+          const Text("Décris l'objectif que tu souhaites atteindre. SONA IA générera une liste de tâches pour ton projet."),
           const SizedBox(height: 14),
           TextField(controller: ctrl, autofocus: true, maxLines: 3, decoration: const InputDecoration(labelText: 'Objectif du projet', hintText: 'Ex : Lancer mon application en 60 jours', border: OutlineInputBorder())),
         ]),
