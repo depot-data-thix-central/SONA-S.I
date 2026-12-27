@@ -716,6 +716,8 @@ class _TeamPageState extends ConsumerState<TeamPage> {
 // ═══════════════════════════════════════════════════════════════
 // WIDGETS
 // ═══════════════════════════════════════════════════════════════
+const Color _teamPrimary = Color(0xFF172B5C);
+
 class _RatingSlider extends StatelessWidget {
   const _RatingSlider({required this.label, required this.value, required this.setS});
   final String label;
@@ -725,7 +727,7 @@ class _RatingSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text('$label : ${value[0]}/5', style: const TextStyle(fontWeight: FontWeight.w600)),
-    Slider(value: value[0].toDouble(), min: 1, max: 5, divisions: 4, activeColor: _primary, onChanged: (v) => setS(() => value[0] = v.round())),
+    Slider(value: value[0].toDouble(), min: 1, max: 5, divisions: 4, activeColor: _teamPrimary, onChanged: (v) => setS(() => value[0] = v.round())),
   ]);
 }
 
@@ -735,7 +737,7 @@ class _TimelineItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 6), decoration: BoxDecoration(color: _primary, shape: BoxShape.circle)),
+    Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 6), decoration: BoxDecoration(color: _teamPrimary, shape: BoxShape.circle)),
     const SizedBox(width: 10),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(task.title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -775,7 +777,7 @@ class _SkillsMatrix extends StatelessWidget {
             DataCell(Text(m['name']?.toString() ?? '')),
             ...allSkills.take(5).map((sName) {
               final skill = skills.where((s) => s.name == sName).firstOrNull;
-              return DataCell(Text(skill?.level.toString() ?? '—', style: TextStyle(color: skill != null ? _primary : Colors.grey)));
+              return DataCell(Text(skill?.level.toString() ?? '—', style: TextStyle(color: skill != null ? _teamPrimary : Colors.grey)));
             }),
           ]);
         }).toList())),

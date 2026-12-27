@@ -452,6 +452,25 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
   // ═══════════════════════════════════════════════════════════════
   // EXPORT PDF
   // ═══════════════════════════════════════════════════════════════
+  void _showFlashReport(dynamic report) {
+    if (!mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Flash Report', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const SizedBox(height: 10),
+            Text(report?.toString() ?? 'Aucun rapport disponible.'),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _exportPdf({
     required int? score,
     required double treasury,
@@ -683,7 +702,7 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
         children: [
           Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (x.failed) Text("Certaines données n'ont pas pu être chargées. Tirez pour réessayer.", style: _ts(11.5, c: _C.coral)),
-            if (tasksAsync.hasError || goalsAsync.hasError || risksAsync.hasError) Text('Tâches, objectifs ou risques indisponibles : score et priorités incomplets.', style: _ts(11.5, c: _C.coral)),
+            if (x.failed) Text('Tâches, objectifs ou risques indisponibles : score et priorités incomplets.', style: _ts(11.5, c: _C.coral)),
             _score(score, () => _showFlashReport(flashReport), () => _exportPdf(score: score, treasury: treasury, burn: burn, runway: runway, mrr: mrr, tasks: tasks, goals: goals, risks: risks)),
             const SizedBox(height: 12),
             if (alerts.isNotEmpty) ...[
@@ -1001,6 +1020,11 @@ class _ActivityHeatmap extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════
 // GRAPHIQUES (fl_chart)
 // ═══════════════════════════════════════════════════════════════
+Widget _emptyWidget(String text) => Padding(
+  padding: const EdgeInsets.all(8),
+  child: Text(text, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+);
+
 class _TasksPieChart extends StatelessWidget {
   const _TasksPieChart({required this.tasks});
   final List<dynamic> tasks;
@@ -1012,7 +1036,7 @@ class _TasksPieChart extends StatelessWidget {
     final done = tasks.where((t) => t.status == 'done').length;
     final blocked = tasks.where((t) => t.status == 'blocked').length;
 
-    if (tasks.isEmpty) return _empty('Aucune tâche à afficher');
+    if (tasks.isEmpty) return _emptyWidget('Aucune tâche à afficher');
 
     return SizedBox(
       height: 200,
@@ -1038,7 +1062,7 @@ class _RisksTrendChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (risks.isEmpty) return _empty('Aucun risque à afficher');
+    if (risks.isEmpty) return _emptyWidget('Aucun risque à afficher');
 
     final open = risks.where((r) => r.status != 'closed').length;
     final closed = risks.where((r) => r.status == 'closed').length;
@@ -1072,7 +1096,7 @@ class _GoalsProgressChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (goals.isEmpty) return _empty('Aucun objectif à afficher');
+    if (goals.isEmpty) return _emptyWidget('Aucun objectif à afficher');
 
     return Column(
       children: goals.take(5).map((g) => Padding(
@@ -1114,7 +1138,7 @@ class _CashFlowProjection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (treasury <= 0 || burn <= 0) return _empty('Renseignez trésorerie et burn pour voir les projections');
+    if (treasury <= 0 || burn <= 0) return _emptyWidget('Renseignez trésorerie et burn pour voir les projections');
 
     final projections = List.generate(12, (i) => math.max(0, treasury - burn * (i + 1)));
 
@@ -1160,7 +1184,7 @@ class _RunwayScenarios extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (treasury <= 0 || burn <= 0) return _empty('Renseignez trésorerie et burn pour voir les scénarios');
+    if (treasury <= 0 || burn <= 0) return _emptyWidget('Renseignez trésorerie et burn pour voir les scénarios');
 
     final scenarios = [
       _Scenario(name: 'Pessimiste', runway: treasury / (burn * 1.2), probability: 0.3),
