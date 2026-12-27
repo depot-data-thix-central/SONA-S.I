@@ -59,11 +59,11 @@ GtmTaxPreset gtmTaxPresetFor(String? code) {
 }
 
 class GtmTaxLineDetail {
-  final String label;
+  final String name;
   final double rate;
   final double amount;
   const GtmTaxLineDetail({
-    required this.label,
+    required this.name,
     required this.rate,
     required this.amount,
   });
@@ -71,28 +71,33 @@ class GtmTaxLineDetail {
 
 class GtmTaxSettings {
   final String shopId;
+  final bool enabled;
   final String countryCode;
   final String taxName;
-  final double defaultRate;
+  final double taxRate;
   final String taxNumber;
   final bool taxIncluded;
-  final List<GtmExtraTax> extras;
+  final String exemptionReason;
+  final List<GtmExtraTax> extraTaxes;
 
   const GtmTaxSettings({
     required this.shopId,
+    this.enabled = true,
     this.countryCode = 'CD',
     this.taxName = 'TVA',
-    this.defaultRate = 16.0,
+    this.taxRate = 16.0,
     this.taxNumber = '',
     this.taxIncluded = false,
-    this.extras = const [],
+    this.exemptionReason = '',
+    this.extraTaxes = const [],
   });
 
   bool get pricesIncludeTax => taxIncluded;
 
   (double, double, double) computeBreakdown(double amount) {
-    final totalRate = (defaultRate +
-            extras.fold<double>(0, (sum, e) => sum + e.rate)) /
+    if (!enabled) return (amount, 0.0, amount);
+    final totalRate = (taxRate +
+            extraTaxes.fold<double>(0, (sum, e) => sum + e.rate)) /
         100.0;
     if (taxIncluded) {
       final ht = totalRate > 0 ? amount / (1.0 + totalRate) : amount;
@@ -105,16 +110,17 @@ class GtmTaxSettings {
   }
 
   List<GtmTaxLineDetail> computeDetailedTaxes(double amount) {
+    if (!enabled) return const [];
     final details = <GtmTaxLineDetail>[
       GtmTaxLineDetail(
-        label: taxName,
-        rate: defaultRate,
-        amount: amount * (defaultRate / 100.0),
+        name: taxName,
+        rate: taxRate,
+        amount: amount * (taxRate / 100.0),
       ),
     ];
-    for (final e in extras) {
+    for (final e in extraTaxes) {
       details.add(GtmTaxLineDetail(
-        label: e.name,
+        name: e.name,
         rate: e.rate,
         amount: amount * (e.rate / 100.0),
       ));
@@ -123,20 +129,24 @@ class GtmTaxSettings {
   }
 
   GtmTaxSettings copyWith({
+    bool? enabled,
     String? countryCode,
     String? taxName,
-    double? defaultRate,
+    double? taxRate,
     String? taxNumber,
     bool? taxIncluded,
-    List<GtmExtraTax>? extras,
+    String? exemptionReason,
+    List<GtmExtraTax>? extraTaxes,
   }) =>
       GtmTaxSettings(
         shopId: shopId,
+        enabled: enabled ?? this.enabled,
         countryCode: countryCode ?? this.countryCode,
         taxName: taxName ?? this.taxName,
-        defaultRate: defaultRate ?? this.defaultRate,
+        taxRate: taxRate ?? this.taxRate,
         taxNumber: taxNumber ?? this.taxNumber,
         taxIncluded: taxIncluded ?? this.taxIncluded,
-        extras: extras ?? this.extras,
+        exemptionReason: exemptionReason ?? this.exemptionReason,
+        extraTaxes: extraTaxes ?? this.extraTaxes,
       );
 }
