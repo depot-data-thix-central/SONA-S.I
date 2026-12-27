@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../pages/chat_page.dart' show SonaDesign;
+
+export '../pages/chat_page.dart' show SonaDesign;
 
 TextStyle irisTs(double size, {FontWeight w = FontWeight.w600, Color? color}) {
   return TextStyle(fontSize: size, fontWeight: w, color: color);

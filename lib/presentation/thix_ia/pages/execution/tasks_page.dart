@@ -246,8 +246,8 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
             tooltip: 'Prochaine action IA',
             onPressed: _loadingAi ? null : _showNextAction,
             icon: _loadingAi
-                ? const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: SonaDesign.iris))
-                : const Icon(Icons.auto_awesome, color: SonaDesign.iris),
+                ? SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2, color: SonaDesign.iris))
+                : Icon(Icons.auto_awesome, color: SonaDesign.iris),
           ),
           IconButton(tooltip: 'Actualiser', onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
           IconButton(
@@ -276,7 +276,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
         ),
       ),
       body: tasksAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: SonaDesign.iris)),
+        loading: () => Center(child: CircularProgressIndicator(color: SonaDesign.iris)),
         error: (e, _) => _ErrorView(error: e.toString(), onRetry: _refresh),
         data: (tasks) => _buildContent(tasks),
       ),
@@ -397,7 +397,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
           Row(children: [
             Text('Progression globale', style: TextStyle(color: Colors.grey.shade700, fontSize: 11, fontWeight: FontWeight.w600)),
             const Spacer(),
-            Text('$progress%', style: const TextStyle(color: SonaDesign.iris, fontWeight: FontWeight.w800, fontSize: 12)),
+            Text('$progress%', style: TextStyle(color: SonaDesign.iris, fontWeight: FontWeight.w800, fontSize: 12)),
           ]),
           const SizedBox(height: 6),
           ClipRRect(
@@ -470,7 +470,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
           child: ActionChip(
             label: Text(f['name']),
             onPressed: () => _applyFilter(f),
-            onLongPress: () async {
+//             onLongPress: () async {
               final ok = await _confirm('Supprimer le filtre « ${f['name']} » ?');
               if (ok && mounted) {
                 setState(() => _savedFilters.removeAt(i - 1));
@@ -502,7 +502,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
       ),
       TextButton.icon(
         onPressed: () => _bulkDelete(allTasks),
-        icon: const Icon(Icons.delete_outline, size: 16, color: SonaDesign.coral),
+        icon: Icon(Icons.delete_outline, size: 16, color: SonaDesign.coral),
         label: Text('Supprimer', style: TextStyle(color: SonaDesign.coral)),
       ),
     ]),
@@ -607,7 +607,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
     final objective = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(children: [Icon(Icons.auto_awesome, color: SonaDesign.iris), SizedBox(width: 8), Expanded(child: Text('Génération IA'))]),
+        title: Row(children: [Icon(Icons.auto_awesome, color: SonaDesign.iris), SizedBox(width: 8), Expanded(child: Text('Génération IA'))]),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text("Décris l'objectif que tu souhaites atteindre. SONA IA générera une liste de tâches pour ton projet."),
           const SizedBox(height: 14),
@@ -645,7 +645,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
       showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Row(children: [Icon(Icons.auto_awesome, color: SonaDesign.orchid), SizedBox(width: 8), Expanded(child: Text('Recommandation SONA IA'))]),
+          title: Row(children: [Icon(Icons.auto_awesome, color: SonaDesign.orchid), SizedBox(width: 8), Expanded(child: Text('Recommandation SONA IA'))]),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             if (reason.isNotEmpty) ...[const SizedBox(height: 10), Text(reason, style: TextStyle(color: Colors.grey.shade700))],
@@ -683,20 +683,20 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   const Text('Filtrer les tâches', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 18),
-                  const _FormLabel('Catégorie'),
+                  _FormLabel('Catégorie'),
                   Wrap(spacing: 7, children: [
                     _filterChip('Toutes', _filterCategory == null, () { setState(() => _filterCategory = null); setModal(() {}); }),
                     ..._kCategories.map((c) => _filterChip(c, _filterCategory == c, () { setState(() => _filterCategory = c); setModal(() {}); })),
                   ]),
                   const SizedBox(height: 16),
-                  const _FormLabel('Priorité'),
+                  _FormLabel('Priorité'),
                   Wrap(spacing: 7, children: [
                     _filterChip('Toutes', _filterPriority == null, () { setState(() => _filterPriority = null); setModal(() {}); }),
                     ..._kPriorities.map((p) => _filterChip(p.toUpperCase(), _filterPriority == p, () { setState(() => _filterPriority = p); setModal(() {}); })),
                   ]),
                   if (assignees.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    const _FormLabel('Responsable'),
+                    _FormLabel('Responsable'),
                     Wrap(spacing: 7, children: [
                       _filterChip('Tous', _filterAssignee == null, () { setState(() => _filterAssignee = null); setModal(() {}); }),
                       ...assignees.map((n) => _filterChip(n, _filterAssignee == n, () { setState(() => _filterAssignee = n); setModal(() {}); })),
@@ -802,7 +802,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const _FormLabel('Catégorie'),
+                    _FormLabel('Catégorie'),
                     DropdownButtonFormField<String>(
                       value: category,
                       isExpanded: true,
@@ -813,7 +813,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
                   ])),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const _FormLabel('Priorité'),
+                    _FormLabel('Priorité'),
                     DropdownButtonFormField<String>(
                       value: priority,
                       isExpanded: true,
@@ -824,7 +824,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
                   ])),
                 ]),
                 const SizedBox(height: 14),
-                const _FormLabel('Statut'),
+                _FormLabel('Statut'),
                 DropdownButtonFormField<String>(
                   value: status,
                   decoration: _input('Statut'),
@@ -832,12 +832,12 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
                   onChanged: (v) { if (v != null) setModal(() => status = v); },
                 ),
                 const SizedBox(height: 14),
-                const _FormLabel('Responsable'),
+                _FormLabel('Responsable'),
                 TextField(controller: assigneeNameCtrl, decoration: _input('Nom du responsable', Icons.person_outline)),
                 const SizedBox(height: 9),
                 TextField(controller: assigneeIdCtrl, decoration: _input('Identifiant utilisateur (facultatif)', Icons.badge_outlined)),
                 const SizedBox(height: 14),
-                const _FormLabel('Planification'),
+                _FormLabel('Planification'),
                 Row(children: [
                   Expanded(child: _DateSelector('Début', startDate, () async {
                     final picked = await _pickDate(ctx, startDate);
@@ -850,11 +850,11 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
                   }, dueDate == null ? null : () => setModal(() => dueDate = null))),
                 ]),
                 const SizedBox(height: 14),
-                const _FormLabel('Temps estimé'),
+                _FormLabel('Temps estimé'),
                 TextField(controller: hoursCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: _input('Ex : 8 heures', Icons.schedule)),
                 const SizedBox(height: 14),
                 Row(children: [
-                  const Expanded(child: _FormLabel('Dépendances')),
+                  Expanded(child: _FormLabel('Dépendances')),
                   TextButton.icon(
                     onPressed: () async {
                       final selected = await _selectDependencies(ctx, allTasks, dependencies, existing?.id);
@@ -1195,11 +1195,11 @@ class _BurndownChart extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.trending_down, size: 15, color: SonaDesign.iris),
+            Icon(Icons.trending_down, size: 15, color: SonaDesign.iris),
             const SizedBox(width: 5),
             Text('Burndown (30 jours)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
             const Spacer(),
-            Text('$totalDone tâches terminées', style: const TextStyle(fontSize: 10, color: SonaDesign.mint, fontWeight: FontWeight.w700)),
+            Text('$totalDone tâches terminées', style: TextStyle(fontSize: 10, color: SonaDesign.mint, fontWeight: FontWeight.w700)),
           ],
         ),
         const SizedBox(height: 8),
@@ -1285,7 +1285,7 @@ class _WorkloadChart extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.people_outline, size: 15, color: SonaDesign.orchid),
+            Icon(Icons.people_outline, size: 15, color: SonaDesign.orchid),
             const SizedBox(width: 5),
             Text('Charge de travail', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
           ],
@@ -1496,7 +1496,7 @@ class _SubtaskEditorState extends State<_SubtaskEditor> {
             ),
             const SizedBox(width: 8),
             IconButton(
-              icon: const Icon(Icons.add_circle, color: SonaDesign.iris),
+              icon: Icon(Icons.add_circle, color: SonaDesign.iris),
               onPressed: _add,
             ),
           ],
@@ -1799,6 +1799,114 @@ class _MiniChip extends StatelessWidget {
         label,
         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg),
       ),
+    );
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  final String error;
+  final VoidCallback onRetry;
+  const _ErrorView({required this.error, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, color: SonaDesign.coral, size: 36),
+            const SizedBox(height: 10),
+            Text(error, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Réessayer'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _KpiCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  const _KpiCard(this.label, this.value, this.icon, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(height: 4),
+          Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color)),
+          Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+        ],
+      ),
+    );
+  }
+}
+
+class _PriorityBadge extends StatelessWidget {
+  final String priority;
+  const _PriorityBadge({required this.priority});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _priorityColor(priority);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: c.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        priority.toUpperCase(),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: c),
+      ),
+    );
+  }
+}
+
+class _FormLabel extends StatelessWidget {
+  final String text;
+  _FormLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+class _DateSelector extends StatelessWidget {
+  final String label;
+  final DateTime? value;
+  final VoidCallback onTap;
+  const _DateSelector(this.label, this.value, this.onTap);
+
+  @override
+  Widget build(BuildContext context) {
+    final text = value == null ? 'Choisir' : DateFormat('dd/MM/yyyy').format(value!);
+    return OutlinedButton(
+      onPressed: onTap,
+      child: Text('$label : $text', overflow: TextOverflow.ellipsis),
     );
   }
 }
