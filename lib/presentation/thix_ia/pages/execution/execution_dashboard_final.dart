@@ -481,7 +481,7 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(widget.projectName, style: pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
-          pw.Text('Page ${ctx.pageNumber} / ${ctx.pageCount}', style: pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+          pw.Text('Page ${ctx.pageNumber}', style: pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
         ],
       ),
       build: (ctx) => [
@@ -1124,7 +1124,7 @@ class _CashFlowProjection extends StatelessWidget {
         LineChartData(
           lineBarsData: [
             LineChartBarData(
-              spots: projections.asMap().entries.map((e) => FlSpot(e.key.toDouble(), e.value)).toList(),
+              spots: projections.asMap().entries.map((e) => FlSpot(e.key.toDouble(), e.value.toDouble())).toList(),
               isCurved: true,
               color: _C.iris,
               barWidth: 3,

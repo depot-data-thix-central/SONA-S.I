@@ -231,13 +231,3 @@ final executionTeamProvider = FutureProvider.family<List<Map<String, dynamic>>, 
   return List<Map<String, dynamic>>.from(response as List);
 });
 
-// ── Team provider ──
-final executionTeamProvider = FutureProvider.family<List<Map<String, dynamic>>, String>((ref, projectCode) async {
-  final client = ref.watch(supabaseClientProvider);
-  final response = await client
-      .from('thix_execution_team')
-      .select()
-      .eq('project_code', projectCode)
-      .order('created_at', ascending: true);
-  return List<Map<String, dynamic>>.from(response as List);
-});
