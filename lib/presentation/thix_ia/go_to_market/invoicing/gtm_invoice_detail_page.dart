@@ -350,7 +350,7 @@ class _GtmInvoiceDetailPageState
   // ═════════════════════════════════════════════════════════════
   // SHARE
   // ═════════════════════════════════════════════════════════════
-  String _shareText(GtmInvoice inv) {
+  String _buildShareText(GtmInvoice inv) {
     final b = StringBuffer();
     b.writeln('${_typeLabel(inv.type)} ${inv.number}');
     b.writeln('━━━━━━━━━━━━━━━━━━━━━━');
@@ -385,12 +385,12 @@ class _GtmInvoiceDetailPageState
   }
 
   Future<void> _shareText(GtmInvoice inv) async {
-    await Share.share(_shareText(inv),
+    await Share.share(_buildShareText(inv),
         subject: '${_typeLabel(inv.type)} ${inv.number}');
   }
 
   Future<void> _copyText(GtmInvoice inv) async {
-    await Clipboard.setData(ClipboardData(text: _shareText(inv)));
+    await Clipboard.setData(ClipboardData(text: _buildShareText(inv)));
     _toast('Texte copié');
   }
 
@@ -401,7 +401,7 @@ class _GtmInvoiceDetailPageState
     }
     final phone = inv.customerPhone.replaceAll(RegExp(r'[^0-9]'), '');
     final uri = Uri.parse(
-        'https://wa.me/$phone?text=${Uri.encodeComponent(_shareText(inv))}');
+        'https://wa.me/$phone?text=${Uri.encodeComponent(_buildShareText(inv))}');
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
@@ -418,7 +418,7 @@ class _GtmInvoiceDetailPageState
       scheme: 'mailto',
       path: inv.customerEmail,
       query: 'subject=${Uri.encodeComponent('${_typeLabel(inv.type)} ${inv.number}')}'
-          '&body=${Uri.encodeComponent(_shareText(inv))}',
+          '&body=${Uri.encodeComponent(_buildShareText(inv))}',
     );
     try {
       await launchUrl(uri);
@@ -1016,7 +1016,7 @@ class _GtmInvoiceDetailPageState
     );
   }
 
-  Widget _menuItem(
+  PopupMenuEntry<String> _menuItem(
       String value, IconData icon, String label, Color color) =>
       PopupMenuItem<String>(
         value: value,

@@ -123,7 +123,7 @@ class GtmInvoiceActions extends AsyncNotifier<void> {
     return created;
   }
 
-  Future<GtmInvoice> update(GtmInvoice invoice) async {
+  Future<GtmInvoice> updateInvoice(GtmInvoice invoice) async {
     final updated = await _execute(() => _repo.updateDocument(invoice));
     _invalidateShop(updated.shopId);
     _invalidateDetail(updated.id);
