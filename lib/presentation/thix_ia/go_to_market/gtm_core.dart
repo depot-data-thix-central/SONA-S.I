@@ -66,7 +66,7 @@ String gtmError(BuildContext c, Object e) {
       _ => e.message,
     };
   }
-  if (e is PostgrestError) return e.message;
+  if (e is PostgrestException) return e.message;
   if (e is AuthException) return e.message;
   return e.toString();
 }
@@ -674,7 +674,7 @@ class _FormSheetState extends State<_FormSheet> {
 
   Widget _buildDateField(GtmField field) {
     final raw = _values[field.key];
-    final date = raw.isEmpty ? null : DateTime.tryParse(raw);
+    final rawSafe = raw ?? ''; final date = rawSafe.isEmpty ? null : DateTime.tryParse(rawSafe);
 
     return InkWell(
       onTap: () async {
