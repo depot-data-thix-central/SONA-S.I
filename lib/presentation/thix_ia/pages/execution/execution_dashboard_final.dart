@@ -682,7 +682,7 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
         padding: EdgeInsets.fromLTRB(16, 4, 16, MediaQuery.of(context).padding.bottom + 96),
         children: [
           Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (x.failed) Text('Certaines données n'ont pas pu être chargées. Tirez pour réessayer.', style: _ts(11.5, c: _C.coral)),
+            if (x.failed) Text("Certaines données n'ont pas pu être chargées. Tirez pour réessayer.", style: _ts(11.5, c: _C.coral)),
             if (tasksAsync.hasError || goalsAsync.hasError || risksAsync.hasError) Text('Tâches, objectifs ou risques indisponibles : score et priorités incomplets.', style: _ts(11.5, c: _C.coral)),
             _score(score, () => _showFlashReport(flashReport), () => _exportPdf(score: score, treasury: treasury, burn: burn, runway: runway, mrr: mrr, tasks: tasks, goals: goals, risks: risks)),
             const SizedBox(height: 12),
