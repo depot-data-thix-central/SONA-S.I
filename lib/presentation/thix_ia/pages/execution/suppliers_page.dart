@@ -390,7 +390,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
   // ═══════════════════════════════════════════════════════════════
   Future<void> _analyzeSupplierPortfolio({required List<Supplier> suppliers, required List<ExecutionTask> tasks, required List<FinanceTransaction> transactions, required List<RiskItem> risks}) async {
     if (_analyzing) return;
-    if (suppliers.isEmpty) { _showMessage('Ajoute au moins un fournisseur avant l'analyse.'); return; }
+    if (suppliers.isEmpty) { _showMessage("Ajoute au moins un fournisseur avant l'analyse."); return; }
     setState(() => _analyzing = true);
     try {
       final supplierContext = suppliers.map((s) => {'id': s.id, 'name': s.name, 'category': s.category, 'status': s.status, 'product': s.product, 'contact': s.contact, 'price': s.price, 'lead_time_days': s.leadTimeDays, 'price_score': s.priceScore, 'quality_score': s.qualityScore, 'delay_score': s.delayScore, 'reliability_score': s.reliabilityScore, 'calculated_score': s.calculatedScore, 'notes': s.notes}).toList();
@@ -404,12 +404,12 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
         'context': {'suppliers': supplierContext, 'tasks': taskContext, 'transactions': transactionContext, 'risks': riskContext, 'supplier_count': suppliers.length, 'analysis_date': DateTime.now().toIso8601String()},
       });
 
-      if (response.data is! Map) throw Exception('Réponse de l'orchestrateur invalide.');
+      if (response.data is! Map) throw Exception("Réponse de l'orchestrateur invalide.");
       if (!mounted) return;
       _showAiResult(Map<String, dynamic>.from(response.data as Map));
     } catch (e) {
       if (!mounted) return;
-      _showMessage('Analyse IA indisponible. Vérifie l'action supplier_portfolio_analysis dans thix-ia-orchestrator. $e', error: true);
+      _showMessage("Analyse IA indisponible. Vérifie l'action supplier_portfolio_analysis dans thix-ia-orchestrator. $e", error: true);
     } finally {
       if (mounted) setState(() => _analyzing = false);
     }
@@ -646,9 +646,9 @@ class _BenchmarkPage extends StatelessWidget {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                columns: const [
-                  DataColumn(label: Text('Critère')),
-                  ...[], // Colonnes dynamiques
+                columns: [
+                  const DataColumn(label: Text('Critère')),
+                  ...suppliers.map((s) => DataColumn(label: Text(s.name))),
                 ],
                 rows: [
                   for (final criterion in ['Prix', 'Qualité', 'Délai', 'Fiabilité', 'Global'])
