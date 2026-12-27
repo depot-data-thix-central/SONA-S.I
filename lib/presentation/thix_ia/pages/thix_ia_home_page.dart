@@ -1,4 +1,4 @@
-// SONA S.I — Accueil : un seul panneau d'icônes rondes, traduction FR / EN / SW.
+// SONA S.I — Accueil : hub d'icônes rondes, recherche Portfolio intégrée, FR / EN / SW.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -64,6 +64,25 @@ final _myProjectsProvider = Provider<AsyncValue<List<ThixProject>>>((ref) {
       );
 });
 
+/// Recherche Portfolio / Entreprises (nom, secteur, ville, pays, code THIX-BIZ)
+final _portfolioSearchProvider = FutureProvider.autoDispose.family<List<Map<String, dynamic>>, String>((ref, rawQuery) async {
+  final q = rawQuery.trim();
+  if (q.length < 2) return const [];
+  final safe = q.replaceAll(RegExp(r'[,()%*]'), ' ').trim();
+  if (safe.isEmpty) return const [];
+  try {
+    final res = await Supabase.instance.client
+        .from('businesses')
+        .select()
+        .or('name.ilike.%$safe%,sector.ilike.%$safe%,city.ilike.%$safe%,country.ilike.%$safe%,thix_id.ilike.%$safe%')
+        .order('published_at', ascending: false)
+        .limit(8);
+    return List<Map<String, dynamic>>.from(res as List);
+  } catch (_) {
+    return const [];
+  }
+});
+
 enum ThixQuickAction { idea, market, businessPlan, legal }
 
 final thixIaCurrentProfileProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
@@ -92,6 +111,9 @@ class ThixIaHomePage extends ConsumerStatefulWidget {
 
 class _HomeState extends ConsumerState<ThixIaHomePage> {
   final _scroll = ScrollController();
+  final _portfolioCtrl = TextEditingController();
+  Timer? _portfolioDebounce;
+  String _portfolioQuery = '';
   String _query = '';
   bool _all = false;
 
@@ -107,8 +129,49 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
 
   @override
   void dispose() {
+    _portfolioDebounce?.cancel();
+    _portfolioCtrl.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onPortfolioChanged(String v) {
+    _portfolioDebounce?.cancel();
+    _portfolioDebounce = Timer(const Duration(milliseconds: 280), () {
+      if (mounted) setState(() => _portfolioQuery = v.trim());
+    });
+  }
+
+  void _clearPortfolioSearch() {
+    _portfolioDebounce?.cancel();
+    _portfolioCtrl.clear();
+    setState(() => _portfolioQuery = '');
+  }
+
+  void _openBusinessRow(Map<String, dynamic> row) {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    final owner = row['owner_uid']?.toString();
+    final status = row['status']?.toString() ?? 'draft';
+    final id = row['id']?.toString();
+    final thixId = row['thix_id']?.toString();
+    if (status != 'published' && uid != null && owner == uid && id != null) {
+      _push('/business/edit/$id');
+    } else if (thixId != null && thixId.isNotEmpty) {
+      _push('/b/$thixId');
+    } else if (id != null) {
+      _push('/business/edit/$id');
+    }
+  }
+
+  void _submitPortfolioSearch(String raw) {
+    final v = raw.trim();
+    if (v.isEmpty) return;
+    final upper = v.toUpperCase();
+    if (upper.startsWith('THIX-BIZ-')) {
+      _push('/b/$upper');
+      return;
+    }
+    _onPortfolioChanged(v);
   }
 
   // ── Actions ────────────────────────────────────────────────────────────
@@ -358,6 +421,143 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
     );
   }
 
+  /// Barre de recherche Portfolio / Entreprises (nom, secteur, ville, code THIX-BIZ)
+  Widget _portfolioSearch() {
+    final hasQuery = _portfolioQuery.length >= 2;
+    final resAsync = hasQuery ? ref.watch(_portfolioSearchProvider(_portfolioQuery)) : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _portfolioCtrl.text.isNotEmpty ? SonaDesign.iris.withValues(alpha: 0.45) : SonaDesign.line, width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: SonaDesign.iris.withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: SonaDesign.iris.withValues(alpha: 0.10),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.travel_explore_rounded, size: 18, color: SonaDesign.iris),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _portfolioCtrl,
+                  onChanged: (v) {
+                    setState(() {});
+                    _onPortfolioChanged(v);
+                  },
+                  onSubmitted: _submitPortfolioSearch,
+                  textInputAction: TextInputAction.search,
+                  style: _ts(13.5, w: FontWeight.w600),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                    hintText: context.t(
+                      'Rechercher une entreprise, secteur ou code THIX-BIZ…',
+                      'Search a business, sector or THIX-BIZ code…',
+                      'Tafuta kampuni, sekta au msimbo wa THIX-BIZ…',
+                    ),
+                    hintStyle: _ts(12.2, c: SonaDesign.soft, w: FontWeight.w400),
+                  ),
+                ),
+              ),
+              if (_portfolioCtrl.text.isNotEmpty)
+                IconButton(
+                  tooltip: context.t('Effacer', 'Clear', 'Futa'),
+                  icon: const Icon(Icons.close_rounded, size: 18, color: SonaDesign.soft),
+                  onPressed: _clearPortfolioSearch,
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: TextButton.icon(
+                    onPressed: () => _push('/portfolio'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.business_center_outlined, size: 15, color: SonaDesign.iris),
+                    label: Text(
+                      context.t('Portfolio', 'Portfolio', 'Portfolio'),
+                      style: _ts(11, c: SonaDesign.iris, w: FontWeight.w700),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (hasQuery) ...[
+          const SizedBox(height: 8),
+          _Card(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: resAsync!.when(
+              loading: () => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: SonaDesign.iris)),
+                    const SizedBox(width: 10),
+                    Text(context.t('Recherche dans le portfolio…', 'Searching portfolio…', 'Inatafuta kwenye portfolio…'), style: _ts(12, c: SonaDesign.soft)),
+                  ],
+                ),
+              ),
+              error: (e, _) => Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(context.t('Recherche indisponible.', 'Search unavailable.', 'Utafutaji haupatikani.'), style: _ts(12, c: SonaDesign.coral)),
+              ),
+              data: (rows) {
+                if (rows.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.storefront_outlined, size: 18, color: SonaDesign.soft),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.t('Aucune entreprise trouvée pour « $_portfolioQuery ».', 'No business found for "$_portfolioQuery".', 'Hakuna kampuni iliyopatikana kwa "$_portfolioQuery".'),
+                            style: _ts(12, c: SonaDesign.soft),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final row in rows)
+                      _PortfolioResultTile(
+                        row: row,
+                        onTap: () => _openBusinessRow(row),
+                        t: context.t,
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   // ── Build ──────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
@@ -440,7 +640,9 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                     _hero(active, projects.isNotEmpty),
                     const SizedBox(height: 10),
                     _kpis(projects),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
+                    _portfolioSearch(),
+                    const SizedBox(height: 12),
                     _hub(),
                     if (actions.isNotEmpty) ...[
                       _title(context.t('Prochaines actions', 'Next actions', 'Hatua zinazofuata')),
@@ -549,6 +751,101 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
         kpi('${list.where((p) => p.isActive).length}', context.t('Actifs', 'Active', 'Hai')),
         kpi('$avg %', context.t('Progression', 'Progress', 'Maendeleo')),
       ]),
+    );
+  }
+}
+
+class _PortfolioResultTile extends StatelessWidget {
+  const _PortfolioResultTile({required this.row, required this.onTap, required this.t});
+  final Map<String, dynamic> row;
+  final VoidCallback onTap;
+  final String Function(String fr, String en, String sw) t;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _clean(row['name'] ?? 'Entreprise', 42);
+    final sector = _clean(row['sector'] ?? '', 24);
+    final city = _clean(row['city'] ?? '', 24);
+    final country = _clean(row['country'] ?? '', 12);
+    final code = (row['thix_id'] ?? '').toString().trim();
+    final status = (row['status'] ?? 'draft').toString();
+    final published = status == 'published';
+    final subParts = [if (sector.isNotEmpty) sector, if (city.isNotEmpty) city, if (city.isEmpty && country.isNotEmpty) country];
+    final sub = subParts.join(' · ');
+    final initial = name.isEmpty ? 'B' : name.characters.first.toUpperCase();
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: SonaDesign.iris.withValues(alpha: 0.09),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: SonaDesign.iris.withValues(alpha: 0.16)),
+              ),
+              alignment: Alignment.center,
+              child: Text(initial, style: _ts(15, c: SonaDesign.iris, w: FontWeight.w800)),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _ts(13.5, w: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: (published ? SonaDesign.mint : SonaDesign.amber).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          published ? t('Publié', 'Published', 'Imechapishwa') : t('Brouillon', 'Draft', 'Rasimu'),
+                          style: _ts(9, c: published ? SonaDesign.mint : SonaDesign.amber, w: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (sub.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: _ts(11.5, c: SonaDesign.soft)),
+                  ],
+                  if (code.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: SonaDesign.mist,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        code,
+                        style: _ts(10, c: SonaDesign.ink, w: FontWeight.w700, ls: 0.2),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: SonaDesign.soft),
+          ],
+        ),
+      ),
     );
   }
 }
