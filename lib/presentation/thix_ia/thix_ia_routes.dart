@@ -1,9 +1,6 @@
 // lib/presentation/thix_ia/thix_ia_routes.dart
 // Configuration GoRouter du module SONA S.I.
 // Toutes les routes existantes sont préservées (noms + chemins identiques).
-// ChatPage accepte initialMessage (extra String). Routes exécution dormantes
-// conservées en commentaire : fichiers présents mais réactivation prévue en
-// Phase 6 après vérification de compilation et de connexion backend (AC-13).
 import 'package:go_router/go_router.dart';
 import 'core/constants/thix_ia_routes.dart';
 
@@ -25,6 +22,9 @@ import 'pages/reports_page.dart';
 import 'pages/chat_page.dart';
 import 'pages/bp_document_editor_page.dart';
 
+// ── GO TO MARKET (public) ─────────────────────────────────────
+import 'pages/go_to_market/gtm_public_shop_page.dart';
+
 // ── EXECUTION MODULE (pilotage SaaS) ──────────────────────────
 import 'pages/execution/execution_dashboard_final.dart';
 import 'pages/execution/finance_page.dart' as exec_finance;
@@ -37,7 +37,6 @@ import 'pages/execution/reports_page.dart' as exec_reports;
 import 'pages/execution/market_radar_page.dart' as exec_market_radar;
 
 // ── Routes exécution dormantes (Phase 6 — vérifier avant activation) ──
-// Les fichiers existent dans le dépôt mais ne sont pas encore routés :
 // import 'pages/execution/team_page.dart' as exec_team;
 // import 'pages/execution/coaching_page.dart' as exec_coaching;
 // import 'pages/execution/opportunity_page.dart' as exec_opportunity;
@@ -46,6 +45,16 @@ import 'pages/execution/market_radar_page.dart' as exec_market_radar;
 
 class ThixIaRouter {
   static List<RouteBase> get routes => [
+        // ── Shop publique (sans auth) ─────────────────────────
+        GoRoute(
+          path: '/shop/:slug',
+          name: 'gtm-public-shop',
+          builder: (_, s) => GtmPublicShopPage(
+            slug: s.pathParameters['slug']!,
+            source: s.uri.queryParameters['src'] ?? 'direct',
+          ),
+        ),
+
         // ── Home / Root ───────────────────────────────────────
         GoRoute(
           path: ThixIARoutes.home,
@@ -79,16 +88,13 @@ class ThixIaRouter {
             return ProjectDetailPage(projectCode: code);
           },
           routes: [
-            // Chat (initialMessage optionnel via state.extra)
+            // Chat
             GoRoute(
               path: 'chat',
               name: 'thix-ia-chat',
               builder: (context, state) {
                 final code = state.pathParameters['projectCode']!;
-                final extraMessage = state.extra as String?;
-                return ChatPage(
-                  projectCode: code,
-                );
+                return ChatPage(projectCode: code);
               },
             ),
 
@@ -144,7 +150,7 @@ class ThixIaRouter {
               builder: (c, s) => ReportsPage(projectCode: s.pathParameters['projectCode']!),
             ),
 
-            // ── Éditeur Business Plan (deep-link) ─────────────
+            // ── Éditeur Business Plan ─────────────────────────
             GoRoute(
               path: 'bp-editor',
               name: 'thix-ia-bp-editor',
@@ -201,13 +207,6 @@ class ThixIaRouter {
                   name: 'thix-ia-exec-market-radar',
                   builder: (c, s) => exec_market_radar.MarketRadarPage(projectCode: s.pathParameters['projectCode']!),
                 ),
-
-                // ── Dormantes (Phase 6 — décommenter + import après vérification) ──
-                // GoRoute(path: 'team', name: 'thix-ia-exec-team', builder: (c, s) => exec_team.TeamPage(projectCode: s.pathParameters['projectCode']!)),
-                // GoRoute(path: 'coaching', name: 'thix-ia-exec-coaching', builder: (c, s) => exec_coaching.CoachingPage(projectCode: s.pathParameters['projectCode']!)),
-                // GoRoute(path: 'opportunities', name: 'thix-ia-exec-opportunities', builder: (c, s) => exec_opportunity.OpportunityPage(projectCode: s.pathParameters['projectCode']!)),
-                // GoRoute(path: 'previsionnel', name: 'thix-ia-exec-previsionnel', builder: (c, s) => exec_previsionnel.Previsionnel12mPage(projectCode: s.pathParameters['projectCode']!)),
-                // GoRoute(path: 'investors', name: 'thix-ia-exec-investors', builder: (c, s) => exec_investors.InvestorsCrmPage(projectCode: s.pathParameters['projectCode']!)),
               ],
             ),
           ],
