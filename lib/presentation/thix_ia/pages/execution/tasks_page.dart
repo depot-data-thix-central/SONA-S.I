@@ -1901,14 +1901,27 @@ class _DateSelector extends StatelessWidget {
   final String label;
   final DateTime? value;
   final VoidCallback onTap;
-  const _DateSelector(this.label, this.value, this.onTap);
+  final VoidCallback? onClear;
+  const _DateSelector(this.label, this.value, this.onTap, [this.onClear]);
 
   @override
   Widget build(BuildContext context) {
     final text = value == null ? 'Choisir' : DateFormat('dd/MM/yyyy').format(value!);
-    return OutlinedButton(
-      onPressed: onTap,
-      child: Text('$label : $text', overflow: TextOverflow.ellipsis),
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            onPressed: onTap,
+            child: Text('$label : $text', overflow: TextOverflow.ellipsis),
+          ),
+        ),
+        if (onClear != null && value != null)
+          IconButton(
+            icon: const Icon(Icons.close, size: 16),
+            onPressed: onClear,
+            tooltip: 'Effacer',
+          ),
+      ],
     );
   }
 }
