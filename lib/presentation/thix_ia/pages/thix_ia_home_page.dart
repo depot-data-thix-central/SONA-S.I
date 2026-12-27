@@ -35,8 +35,8 @@ abstract final class SonaDesign {
       TextStyle(fontSize: size, color: c, fontWeight: w, height: h, letterSpacing: ls);
 }
 
-TextStyle _ts(double size, {Color c = SonaDesign.ink, FontWeight w = FontWeight.w400, double? h}) =>
-    SonaDesign.text(size, c: c, w: w, h: h);
+TextStyle _ts(double size, {Color c = SonaDesign.ink, FontWeight w = FontWeight.w400, double? h, double? ls}) =>
+    SonaDesign.text(size, c: c, w: w, h: h, ls: ls);
 
 String? _selLang;
 
