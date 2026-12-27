@@ -1,8 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/gtm_invoice_settings.dart
-// SONA S.I — Go to Market · Paramètres documents (models + provider)
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../gtm_core.dart';
+// SONA S.I — Go to Market · Paramètres documents (MODEL uniquement)
 import 'gtm_invoice_models.dart';
 
 // ═══════════════════════════════════════════════════════════════
@@ -63,7 +60,6 @@ class GtmInvoiceSettings {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
-  /// Prêt pour générer un PDF
   bool get isConfigured =>
       businessName.trim().isNotEmpty &&
       (phone.trim().isNotEmpty || email.trim().isNotEmpty);
@@ -75,14 +71,12 @@ class GtmInvoiceSettings {
       defaultDueDays != kDefaultDueDays ||
       defaultTerms.trim().isNotEmpty;
 
-  /// Préfixe de numérotation selon le type de document
   String prefixFor(GtmDocumentType type) => switch (type) {
         GtmDocumentType.invoice => invoicePrefix,
         GtmDocumentType.quote => quotePrefix,
         GtmDocumentType.receipt => receiptPrefix,
       };
 
-  /// Document vide (nouvelle boutique sans config sauvegardée)
   factory GtmInvoiceSettings.empty(String shopId) =>
       GtmInvoiceSettings(shopId: shopId);
 
@@ -111,7 +105,6 @@ class GtmInvoiceSettings {
     );
   }
 
-  /// Payload pour upsert (sans `id`, `owner_id`, `updated_at` — gérés côté serveur)
   Map<String, dynamic> toJson() => {
         'shop_id': shopId,
         'business_name': businessName.trim(),
@@ -136,6 +129,7 @@ class GtmInvoiceSettings {
   static const Object _sentinel = Object();
 
   GtmInvoiceSettings copyWith({
+    String? shopId,
     String? businessName,
     String? address,
     String? phone,
@@ -155,7 +149,7 @@ class GtmInvoiceSettings {
     String? receiptPrefix,
   }) {
     return GtmInvoiceSettings(
-      shopId: shopId,
+      shopId: shopId ?? this.shopId,
       businessName: businessName ?? this.businessName,
       address: address ?? this.address,
       phone: phone ?? this.phone,
@@ -163,7 +157,6 @@ class GtmInvoiceSettings {
       taxNumber: taxNumber ?? this.taxNumber,
       website: website ?? this.website,
       footer: footer ?? this.footer,
-      // Pattern sentinel : permet copyWith(logoUrl: null) pour effacer
       logoUrl: identical(logoUrl, _sentinel)
           ? this.logoUrl
           : _strOrNull(logoUrl),
@@ -183,7 +176,6 @@ class GtmInvoiceSettings {
     );
   }
 
-  /// Vrai si le contenu diffère (pour dirty tracking dans le formulaire)
   bool hasSameContent(GtmInvoiceSettings other) {
     final a = toJson();
     final b = other.toJson();
@@ -194,7 +186,6 @@ class GtmInvoiceSettings {
     return true;
   }
 
-  /// Validation des champs (retourne message d'erreur ou null)
   String? validate() {
     if (businessName.trim().isEmpty) {
       return 'Le nom de l\'entreprise est obligatoire.';
@@ -251,124 +242,4 @@ String _safeHex(dynamic v) {
   final s = (v ?? '').toString().trim();
   if (RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(s)) return s.toUpperCase();
   return kDefaultBrandColor;
-}
-
-// ═══════════════════════════════════════════════════════════════
-// PROVIDER
-// ═══════════════════════════════════════════════════════════════
-final gtmInvoiceSettingsProvider =
-    AsyncNotifierProviderFamily<GtmInvoiceSettingsController,
-        GtmInvoiceSettings, String>(
-  GtmInvoiceSettingsController.new,
-);
-
-class GtmInvoiceSettingsController
-    extends FamilyAsyncNotifier<GtmInvoiceSettings, String> {
-  bool _saving = false;
-  bool get isSaving => _saving;
-
-  @override
-  Future<GtmInvoiceSettings> build(String shopId) async {
-    try {
-      final result = await gtmDb
-          .from('gtm_document_settings')
-          .select()
-          .eq('shop_id', shopId)
-          .maybeSingle();
-
-      if (result == null) {
-        return GtmInvoiceSettings.empty(shopId);
-      }
-
-      return GtmInvoiceSettings.fromJson(Map<String, dynamic>.from(result));
-    } catch (_) {
-      // Table manquante ou erreur réseau → fallback propre (formulaire vide)
-      return GtmInvoiceSettings.empty(shopId);
-    }
-  }
-
-  /// Enregistre les paramètres et retourne le row serveur.
-  ///
-  /// ✅ N'entre PAS en AsyncLoading → le formulaire reste affiché pendant le save.
-  /// ✅ Retourne la réponse serveur (avec `updated_at`).
-  /// ✅ En cas d'erreur, laisse le `state` précédent intact.
-  Future<GtmInvoiceSettings> save(GtmInvoiceSettings settings) async {
-    if (_saving) {
-      throw StateError('Un enregistrement est déjà en cours.');
-    }
-
-    // Force le shopId du provider (évite les incohérences)
-    final safe = settings.shopId == arg
-        ? settings
-        : settings.copyWithShopId(arg);
-
-    // Validation
-    final err = safe.validate();
-    if (err != null) throw ArgumentError(err);
-
-    final user = gtmDb.auth.currentUser;
-    if (user == null) {
-      throw StateError('Vous devez être connecté.');
-    }
-
-    _saving = true;
-
-    try {
-      final payload = safe.toJson()
-        ..['owner_id'] = user.id
-        ..['updated_at'] = DateTime.now().toUtc().toIso8601String();
-
-      final row = await gtmDb
-          .from('gtm_document_settings')
-          .upsert(payload, onConflict: 'shop_id')
-          .select()
-          .single();
-
-      final updated = GtmInvoiceSettings.fromJson(
-        Map<String, dynamic>.from(row),
-      );
-
-      state = AsyncData(updated);
-      return updated;
-    } finally {
-      _saving = false;
-    }
-  }
-
-  Future<void> reload() async {
-    ref.invalidateSelf();
-    await future;
-  }
-
-  void setError(Object error, StackTrace stack) {
-    state = AsyncError(error, stack);
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════
-// EXTENSION : shopId override dans copyWith
-// ═══════════════════════════════════════════════════════════════
-extension _SettingsShopOverride on GtmInvoiceSettings {
-  GtmInvoiceSettings copyWithShopId(String shopId) => GtmInvoiceSettings(
-        shopId: shopId,
-        businessName: businessName,
-        address: address,
-        phone: phone,
-        email: email,
-        taxNumber: taxNumber,
-        website: website,
-        footer: footer,
-        logoUrl: logoUrl,
-        signatureUrl: signatureUrl,
-        brandColor: brandColor,
-        defaultTaxPercent: defaultTaxPercent,
-        defaultDueDays: defaultDueDays,
-        defaultTerms: defaultTerms,
-        defaultNotes: defaultNotes,
-        invoicePrefix: invoicePrefix,
-        quotePrefix: quotePrefix,
-        receiptPrefix: receiptPrefix,
-        createdAt: createdAt,
-        updatedAt: updatedAt,
-      );
 }
