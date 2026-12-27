@@ -98,7 +98,7 @@ class _ReliabilityScore {
   final Map<String, double> components;
 }
 
-_Rel reliabilityScore(Map<String, dynamic> member, List<ExecutionTask> tasks) {
+_ReliabilityScore reliabilityScore(Map<String, dynamic> member, List<ExecutionTask> tasks) {
   final name = member['name']?.toString() ?? '';
   final memberTasks = tasks.where((t) => t.assigneeName == name).toList();
   final n = memberTasks.length;
@@ -128,7 +128,7 @@ _Rel reliabilityScore(Map<String, dynamic> member, List<ExecutionTask> tasks) {
   return _ReliabilityScore(
     score: score.toDouble(),
     confidence: confidence,
-    components: {'on_time': onTimeRate, 'quality': avgProgress.toDouble(), 'response': responseTime, 'collab': collaboration},
+    components: {'on_time': onTimeRate.toDouble(), 'quality': avgProgress.toDouble(), 'response': responseTime.toDouble(), 'collab': collaboration.toDouble()},
   );
 }
 
