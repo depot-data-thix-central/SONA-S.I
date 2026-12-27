@@ -29,6 +29,10 @@ dependencies:
   pdf: ^3.10.10
   printing: ^5.13.0
 
+  # CHARTS & EXPORT
+  fl_chart: ^0.66.0
+  csv: ^6.0.0
+
   # STATE MANAGEMENT
   flutter_riverpod: ^2.6.1
   riverpod_annotation: ^2.6.1
