@@ -1109,11 +1109,13 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
       ]);
     }
 
+    String? c(TlCampaign x) => mine[x.id] as String?;
+
     final accepted =
-        tests.where((c) => mine[c.id] == 'accepted').toList();
-    final pending = tests.where((c) => mine[c.id] == 'pending').toList();
+        tests.where((x) => c(x) == 'accepted').toList();
+    final pending = tests.where((x) => c(x) == 'pending').toList();
     final other = tests
-        .where((c) => mine[c.id] != 'accepted' && mine[c.id] != 'pending')
+        .where((x) => c(x) != 'accepted' && c(x) != 'pending')
         .toList();
 
     Widget section(String title, IconData icon, Color color,
@@ -1126,13 +1128,11 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
           const SizedBox(height: 8),
           for (var i = 0; i < items.length; i++)
             _reveal(i,
-                _card(items[i], items[i].ownerId == _repo.uid, mine[c(items[i])])),
+                _card(items[i], items[i].ownerId == _repo.uid, c(items[i]))),
           const SizedBox(height: 14),
         ],
       );
     }
-
-    String? c(TlCampaign x) => mine[x.id] as String?;
 
     return _list(2, [
       section('Acceptées — à vous de jouer', Icons.verified_rounded, _C.teal,

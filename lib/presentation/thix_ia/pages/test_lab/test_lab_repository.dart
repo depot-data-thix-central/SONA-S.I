@@ -144,11 +144,12 @@ TlException _wrap(Object e, [String context = '']) {
   if (e is StorageException) {
     return TlStorageException(msg, cause: e, code: e.statusCode);
   }
-  if (e is SocketException ||
-      e is TimeoutException ||
+  if (e is TimeoutException ||
       s.contains('SocketException') ||
       s.contains('Network') ||
-      s.contains('connection')) {
+      s.contains('connection') ||
+      s.contains('XMLHttpRequest') ||
+      s.contains('Failed to fetch')) {
     return TlNetworkException(msg, cause: e);
   }
   return TlServerException(msg, cause: e);
@@ -359,38 +360,38 @@ class TlPagination {
 class TlFilter {
   TlFilter();
 
-  final List<String Function(PostgrestFilterBuilder)> _appliers = [];
+  final List<void Function(PostgrestFilterBuilder)> _appliers = [];
 
   TlFilter eq(String column, Object? value) {
     if (value == null) return this;
-    _appliers.add((q) => q.eq(column, value));
+    _appliers.add((q) { q.eq(column, value); });
     return this;
   }
 
   TlFilter neq(String column, Object value) {
-    _appliers.add((q) => q.neq(column, value));
+    _appliers.add((q) { q.neq(column, value); });
     return this;
   }
 
   TlFilter isIn(String column, List<dynamic> values) {
     if (values.isEmpty) return this;
-    _appliers.add((q) => q.inFilter(column, values));
+    _appliers.add((q) { q.inFilter(column, values); });
     return this;
   }
 
   TlFilter contains(String column, String value) {
     if (value.trim().isEmpty) return this;
-    _appliers.add((q) => q.ilike(column, '%$value%'));
+    _appliers.add((q) { q.ilike(column, '%$value%'); });
     return this;
   }
 
   TlFilter gte(String column, Object value) {
-    _appliers.add((q) => q.gte(column, value));
+    _appliers.add((q) { q.gte(column, value); });
     return this;
   }
 
   TlFilter lte(String column, Object value) {
-    _appliers.add((q) => q.lte(column, value));
+    _appliers.add((q) { q.lte(column, value); });
     return this;
   }
 
@@ -600,7 +601,7 @@ class TlRepository {
         _cache.invalidatePrefix('campaigns:');
         _cache.invalidateContains('detail:$id');
         try {
-          await _files.delete(path: [id]);
+          await _files.remove([id]);
         } catch (e) {
           TlLogger.log(TlLogLevel.warn, 'delete($id)',
               'media cleanup failed', e);

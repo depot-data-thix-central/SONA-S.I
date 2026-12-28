@@ -894,7 +894,7 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
       ),
     );
     ctl.closed.then((reason) {
-      if (reason.reason != SnackBarClosedReason.action) {
+      if (reason != SnackBarClosedReason.action) {
         _pendingVideos.remove(item);
         item.dispose();
       }
