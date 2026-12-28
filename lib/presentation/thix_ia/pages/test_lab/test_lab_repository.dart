@@ -357,8 +357,11 @@ class TlPagination {
   static const TlPagination first = TlPagination();
 }
 
-typedef TlApplier = PostgrestFilterBuilder<PostgrestList<Map<String, dynamic>> Function(
-    PostgrestFilterBuilder<PostgrestList<Map<String, dynamic>> q);
+/// Requête PostgREST en cours de construction.
+typedef TlQuery = PostgrestFilterBuilder<PostgrestList>;
+
+/// Un filtre reçoit la requête et retourne la requête filtrée.
+typedef TlApplier = TlQuery Function(TlQuery q);
 
 class TlFilter {
   TlFilter();
@@ -398,8 +401,7 @@ class TlFilter {
     return this;
   }
 
-  PostgrestFilterBuilder<PostgrestList<Map<String, dynamic>> applyTo(
-      PostgrestFilterBuilder<PostgrestList<Map<String, dynamic>> q) {
+  TlQuery applyTo(TlQuery q) {
     var result = q;
     for (final a in _appliers) {
       result = a(result);
