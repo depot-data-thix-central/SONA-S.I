@@ -525,10 +525,13 @@ class TlRepository {
           q = q.or('name.ilike.%$search%,product.ilike.%$search%,'
               'city.ilike.%$search%,country.ilike.%$search%');
         }
-        final rows = await q
+        final PostgrestTransformBuilder<List>> query = q
             .order(orderBy, ascending: ascending)
             .range(paging.from, paging.to);
-        return (rows as List).map((r) => TlCampaign(Map<String, dynamic>.from(r))).toList();
+        final rows = await query;
+        return (rows as List)
+            .map((r) => TlCampaign(Map<String, dynamic>.from(r)))
+            .toList();
       }, tag: 'campaigns');
 
   Future<TlCampaign> campaign(String id) => _op(() async {
@@ -611,9 +614,9 @@ class TlRepository {
 
   // ── APPLICATIONS ──
 
-  Future<Map<String, String>> myApplications() => _op(() async {
+  Future> myApplications() => _op(() async {
         _requireAuth();
-        final cached = _cache.get<Map<String, String>>('my-apps');
+        final cached = _cache.get>('my-apps');
         if (cached != null) return cached;
         final rows = await _db
             .from(_applicationsTable)
@@ -627,7 +630,7 @@ class TlRepository {
         return result;
       }, tag: 'my-apps');
 
-  Future<List<Map<String, dynamic>>> applications(String id) =>
+  Future<List>> applications(String id) =>
       _op(() async {
         final rows = await _db
             .from(_applicationsTable)
@@ -696,7 +699,7 @@ class TlRepository {
 
   // ── FEEDBACK ──
 
-  Future<List<Map<String, dynamic>>> feedback(String id) =>
+  Future<List>> feedback(String id) =>
       _op(() async {
         final rows = await _db
             .from(_feedbackTable)
@@ -751,7 +754,7 @@ class TlRepository {
 
   // ── REPORTS / MODERATION ──
 
-  Future<List<Map<String, dynamic>>> reports({bool resolved = false}) =>
+  Future<List>> reports({bool resolved = false}) =>
       _op(() async {
         final rows = await _db
             .from(_reportsTable)
@@ -789,7 +792,7 @@ class TlRepository {
 
   // ── LIKES ──
 
-  Future<List<Map<String, dynamic>>> likeStats() => _op(() async {
+  Future<List>> likeStats() => _op(() async {
         final rows = await _db.rpc('tl_like_stats');
         return (rows as List)
             .map((r) => Map<String, dynamic>.from(r))
@@ -989,8 +992,8 @@ class TlRepository {
 
   Future<({
     TlCampaign campaign,
-    List<Map<String, dynamic>> applications,
-    List<Map<String, dynamic>> feedback,
+    List> applications,
+    List> feedback,
     String? analysis,
     bool admin,
   })> detailBundle(String id) =>
@@ -998,8 +1001,8 @@ class TlRepository {
         _requireAuth();
         final cached = _cache.get<({
           TlCampaign campaign,
-          List<Map<String, dynamic>> applications,
-          List<Map<String, dynamic>> feedback,
+          List> applications,
+          List> feedback,
           String? analysis,
           bool admin,
         })>('detail:$id');
@@ -1013,8 +1016,8 @@ class TlRepository {
         ]);
         final bundle = (
           campaign: results[0] as TlCampaign,
-          applications: results[1] as List<Map<String, dynamic>>,
-          feedback: results[2] as List<Map<String, dynamic>>,
+          applications: results[1] as List>,
+          feedback: results[2] as List>,
           analysis: results[3] as String?,
           admin: results[4] as bool,
         );
@@ -1084,8 +1087,8 @@ final tlHomeProvider = FutureProvider.autoDispose<({
 
 final tlDetailProvider = FutureProvider.autoDispose.family<({
   TlCampaign campaign,
-  List<Map<String, dynamic>> applications,
-  List<Map<String, dynamic>> feedback,
+  List> applications,
+  List> feedback,
   String? analysis,
   bool admin,
 }), String>((ref, id) async {
@@ -1094,7 +1097,7 @@ final tlDetailProvider = FutureProvider.autoDispose.family<({
 });
 
 final tlLikesProvider =
-    FutureProvider.autoDispose<Map<String, ({int count, bool mine})>>(
+    FutureProvider.autoDispose>(
         (ref) async {
   final repo = ref.watch(tlRepoProvider);
   final rows = await repo.likeStats();
@@ -1119,7 +1122,7 @@ final tlCoverProvider =
   return null;
 });
 
-final tlDiagnosticsProvider = Provider<Map<String, dynamic>>((ref) {
+final tlDiagnosticsProvider = Provider>((ref) {
   final repo = ref.watch(tlRepoProvider);
   return repo.diagnostics();
 });
