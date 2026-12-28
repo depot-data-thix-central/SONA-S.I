@@ -1,0 +1,1455 @@
+echo "========== CATEGORY_ID =========="
+grep -R -n -B 8 -A 12 \
+"category_id" \
+lib/presentation/thix_ia/go_to_market/finance/
+
+echo "========== REPORT MODEL =========="
+cat lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart
+
+echo "========== REPORT REPOSITORY =========="
+cat lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_financial_report_repository.dart
+========== CATEGORY_ID ==========
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-10-// approuvées). Le champ committed_amount est maintenu côté serveur (trigger
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-11-// sur gtm_expenses en attente).
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-12-//
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-13-// Mapping table attendu (migration lot 2) : public.gtm_budgets
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-14-//   id uuid pk, shop_id uuid, owner_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-15-//   name text, description text, period_type text, status text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-16-//   start_date timestamptz, end_date timestamptz,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-17-//   budget_amount numeric, currency text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart:18://   category_id uuid, department_id uuid, department_name text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-19-//   spent_amount numeric default 0, committed_amount numeric default 0,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-20-//   alert_enabled bool default true, alert_threshold numeric default 80,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-21-//   notes text, created_by uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-22-//   created_at timestamptz, updated_at timestamptz, completed_at timestamptz, archived_at timestamptz.
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-23-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-24-class GtmBudgetModel {
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-25-  final String? id;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-26-  final String shopId;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-27-  final String ownerId;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-28-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-29-  final String name;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-30-  final String? description;
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-218-      name: _string(json, 'name'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-219-      description: _nullableString(json, 'description'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-220-      periodType: _safeEnum(json['period_type'], periodTypes, monthly),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-221-      status: _safeEnum(json['status'], statuses, draft),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-222-      startDate: _date(json, 'start_date') ?? DateTime.now(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-223-      endDate: _date(json, 'end_date') ?? DateTime.now(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-224-      budgetAmount: _double(json, 'budget_amount'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-225-      currency: _currency(json['currency']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart:226:      categoryId: _nullableString(json, 'category_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-227-      departmentId: _nullableString(json, 'department_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-228-      departmentName: _nullableString(json, 'department_name'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-229-      spentAmount: _double(json, 'spent_amount'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-230-      committedAmount: _double(json, 'committed_amount'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-231-      alertEnabled: _bool(json, 'alert_enabled', fallback: true),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-232-      alertThreshold: _double(json, 'alert_threshold', fallback: 80),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-233-      notes: _nullableString(json, 'notes'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-234-      createdBy: _nullableString(json, 'created_by'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-235-      createdAt: _date(json, 'created_at'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-236-      updatedAt: _date(json, 'updated_at'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-237-      completedAt: _date(json, 'completed_at'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-238-      archivedAt: _date(json, 'archived_at'),
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-487-        'name': name,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-488-        'description': description,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-489-        'period_type': periodType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-490-        'status': status,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-491-        'start_date': _dateToJson(startDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-492-        'end_date': _dateToJson(endDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-493-        'budget_amount': _round2(budgetAmount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-494-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart:495:        'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-496-        'department_id': departmentId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-497-        'department_name': departmentName,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-498-        'spent_amount': _round2(spentAmount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-499-        'committed_amount': _round2(committedAmount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-500-        'alert_enabled': alertEnabled,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-501-        'alert_threshold': _round2(alertThreshold),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-502-        'notes': notes,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-503-        'created_by': createdBy,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-504-        'created_at': _dateToJson(createdAt),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-505-        'updated_at': _dateToJson(updatedAt),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-506-        'completed_at': _dateToJson(completedAt),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-507-        'archived_at': _dateToJson(archivedAt),
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-514-      'name': name,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-515-      'description': description,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-516-      'period_type': periodType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-517-      'status': status,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-518-      'start_date': startDate.toUtc().toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-519-      'end_date': endDate.toUtc().toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-520-      'budget_amount': _round2(budgetAmount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-521-      'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart:522:      'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-523-      'department_id': departmentId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-524-      'department_name': departmentName,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-525-      'alert_enabled': alertEnabled,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-526-      'alert_threshold': _round2(alertThreshold),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-527-      'notes': notes,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-528-      'created_by': createdBy,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-529-    };
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-530-  }
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-531-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-532-  /// Un budget actif/clôturé/archivé ne peut plus voir ses montants modifiés :
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-533-  /// seuls les champs descriptifs restent éditables.
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-534-  Map<String, dynamic> toUpdateJson() {
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-539-    };
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-540-    if (canEditFinancials) {
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-541-      payload.addAll({
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-542-        'period_type': periodType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-543-        'start_date': startDate.toUtc().toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-544-        'end_date': endDate.toUtc().toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-545-        'budget_amount': _round2(budgetAmount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-546-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart:547:        'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-548-        'department_id': departmentId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-549-        'department_name': departmentName,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-550-        'alert_enabled': alertEnabled,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-551-        'alert_threshold': _round2(alertThreshold),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-552-      });
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-553-    }
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-554-    payload['updated_at'] = DateTime.now().toUtc().toIso8601String();
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-555-    return payload;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-556-  }
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-557-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-558-  // ── Payloads de transition (repo / RPC) ─────────────────────
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart-559-  Map<String, dynamic> toActivateJson({DateTime? at}) => {
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-6-// une dépense peut être approuvée sans être encore payée.
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-7-//
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-8-// Mapping table attendu (migration lot 2) :
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-9-//   id uuid pk, shop_id uuid, owner_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-10-//   title text, description text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-11-//   amount numeric, tax_amount numeric, total_amount numeric, amount_paid numeric,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-12-//   currency text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-13-//   expense_date timestamptz, due_date timestamptz, payment_date timestamptz,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart:14://   category_id uuid, account_id uuid, supplier_id uuid, supplier_name text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-15-//   reference text, payment_method text, payment_status text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-16-//   approval_status text, approved_by uuid, approved_at timestamptz, rejected_reason text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-17-//   is_recurring bool, recurring_expense_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-18-//   attachment_url text, notes text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-19-//   created_at timestamptz, updated_at timestamptz.
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-20-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-21-class GtmExpenseModel {
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-22-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-23-  static const String paymentUnpaid = 'unpaid';
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-24-  static const String paymentPartiallyPaid = 'partially_paid';             lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-25-  static const String paymentPaid = 'paid';
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-26-  static const String paymentCancelled = 'cancelled';
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-271-      taxAmount: _double(json['tax_amount']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-272-      totalAmount:
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-273-          json['total_amount'] == null ? null : _double(json['total_amount']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-274-      amountPaid: _double(json['amount_paid']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-275-      currency: json['currency']?.toString() ?? defaultCurrency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-276-      expenseDate: _requiredDate(json['expense_date']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-277-      dueDate: _date(json['due_date']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-278-      paymentDate: _date(json['payment_date']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart:279:      categoryId: _string(json['category_id']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-280-      accountId: _string(json['account_id']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-281-      supplierId: _string(json['supplier_id']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-282-      supplierName: _string(json['supplier_name']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-283-      reference: _string(json['reference']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-284-      paymentMethod: _string(json['payment_method']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-285-      paymentStatus:
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-286-          _status(json['payment_status'], paymentStatuses, 'unpaid'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-287-      approvalStatus:
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-288-          _status(json['approval_status'], approvalStatuses, 'pending'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-289-      approvedBy: _string(json['approved_by']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-290-      approvedAt: _date(json['approved_at']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-291-      rejectedReason: _string(json['rejected_reason']),
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-321-        'amount': amount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-322-        'tax_amount': taxAmount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-323-        'total_amount': effectiveTotal,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-324-        'amount_paid': amountPaid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-325-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-326-        'expense_date': expenseDate.toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-327-        'due_date': dueDate?.toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-328-        'payment_date': paymentDate?.toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart:329:        'category_id': categoryId,                                        lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-330-        'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-331-        'supplier_id': supplierId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-332-        'supplier_name': supplierName,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-333-        'reference': reference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-334-        'payment_method': paymentMethod,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-335-        'payment_status': paymentStatus,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-336-        'approval_status': approvalStatus,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-337-        'approved_by': approvedBy,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-338-        'approved_at': approvedAt?.toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-339-        'rejected_reason': rejectedReason,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-340-        'is_recurring': isRecurring,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-341-        'recurring_expense_id': recurringExpenseId,
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-356-        'amount': amount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-357-        'tax_amount': taxAmount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-358-        'total_amount': effectiveTotal,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-359-        'amount_paid': amountPaid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-360-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-361-        'expense_date': expenseDate.toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-362-        'due_date': dueDate?.toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-363-        'payment_date': paymentDate?.toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart:364:        'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-365-        'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-366-        'supplier_id': supplierId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-367-        'supplier_name': supplierName,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-368-        'reference': reference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-369-        'payment_method': paymentMethod,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-370-        'payment_status': paymentStatus,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-371-        'approval_status': approvalStatus,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-372-        'is_recurring': isRecurring,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-373-        'recurring_expense_id': recurringExpenseId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-374-        'attachment_url': attachmentUrl,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-375-        'notes': notes,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_model.dart-376-        'approved_by': approvedBy,
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-262-      reportType: json['report_type']?.toString() ??
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-263-          'financial_summary',
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-264-      periodType: json['period_type']?.toString() ?? 'monthly',
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-265-      periodStart: parseDate(json['period_start']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-266-      periodEnd: parseDate(json['period_end']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-267-      currency: json['currency']?.toString() ?? 'USD',
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-268-      status: json['status']?.toString() ?? 'draft',
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-269-      exportFormat: json['export_format']?.toString() ?? 'pdf',
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart:270:      categoryId: nullableString(json['category_id']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-271-      accountId: nullableString(json['account_id']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-272-      departmentId: nullableString(json['department_id']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-273-      includePending: json['include_pending'] == true,           lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-274-      includeCancelled: json['include_cancelled'] == true,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-275-      totalRevenue: toDouble(json['total_revenue']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-276-      receivedRevenue: toDouble(json['received_revenue']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-277-      outstandingRevenue: toDouble(json['outstanding_revenue']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-278-      totalExpenses: toDouble(json['total_expenses']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-279-      paidExpenses: toDouble(json['paid_expenses']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-280-      unpaidExpenses: toDouble(json['unpaid_expenses']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-281-      costOfGoodsSold: toDouble(json['cost_of_goods_sold']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-282-      grossProfit: toDouble(json['gross_profit']),
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-315-      'title': title.trim(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-316-      'report_type': reportType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-317-      'period_type': periodType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-318-      'period_start': periodStart.toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-319-      'period_end': periodEnd.toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-320-      'currency': currency.toUpperCase(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-321-      'status': 'draft',
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-322-      'export_format': exportFormat,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart:323:      'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-324-      'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-325-      'department_id': departmentId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-326-      'include_pending': includePending,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-327-      'include_cancelled': includeCancelled,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-328-      'notes': notes,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-329-    };
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-330-  }
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-331-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-332-  // ---------------------------------------------------------------------------
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-333-  // UPDATE
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-334-  // Les résultats financiers et les fichiers générés
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-335-  // ne sont pas modifiables directement depuis Flutter.
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-339-    return {
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-340-      'title': title.trim(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-341-      'report_type': reportType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-342-      'period_type': periodType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-343-      'period_start': periodStart.toIso8601String(),             lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-344-      'period_end': periodEnd.toIso8601String(),                 lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-345-      'currency': currency.toUpperCase(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-346-      'export_format': exportFormat,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart:347:      'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-348-      'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-349-      'department_id': departmentId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-350-      'include_pending': includePending,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-351-      'include_cancelled': includeCancelled,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-352-      'notes': notes,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-353-    };
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-354-  }
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-355-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-356-  // ---------------------------------------------------------------------------
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-357-  // VALIDATION
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-358-  // ---------------------------------------------------------------------------
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart-359-
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-8-// Un transfert = deux jambes liées (source -amount, destination +amount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-9-// impact cashflow net = 0. Une contre-passation = createReversal().
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-10-//
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-11-// Mapping table attendu (migration lot 2) : public.gtm_financial_transactions
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-12-//   id uuid pk, shop_id uuid, owner_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-13-//   transaction_type text, flow text, account_id uuid, related_account_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-14-//   amount numeric, currency text, transaction_date timestamptz,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-15-//   description text, reference text, external_reference text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart:16://   category_id uuid, expense_id uuid, revenue_id uuid, invoice_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-17-//   order_id uuid, supplier_id uuid, customer_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-18-//   payment_method text, status text, source_type text, source_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-19-//   attachment_url text, notes text, created_by uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-20-//   created_at timestamptz, updated_at timestamptz,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-21-//   posted_at timestamptz, reversed_at timestamptz, reversal_of_id uuid (self-ref).                                                                                                                                   lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-22-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-23-class GtmFinancialTransactionModel {
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-24-  final String? id;                                          lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-25-  final String shopId;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-26-  final String ownerId;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-27-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-28-  /// income | expense | transfer | adjustment
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-214-      accountId: _string(json, 'account_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-215-      relatedAccountId: _nullableString(json, 'related_account_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-216-      amount: _double(json, 'amount'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-217-      currency: _currency(json['currency']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-218-      transactionDate: _date(json, 'transaction_date') ?? DateTime.now(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-219-      description: _nullableString(json, 'description'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-220-      reference: _nullableString(json, 'reference'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-221-      externalReference: _nullableString(json, 'external_reference'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart:222:      categoryId: _nullableString(json, 'category_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-223-      expenseId: _nullableString(json, 'expense_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-224-      revenueId: _nullableString(json, 'revenue_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-225-      invoiceId: _nullableString(json, 'invoice_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-226-      orderId: _nullableString(json, 'order_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-227-      supplierId: _nullableString(json, 'supplier_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-228-      customerId: _nullableString(json, 'customer_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-229-      paymentMethod: _nullableString(json, 'payment_method'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-230-      status: _safeEnum(json['status'], statuses, pending),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-231-      sourceType: _nullableString(json, 'source_type'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-232-      sourceId: _nullableString(json, 'source_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-233-      attachmentUrl: _nullableString(json, 'attachment_url'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-234-      notes: _nullableString(json, 'notes'),
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-275-        'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-276-        'related_account_id': relatedAccountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-277-        'amount': amount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-278-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-279-        'transaction_date': _dateToJson(transactionDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-280-        'description': description,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-281-        'reference': reference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-282-        'external_reference': externalReference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart:283:        'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-284-        'expense_id': expenseId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-285-        'revenue_id': revenueId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-286-        'invoice_id': invoiceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-287-        'order_id': orderId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-288-        'supplier_id': supplierId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-289-        'customer_id': customerId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-290-        'payment_method': paymentMethod,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-291-        'status': status,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-292-        'source_type': sourceType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-293-        'source_id': sourceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-294-        'attachment_url': attachmentUrl,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-295-        'notes': notes,
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-309-        'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-310-        'related_account_id': relatedAccountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-311-        'amount': _round2(amount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-312-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-313-        'transaction_date': _dateToJson(transactionDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-314-        'description': description,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-315-        'reference': reference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-316-        'external_reference': externalReference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart:317:        'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-318-        'expense_id': expenseId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-319-        'revenue_id': revenueId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-320-        'invoice_id': invoiceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-321-        'order_id': orderId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-322-        'supplier_id': supplierId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-323-        'customer_id': customerId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-324-        'payment_method': paymentMethod,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-325-        'status': status,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-326-        'source_type': sourceType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-327-        'source_id': sourceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-328-        'attachment_url': attachmentUrl,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-329-        'notes': notes,
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-347-      payload.addAll({
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-348-        'transaction_type': transactionType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-349-        'flow': flow,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-350-        'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-351-        'related_account_id': relatedAccountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-352-        'amount': _round2(amount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-353-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-354-        'transaction_date': _dateToJson(transactionDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart:355:        'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-356-        'expense_id': expenseId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-357-        'revenue_id': revenueId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-358-        'invoice_id': invoiceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-359-        'order_id': orderId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-360-        'supplier_id': supplierId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-361-        'customer_id': customerId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-362-        'payment_method': paymentMethod,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-363-        'source_type': sourceType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-364-        'source_id': sourceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-365-      });
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-366-    }
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart-367-    payload['updated_at'] = DateTime.now().toUtc().toIso8601String();
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-237-      id: _nullableString(json, 'id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-238-      shopId: _string(json, 'shop_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-239-      ownerId: _string(json, 'owner_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-240-      title: _string(json, 'title'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-241-      description: _nullableString(json, 'description'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-242-      amount: _double(json, 'amount'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-243-      taxAmount: _double(json, 'tax_amount'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-244-      currency: _string(json, 'currency', fallback: 'USD'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart:245:      categoryId: _nullableString(json, 'category_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-246-      accountId: _nullableString(json, 'account_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-247-      supplierId: _nullableString(json, 'supplier_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-248-      supplierName: _nullableString(json, 'supplier_name'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-249-      frequency: _string(
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-250-        json,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-251-        'frequency',
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-252-        fallback: monthly,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-253-      ),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-254-      interval: _int(json, 'interval', fallback: 1),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-255-      dayOfMonth: _nullableInt(json, 'day_of_month'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-256-      dayOfWeek: _nullableInt(json, 'day_of_week'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-257-      startDate: _date(json, 'start_date') ?? DateTime.now(),
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-292-    return {
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-293-      'shop_id': shopId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-294-      'owner_id': ownerId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-295-      'title': title,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-296-      'description': description,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-297-      'amount': amount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-298-      'tax_amount': taxAmount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-299-      'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart:300:      'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-301-      'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-302-      'supplier_id': supplierId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-303-      'supplier_name': supplierName,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-304-      'frequency': frequency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-305-      'interval': interval,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-306-      'day_of_month': dayOfMonth,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-307-      'day_of_week': dayOfWeek,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-308-      'start_date': _dateToJson(startDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-309-      'end_date': endDate?.toUtc().toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-310-      'next_due_date': _dateToJson(nextDueDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-311-      'occurrence_limit': occurrenceLimit,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-312-      'status': status,
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-321-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-322-  Map<String, dynamic> toUpdateJson() {
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-323-    return {
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-324-      'title': title,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-325-      'description': description,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-326-      'amount': amount,                                         lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-327-      'tax_amount': taxAmount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-328-      'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart:329:      'category_id': categoryId,                                lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-330-      'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-331-      'supplier_id': supplierId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-332-      'supplier_name': supplierName,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-333-      'frequency': frequency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-334-      'interval': interval,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-335-      'day_of_month': dayOfMonth,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-336-      'day_of_week': dayOfWeek,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-337-      'start_date': _dateToJson(startDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-338-      'end_date': endDate?.toUtc().toIso8601String(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-339-      'occurrence_limit': occurrenceLimit,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-340-      'auto_generate': autoGenerate,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_recurring_expense_model.dart-341-      'requires_approval': requiresApproval,
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-6-// Règle d'or : SEULE une transaction income « posted » fait bouger
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-7-// received_amount. L'update direct de received_amount est interdit.
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-8-//
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-9-// Mapping table attendu (migration lot 2) : public.gtm_revenues
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-10-//   id uuid pk, shop_id uuid, owner_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-11-//   title text, description text, revenue_type text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-12-//   amount numeric, tax_amount numeric, total_amount numeric, received_amount numeric,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-13-//   currency text, revenue_date timestamptz, due_date timestamptz, received_date timestamptz,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart:14://   category_id uuid, account_id uuid, customer_id uuid, customer_name text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-15-//   invoice_id uuid, order_id uuid, reference text, external_reference text,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-16-//   payment_method text, status text, source_type text, source_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-17-//   is_recurring bool, recurring_revenue_id uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-18-//   attachment_url text, notes text, created_by uuid,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-19-//   created_at timestamptz, updated_at timestamptz.
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-20-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-21-class GtmRevenueModel {
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-22-  final String? id;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-23-  final String shopId;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-24-  final String ownerId;
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-25-
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-26-  final String title;
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-237-      taxAmount: _double(json, 'tax_amount'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-238-      totalAmount:
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-239-          json['total_amount'] == null ? null : _double(json, 'total_amount'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-240-      receivedAmount: _double(json, 'received_amount'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-241-      currency: _currency(json['currency']),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-242-      revenueDate: _date(json, 'revenue_date') ?? DateTime.now(),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-243-      dueDate: _date(json, 'due_date'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-244-      receivedDate: _date(json, 'received_date'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart:245:      categoryId: _nullableString(json, 'category_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-246-      accountId: _nullableString(json, 'account_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-247-      customerId: _nullableString(json, 'customer_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-248-      customerName: _nullableString(json, 'customer_name'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-249-      invoiceId: _nullableString(json, 'invoice_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-250-      orderId: _nullableString(json, 'order_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-251-      reference: _nullableString(json, 'reference'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-252-      externalReference: _nullableString(json, 'external_reference'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-253-      paymentMethod: _nullableString(json, 'payment_method'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-254-      status: _safeEnum(json['status'], statuses, pending),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-255-      sourceType: _nullableString(json, 'source_type'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-256-      sourceId: _nullableString(json, 'source_id'),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-257-      isRecurring: _bool(json, 'is_recurring'),
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-410-        'amount': amount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-411-        'tax_amount': taxAmount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-412-        'total_amount': effectiveTotal,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-413-        'received_amount': receivedAmount,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-414-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-415-        'revenue_date': _dateToJson(revenueDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-416-        'due_date': _dateToJson(dueDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-417-        'received_date': _dateToJson(receivedDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart:418:        'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-419-        'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-420-        'customer_id': customerId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-421-        'customer_name': customerName,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-422-        'invoice_id': invoiceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-423-        'order_id': orderId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-424-        'reference': reference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-425-        'external_reference': externalReference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-426-        'payment_method': paymentMethod,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-427-        'status': status,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-428-        'source_type': sourceType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-429-        'source_id': sourceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-430-        'is_recurring': isRecurring,
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-445-        'amount': _round2(amount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-446-        'tax_amount': _round2(taxAmount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-447-        'total_amount': _round2(effectiveTotal),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-448-        'received_amount': _round2(receivedAmount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-449-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-450-        'revenue_date': _dateToJson(revenueDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-451-        'due_date': _dateToJson(dueDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-452-        'received_date': _dateToJson(receivedDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart:453:        'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-454-        'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-455-        'customer_id': customerId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-456-        'customer_name': customerName,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-457-        'invoice_id': invoiceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-458-        'order_id': orderId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-459-        'reference': reference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-460-        'external_reference': externalReference,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-461-        'payment_method': paymentMethod,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-462-        'status': status,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-463-        'source_type': sourceType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-464-        'source_id': sourceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-465-        'is_recurring': isRecurring,
+
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-485-      payload.addAll({
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-486-        'revenue_type': revenueType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-487-        'amount': _round2(amount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-488-        'tax_amount': _round2(taxAmount),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-489-        'total_amount': _round2(effectiveTotal),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-490-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-491-        'revenue_date': _dateToJson(revenueDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-492-        'due_date': _dateToJson(dueDate),
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart:493:        'category_id': categoryId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-494-        'account_id': accountId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-495-        'customer_id': customerId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-496-        'invoice_id': invoiceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-497-        'order_id': orderId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-498-        'payment_method': paymentMethod,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-499-        'source_type': sourceType,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-500-        'source_id': sourceId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-501-        'is_recurring': isRecurring,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-502-        'recurring_revenue_id': recurringRevenueId,
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-503-      });
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-504-    }
+lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart-505-    payload['updated_at'] = DateTime.now().toUtc().toIso8601String();
+
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1458-        'title': _text('title'),
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1459-        'description': _optional('description'),
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1460-        'amount': amount,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1461-        'tax_amount': tax,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1462-        'total_amount': amount + tax,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1463-        'currency': currency,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1464-        'expense_date': _date.toIso8601String().split('T').first,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1465-        'due_date': _dueDate?.toIso8601String().split('T').first,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart:1466:        'category_id': _categoryId,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1467-        'supplier_name': _optional('supplier'),
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1468-        'reference': _optional('reference'),
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1469-        'payment_method': _method,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1470-        'approval_status': _status,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1471-        'is_recurring': _recurring,
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1472-        'attachment_url': _optional('attachment'),
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1473-        'notes': _optional('notes'),
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1474-        'updated_at': _nowIso(),
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1475-      };
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1476-
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1477-      if (_editing) {
+lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart-1478-        // Toute modification exige une nouvelle validation.
+
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-37-        query = query.eq('status', status);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-38-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-39-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-40-      if (periodType != null && periodType.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-41-        query = query.eq('period_type', periodType);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-42-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-43-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-44-      if (categoryId != null && categoryId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart:45:        query = query.eq('category_id', categoryId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-46-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-47-                                                                 lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-48-      if (departmentId != null && departmentId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-49-        query = query.eq('department_id', departmentId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-50-      }                                                          lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-51-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-52-      if (startDate != null) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-53-        query = query.gte(
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-54-          'end_date',
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-55-          _dateOnly(startDate),
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-56-        );
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart-57-      }
+
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-37-    bool ascending = false,
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-38-    int limit = 50,
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-39-    int offset = 0,
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-40-  }) async {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-41-    try {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-42-      var queryBuilder = _db.from(table).select().eq('shop_id', shopId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-43-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-44-      if (categoryId != null && categoryId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart:45:        queryBuilder = queryBuilder.eq('category_id', categoryId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-46-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-47-      if (accountId != null && accountId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-48-        queryBuilder = queryBuilder.eq('account_id', accountId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-49-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-50-      if (supplierId != null && supplierId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-51-        queryBuilder = queryBuilder.eq('supplier_id', supplierId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-52-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-53-      if (approvalStatus != null && approvalStatus.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-54-        queryBuilder = queryBuilder.eq('approval_status', approvalStatus);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-55-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-56-      if (paymentStatus != null && paymentStatus.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-57-        queryBuilder = queryBuilder.eq('payment_status', paymentStatus);
+
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-644-    double? minAmount,
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-645-    double? maxAmount,
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-646-    String? query,
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-647-  }) async {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-648-    try {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-649-      var queryBuilder = _db.from(table).select('id').eq('shop_id', shopId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-650-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-651-      if (categoryId != null && categoryId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart:652:        queryBuilder = queryBuilder.eq('category_id', categoryId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-653-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-654-      if (accountId != null && accountId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-655-        queryBuilder = queryBuilder.eq('account_id', accountId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-656-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-657-      if (supplierId != null && supplierId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-658-        queryBuilder = queryBuilder.eq('supplier_id', supplierId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-659-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-660-      if (approvalStatus != null && approvalStatus.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-661-        queryBuilder = queryBuilder.eq('approval_status', approvalStatus);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-662-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-663-      if (paymentStatus != null && paymentStatus.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-664-        queryBuilder = queryBuilder.eq('payment_status', paymentStatus);
+
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-823-                                                               lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-824-      // Calculer les stats par catégorie
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-825-      final stats = grouped.entries.map((entry) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-826-        final categoryExpenses = entry.value;
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-827-        final totalAmount = categoryExpenses.fold<double>(0, (sum, e) => sum + e.effectiveTotal);                                                                                                                        lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-828-        final count = categoryExpenses.length;
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-829-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-830-        return {                                               lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart:831:          'category_id': entry.key,
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-832-          'count': count,
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-833-          'total_amount': totalAmount,
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-834-        };
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-835-      }).toList();
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-836-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-837-      // Trier par montant décroissant
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-838-      stats.sort((a, b) => (b['total_amount'] as double).compareTo(a['total_amount'] as double));
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-839-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-840-      return stats;
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-841-    } catch (e) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-842-      throw Exception('Impossible de charger la répartition par catégorie : $e');
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_expense_repository.dart-843-    }
+
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-37-        query = query.eq('status', status);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-38-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-39-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-40-      if (periodType != null && periodType.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-41-        query = query.eq('period_type', periodType);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-42-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-43-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-44-      if (categoryId != null && categoryId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak:45:        query = query.eq('category_id', categoryId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-46-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-47-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-48-      if (departmentId != null && departmentId.isNotEmpty) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-49-        query = query.eq('department_id', departmentId);
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-50-      }
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-51-
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-52-      if (startDate != null) {
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-53-        query = query.gte(
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-54-          'end_date',
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-55-          _dateOnly(startDate),
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-56-        );
+lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_budget_repository.dart.bak-57-      }
+========== REPORT MODEL ==========
+
+// lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_report_model.dart
+
+class GtmFinancialReportModel {
+final String? id;
+final String shopId;
+final String ownerId;
+final int? fileSize;
+
+final String title;
+final String reportType;
+final String periodType;
+
+final DateTime periodStart;
+final DateTime periodEnd;
+
+final String currency;
+final String status;
+final String exportFormat;
+
+// Filtres du rapport
+final String? categoryId;
+final String? accountId;
+final String? departmentId;
+
+final bool includePending;
+final bool includeCancelled;
+
+// Résultats consolidés : valeurs calculées côté serveur
+final double totalRevenue;
+final double receivedRevenue;
+final double outstandingRevenue;
+
+final double totalExpenses;
+final double paidExpenses;
+final double unpaidExpenses;
+
+final double costOfGoodsSold;
+final double grossProfit;
+final double operatingProfit;
+final double netProfit;
+final double profitMargin;
+
+final double openingBalance;
+final double closingBalance;
+
+final double totalInflows;
+final double totalOutflows;
+final double netCashflow;
+
+final double budgetAmount;
+final double budgetSpent;
+final double budgetVariance;
+
+final int transactionCount;
+
+// Métadonnées de génération
+final String? fileUrl;
+final String? storagePath;
+final String? notes;
+final String? generatedBy;
+
+final DateTime? generatedAt;
+final DateTime? createdAt;
+final DateTime? updatedAt;
+
+final String? description;
+final String? createdBy;
+final List<String> categoryIds;
+final List<String> accountIds;
+final List<String> departmentIds;
+
+const GtmFinancialReportModel({
+this.fileSize,
+this.description,
+this.createdBy,
+this.categoryIds = const [],
+this.accountIds = const [],
+this.departmentIds = const [],
+this.id,
+required this.shopId,
+required this.ownerId,
+required this.title,
+required this.reportType,
+required this.periodType,
+required this.periodStart,
+required this.periodEnd,
+required this.currency,
+this.status = 'draft',
+this.exportFormat = 'pdf',
+this.categoryId,
+this.accountId,
+this.departmentId,
+this.includePending = false,
+this.includeCancelled = false,
+this.totalRevenue = 0,
+this.receivedRevenue = 0,
+this.outstandingRevenue = 0,
+this.totalExpenses = 0,
+this.paidExpenses = 0,
+this.unpaidExpenses = 0,
+this.costOfGoodsSold = 0,
+this.grossProfit = 0,
+this.operatingProfit = 0,
+this.netProfit = 0,
+this.profitMargin = 0,
+this.openingBalance = 0,
+this.closingBalance = 0,
+this.totalInflows = 0,
+this.totalOutflows = 0,
+this.netCashflow = 0,
+this.budgetAmount = 0,
+this.budgetSpent = 0,
+this.budgetVariance = 0,
+this.transactionCount = 0,
+this.fileUrl,
+this.storagePath,
+this.notes,
+this.generatedBy,
+this.generatedAt,
+this.createdAt,
+this.updatedAt,
+});
+
+// Types de rapports
+static const List<String> reportTypes = [
+'financial_summary',
+'income_statement',
+'cashflow',
+'expense_summary',
+'revenue_summary',
+'budget_vs_actual',
+'custom',
+];
+
+// Périodes
+static const List<String> periodTypes = [
+'daily',
+'weekly',
+'monthly',
+'quarterly',
+'yearly',
+'custom',
+];
+
+// Formats d'export
+static const List<String> exportFormats = [
+'pdf',
+'xlsx',
+'csv',
+'json',
+];
+
+// Statuts
+static const List<String> statuses = [
+'draft',
+'generated',
+'archived',
+];
+
+// ---------------------------------------------------------------------------
+// COMPUTED VALUES
+// ---------------------------------------------------------------------------
+
+double get calculatedGrossProfit =>
+totalRevenue - costOfGoodsSold;
+
+double get calculatedOperatingProfit =>
+calculatedGrossProfit - totalExpenses;
+
+double get calculatedNetCashflow =>
+totalInflows - totalOutflows;
+
+double get calculatedBudgetVariance =>
+budgetAmount - budgetSpent;
+
+double get revenueCollectionRate {
+if (totalRevenue <= 0) return 0;
+return (receivedRevenue / totalRevenue) * 100;
+}
+
+double get expensePaymentRate {
+if (totalExpenses <= 0) return 0;
+return (paidExpenses / totalExpenses) * 100;
+}
+
+double get calculatedProfitMargin {
+if (totalRevenue <= 0) return 0;
+return (netProfit / totalRevenue) * 100;
+}
+
+double get budgetUsagePercentage {
+if (budgetAmount <= 0) return 0;
+return (budgetSpent / budgetAmount) * 100;
+}
+
+bool get isDraft => status == 'draft';
+bool get isGenerated => status == 'generated';
+bool get isArchived => status == 'archived';
+
+bool get hasFile =>
+(fileUrl != null && fileUrl!.isNotEmpty) ||
+(storagePath != null && storagePath!.isNotEmpty);
+
+bool get isOverBudget => budgetSpent > budgetAmount;
+
+bool get isProfitable => netProfit > 0;
+
+bool get hasLoss => netProfit < 0;
+
+bool get hasOutstandingRevenue => outstandingRevenue > 0;
+
+Duration get periodDuration =>
+periodEnd.difference(periodStart);
+
+// ---------------------------------------------------------------------------
+// JSON PARSING
+// ---------------------------------------------------------------------------
+
+factory GtmFinancialReportModel.fromJson(
+Map<String, dynamic> json,
+) {
+double toDouble(dynamic value) {
+if (value == null) return 0;
+if (value is num) return value.toDouble();
+return double.tryParse(value.toString()) ?? 0;
+}
+
+int toInt(dynamic value) {  
+  if (value == null) return 0;  
+  if (value is num) return value.toInt();  
+  return int.tryParse(value.toString()) ?? 0;  
+}  
+
+DateTime parseDate(dynamic value) {  
+  if (value == null) {  
+    throw const FormatException(  
+      'Date obligatoire absente du rapport.',  
+    );  
+  }  
+
+  return DateTime.parse(value.toString());  
+}  
+
+DateTime? parseNullableDate(dynamic value) {  
+  if (value == null) return null;  
+  return DateTime.tryParse(value.toString());  
+}  
+
+String? nullableString(dynamic value) {  
+  if (value == null) return null;  
+  final result = value.toString().trim();  
+  return result.isEmpty ? null : result;  
+}  
+
+return GtmFinancialReportModel(  
+  id: nullableString(json['id']),  
+  shopId: json['shop_id']?.toString() ?? '',  
+  ownerId: json['owner_id']?.toString() ?? '',  
+  title: json['title']?.toString() ?? '',  
+  reportType: json['report_type']?.toString() ??  
+      'financial_summary',  
+  periodType: json['period_type']?.toString() ?? 'monthly',  
+  periodStart: parseDate(json['period_start']),  
+  periodEnd: parseDate(json['period_end']),  
+  currency: json['currency']?.toString() ?? 'USD',  
+  status: json['status']?.toString() ?? 'draft',  
+  exportFormat: json['export_format']?.toString() ?? 'pdf',  
+  categoryId: nullableString(json['category_id']),  
+  accountId: nullableString(json['account_id']),  
+  departmentId: nullableString(json['department_id']),  
+  includePending: json['include_pending'] == true,  
+  includeCancelled: json['include_cancelled'] == true,  
+  totalRevenue: toDouble(json['total_revenue']),  
+  receivedRevenue: toDouble(json['received_revenue']),  
+  outstandingRevenue: toDouble(json['outstanding_revenue']),  
+  totalExpenses: toDouble(json['total_expenses']),  
+  paidExpenses: toDouble(json['paid_expenses']),                                                                                                            unpaidExpenses: toDouble(json['unpaid_expenses']),  
+  costOfGoodsSold: toDouble(json['cost_of_goods_sold']),  
+  grossProfit: toDouble(json['gross_profit']),  
+  operatingProfit: toDouble(json['operating_profit']),                                                                                                      netProfit: toDouble(json['net_profit']),  
+  profitMargin: toDouble(json['profit_margin']),  
+  openingBalance: toDouble(json['opening_balance']),                                                                                                        closingBalance: toDouble(json['closing_balance']),  
+  totalInflows: toDouble(json['total_inflows']),                                                                                                            totalOutflows: toDouble(json['total_outflows']),  
+  netCashflow: toDouble(json['net_cashflow']),                                                                                                              budgetAmount: toDouble(json['budget_amount']),  
+  budgetSpent: toDouble(json['budget_spent']),  
+  budgetVariance: toDouble(json['budget_variance']),                                                                                                        transactionCount: toInt(json['transaction_count']),  
+  fileUrl: nullableString(json['file_url']),  
+  storagePath: nullableString(json['storage_path']),  
+  notes: nullableString(json['notes']),                                                                                                                     generatedBy: nullableString(json['generated_by']),  
+  generatedAt: parseNullableDate(json['generated_at']),                                                                                                     createdAt: parseNullableDate(json['created_at']),  
+  updatedAt: parseNullableDate(json['updated_at']),  
+);                                                                                                                                                      }  
+                                                                                                                                                        // ---------------------------------------------------------------------------
+
+// INSERT                                                                                                                                                 // Seules les métadonnées de génération sont envoyées.
+// Les indicateurs financiers sont calculés côté serveur.
+// ---------------------------------------------------------------------------
+
+Map<String, dynamic> toInsertJson() {
+return {
+'shop_id': shopId,
+'owner_id': ownerId,
+'title': title.trim(),
+'report_type': reportType,
+'period_type': periodType,
+'period_start': periodStart.toIso8601String(),
+'period_end': periodEnd.toIso8601String(),
+'currency': currency.toUpperCase(),
+'status': 'draft',
+'export_format': exportFormat,
+'category_id': categoryId,
+'account_id': accountId,
+'department_id': departmentId,
+'include_pending': includePending,
+'include_cancelled': includeCancelled,
+'notes': notes,
+};
+}
+
+// ---------------------------------------------------------------------------
+// UPDATE
+// Les résultats financiers et les fichiers générés
+// ne sont pas modifiables directement depuis Flutter.
+// ---------------------------------------------------------------------------
+
+Map<String, dynamic> toUpdateJson() {
+return {
+'title': title.trim(),
+'report_type': reportType,
+'period_type': periodType,
+'period_start': periodStart.toIso8601String(),
+'period_end': periodEnd.toIso8601String(),
+'currency': currency.toUpperCase(),
+'export_format': exportFormat,
+'category_id': categoryId,
+'account_id': accountId,
+'department_id': departmentId,
+'include_pending': includePending,
+'include_cancelled': includeCancelled,
+'notes': notes,
+};                                                                                                                                                      }
+// ---------------------------------------------------------------------------
+// VALIDATION
+// ---------------------------------------------------------------------------
+
+List<String> validate() {
+final errors = <String>[];
+
+if (shopId.trim().isEmpty) {  
+  errors.add('La boutique est obligatoire.');  
+}  
+
+if (ownerId.trim().isEmpty) {  
+  errors.add('Le propriétaire est obligatoire.');  
+}                                                                                                                                                       
+if (title.trim().isEmpty) {  
+  errors.add('Le titre du rapport est obligatoire.');  
+}  
+
+if (!reportTypes.contains(reportType)) {  
+  errors.add('Type de rapport invalide.');                                                                                                                }  
+
+if (!periodTypes.contains(periodType)) {  
+  errors.add('Période du rapport invalide.');  
+}  
+
+if (!exportFormats.contains(exportFormat)) {  
+  errors.add('Format d’export invalide.');  
+}  
+
+if (!statuses.contains(status)) {  
+  errors.add('Statut du rapport invalide.');  
+}  
+
+if (periodEnd.isBefore(periodStart)) {  
+  errors.add(                                                                                                                                                 'La date de fin doit être postérieure à la date de début.',  
+  );                                                                                                                                                      }  
+
+if (currency.trim().isEmpty) {  
+  errors.add('La devise est obligatoire.');                                                                                                               }  
+
+if (transactionCount < 0) {  
+  errors.add('Le nombre de transactions est invalide.');  
+}  
+                                                                                                                                                          return errors;
+
+}
+// ---------------------------------------------------------------------------
+// COPY WITH
+// ---------------------------------------------------------------------------
+
+GtmFinancialReportModel copyWith({
+String? id,
+String? shopId,
+String? ownerId,
+String? title,
+String? reportType,
+String? periodType,
+DateTime? periodStart,
+DateTime? periodEnd,
+String? currency,
+String? status,
+String? exportFormat,
+String? categoryId,
+String? accountId,
+String? departmentId,
+bool? includePending,
+bool? includeCancelled,
+double? totalRevenue,
+double? receivedRevenue,
+double? outstandingRevenue,
+double? totalExpenses,
+double? paidExpenses,
+double? unpaidExpenses,
+double? costOfGoodsSold,
+double? grossProfit,
+double? operatingProfit,
+double? netProfit,
+double? profitMargin,                                                                                                                                     double? openingBalance,
+double? closingBalance,
+double? totalInflows,
+double? totalOutflows,
+double? netCashflow,
+double? budgetAmount,
+double? budgetSpent,
+double? budgetVariance,
+int? transactionCount,                                                                                                                                    String? fileUrl,
+String? storagePath,
+String? notes,
+String? generatedBy,                                                                                                                                      DateTime? generatedAt,
+DateTime? createdAt,
+DateTime? updatedAt,
+}) {
+return GtmFinancialReportModel(
+id: id ?? this.id,
+shopId: shopId ?? this.shopId,
+ownerId: ownerId ?? this.ownerId,
+title: title ?? this.title,
+reportType: reportType ?? this.reportType,
+periodType: periodType ?? this.periodType,                                                                                                                periodStart: periodStart ?? this.periodStart,
+periodEnd: periodEnd ?? this.periodEnd,
+currency: currency ?? this.currency,
+status: status ?? this.status,
+exportFormat: exportFormat ?? this.exportFormat,
+categoryId: categoryId ?? this.categoryId,
+accountId: accountId ?? this.accountId,
+departmentId: departmentId ?? this.departmentId,
+includePending: includePending ?? this.includePending,
+includeCancelled: includeCancelled ?? this.includeCancelled,
+totalRevenue: totalRevenue ?? this.totalRevenue,
+receivedRevenue: receivedRevenue ?? this.receivedRevenue,
+outstandingRevenue:
+outstandingRevenue ?? this.outstandingRevenue,
+totalExpenses: totalExpenses ?? this.totalExpenses,
+paidExpenses: paidExpenses ?? this.paidExpenses,
+unpaidExpenses: unpaidExpenses ?? this.unpaidExpenses,
+costOfGoodsSold: costOfGoodsSold ?? this.costOfGoodsSold,
+grossProfit: grossProfit ?? this.grossProfit,
+operatingProfit: operatingProfit ?? this.operatingProfit,
+netProfit: netProfit ?? this.netProfit,
+profitMargin: profitMargin ?? this.profitMargin,
+openingBalance: openingBalance ?? this.openingBalance,
+closingBalance: closingBalance ?? this.closingBalance,                                                                                                    totalInflows: totalInflows ?? this.totalInflows,
+totalOutflows: totalOutflows ?? this.totalOutflows,
+netCashflow: netCashflow ?? this.netCashflow,
+budgetAmount: budgetAmount ?? this.budgetAmount,                                                                                                          budgetSpent: budgetSpent ?? this.budgetSpent,
+budgetVariance: budgetVariance ?? this.budgetVariance,                                                                                                    transactionCount: transactionCount ?? this.transactionCount,
+fileUrl: fileUrl ?? this.fileUrl,
+storagePath: storagePath ?? this.storagePath,
+notes: notes ?? this.notes,
+generatedBy: generatedBy ?? this.generatedBy,
+generatedAt: generatedAt ?? this.generatedAt,
+createdAt: createdAt ?? this.createdAt,
+updatedAt: updatedAt ?? this.updatedAt,
+);
+}
+
+bool get canGenerate => true;
+bool get canArchive => true;
+bool get canRestore => true;
+bool get canDelete => true;
+bool get canDownload => fileUrl != null && fileUrl!.isNotEmpty;
+bool get canDuplicate => true;                                                                                                                            bool get isOverdue => false;
+String get periodLabel => '';
+String typeLabel(dynamic context) => reportType;
+dynamic get typeColor => null;
+dynamic get statusColor => null;
+dynamic get typeIcon => null;
+}
+========== REPORT REPOSITORY ==========
+// lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_financial_report_repository.dart
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../models/gtm_financial_report_model.dart';
+
+class GtmFinancialReportRepository {
+final SupabaseClient _db;
+
+GtmFinancialReportRepository(this._db);
+static const String table = 'gtm_financial_reports';
+// ===========================================================================
+// GET REPORTS                                                                                                                                            // ===========================================================================
+
+Future<List<GtmFinancialReportModel>> getReports({
+required String shopId,
+String? reportType,                                                                                                                                       String? status,
+String? periodType,
+DateTime? startDate,                                                                                                                                      DateTime? endDate,
+int limit = 30,
+int offset = 0,
+}) async {
+try {
+var query = _db
+.from(table)
+.select()
+.eq('shop_id', shopId);
+
+if (reportType != null && reportType.isNotEmpty) {  
+    query = query.eq('report_type', reportType);                                                                                                            }  
+
+  if (status != null && status.isNotEmpty) {  
+    query = query.eq('status', status);  
+  }  
+
+  if (periodType != null && periodType.isNotEmpty) {  
+    query = query.eq('period_type', periodType);  
+  }  
+
+  if (startDate != null) {  
+    query = query.gte(  
+      'period_end',  
+      _dateOnly(startDate),  
+    );  
+  }  
+
+  if (endDate != null) {  
+    query = query.lte(  
+      'period_start',  
+      _dateOnly(endDate),  
+    );  
+  }  
+
+  final rows = await query  
+      .order('created_at', ascending: false)  
+      .range(offset, offset + limit - 1);  
+
+  return rows  
+      .map(  
+        (row) => GtmFinancialReportModel.fromJson(  
+          Map<String, dynamic>.from(row),  
+        ),  
+      )  
+      .toList();  
+} catch (e) {  
+  throw Exception('Impossible de charger les rapports financiers : $e');  
+}
+
+}
+
+// ===========================================================================
+// GET REPORT BY ID
+// ===========================================================================
+
+Future<GtmFinancialReportModel?> getReportById({
+required String shopId,
+required String reportId,
+}) async {
+try {
+final row = await _db
+.from(table)
+.select()                                                                                                                                                 .eq('shop_id', shopId)
+.eq('id', reportId)
+.maybeSingle();
+
+if (row == null) return null;  
+
+  return GtmFinancialReportModel.fromJson(  
+    Map<String, dynamic>.from(row),  
+  );  
+} catch (e) {  
+  throw Exception('Impossible de charger ce rapport : $e');  
+}
+
+}
+
+// ===========================================================================
+// CREATE REPORT DEFINITION
+// ===========================================================================
+
+Future<GtmFinancialReportModel> createReport(
+GtmFinancialReportModel report,
+) async {
+final errors = report.validate();
+
+if (errors.isNotEmpty) {  
+  throw Exception(errors.join('\n'));  
+}  
+
+try {  
+  final row = await _db  
+      .from(table)  
+      .insert(report.toInsertJson())  
+      .select()  
+      .single();  
+
+  return GtmFinancialReportModel.fromJson(  
+    Map<String, dynamic>.from(row),  
+  );  
+} catch (e) {  
+  throw Exception('Impossible de créer le rapport : $e');  
+}
+
+}
+
+// ===========================================================================
+// UPDATE REPORT DEFINITION
+// ===========================================================================
+
+Future<GtmFinancialReportModel> updateReport(
+GtmFinancialReportModel report,
+) async {
+if (report.id == null || report.id!.isEmpty) {
+throw Exception('Identifiant du rapport manquant.');
+}
+
+if (report.isGenerated || report.isArchived) {  
+  throw Exception(  
+    'Un rapport généré ou archivé ne peut plus être modifié.',  
+  );  
+}  
+
+final errors = report.validate();  
+
+if (errors.isNotEmpty) {  
+  throw Exception(errors.join('\n'));  
+}  
+
+try {  
+  final row = await _db  
+      .from(table)  
+      .update(report.toUpdateJson())  
+      .eq('id', report.id!)  
+      .eq('shop_id', report.shopId)  
+      .eq('status', 'draft')  
+      .select()  
+      .single();  
+                                                                                                                                                            return GtmFinancialReportModel.fromJson(  
+    Map<String, dynamic>.from(row),  
+  );  
+} catch (e) {  
+  throw Exception('Impossible de modifier le rapport : $e');  
+}
+
+}
+
+// ===========================================================================
+// ARCHIVE REPORT
+// ===========================================================================
+
+Future<GtmFinancialReportModel> archiveReport({
+required String shopId,
+required String reportId,
+}) async {
+try {
+final row = await _db
+.from(table)
+.update({'status': 'archived'})
+.eq('shop_id', shopId)
+.eq('id', reportId)
+.eq('status', 'generated')
+.select()
+.single();
+
+return GtmFinancialReportModel.fromJson(  
+    Map<String, dynamic>.from(row),  
+  );  
+} catch (e) {  
+  throw Exception('Impossible d’archiver le rapport : $e');  
+}
+
+}
+
+// ===========================================================================
+// DELETE DRAFT REPORT
+// ===========================================================================
+
+Future<void> deleteDraftReport({
+required String shopId,
+required String reportId,
+}) async {
+try {
+await _db
+.from(table)
+.delete()
+.eq('shop_id', shopId)
+.eq('id', reportId)
+.eq('status', 'draft');
+} catch (e) {
+throw Exception('Impossible de supprimer le rapport : $e');
+}
+}
+
+// ===========================================================================
+// GENERATED REPORTS                                                                                                                                      // ===========================================================================
+
+Future<List<GtmFinancialReportModel>> getGeneratedReports({                                                                                                 required String shopId,
+int limit = 30,                                                                                                                                         }) async {
+try {                                                                                                                                                       final rows = await _db
+.from(table)
+.select()
+.eq('shop_id', shopId)
+.eq('status', 'generated')
+.order('generated_at', ascending: false)
+.limit(limit);
+
+return rows  
+      .map(  
+        (row) => GtmFinancialReportModel.fromJson(  
+          Map<String, dynamic>.from(row),  
+        ),  
+      )  
+      .toList();  
+} catch (e) {  
+  throw Exception('Impossible de charger les rapports générés : $e');  
+}
+
+}
+
+// ===========================================================================
+// REPORT COUNTS
+// ===========================================================================
+
+Future<Map<String, int>> getReportCounts({
+required String shopId,
+}) async {
+try {
+final rows = await _db
+.from(table)
+.select('status')
+.eq('shop_id', shopId);
+
+final result = <String, int>{  
+    'draft': 0,  
+    'generated': 0,  
+    'archived': 0,  
+    'total': rows.length,  
+  };  
+
+  for (final row in rows) {  
+    final status = row['status']?.toString();  
+
+    if (status != null && result.containsKey(status)) {  
+      result[status] = result[status]! + 1;  
+    }  
+  }  
+
+  return result;  
+} catch (e) {  
+  throw Exception('Impossible de compter les rapports : $e');  
+}
+
+}
+
+// ===========================================================================
+// HELPERS
+// ===========================================================================
+
+String _dateOnly(DateTime date) {
+return '${date.year.toString().padLeft(4, '0')}-'
+'${date.month.toString().padLeft(2, '0')}-'
+'${date.day.toString().padLeft(2, '0')}';
+}
+}
+~/sona_ai $
