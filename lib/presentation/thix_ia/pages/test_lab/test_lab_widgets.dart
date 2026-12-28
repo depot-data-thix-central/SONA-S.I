@@ -1693,9 +1693,8 @@ Future<void> tlSharePdf(
                           child: pw.Stack(
                             children: [
                               pw.Container(height: 8, color: tile),
-                              pw.FractionallySizedBox(
+                              pw.Container(
                                 alignment: pw.Alignment.centerLeft,
-                                widthFactor: stats.score / 100,
                                 child: pw.Container(
                                     height: 8, color: scoreColor),
                               ),

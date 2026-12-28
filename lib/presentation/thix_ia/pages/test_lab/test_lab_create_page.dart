@@ -1645,7 +1645,6 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
       controller: _scrollFor(i),
       thickness: 6,
       radius: const Radius.circular(8),
-      trackColor: _C.navy.withOpacity(0.05),
       child: ListView(
         controller: _scrollFor(i),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 26),

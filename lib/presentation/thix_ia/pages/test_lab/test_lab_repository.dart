@@ -518,15 +518,16 @@ class TlRepository {
     bool ascending = false,
   }) =>
       _op(() async {
-        var q = _db.from(_campaignsTable).select();
+        PostgrestFilterBuilder<List>> q =
+            _db.from(_campaignsTable).select();
         if (filter != null) filter.applyTo(q);
         if (search != null && search.trim().isNotEmpty) {
           q = q.or('name.ilike.%$search%,product.ilike.%$search%,'
               'city.ilike.%$search%,country.ilike.%$search%');
         }
-        q = q.order(orderBy, ascending: ascending);
-        q = q.range(paging.from, paging.to);
-        final rows = await q;
+        final rows = await q
+            .order(orderBy, ascending: ascending)
+            .range(paging.from, paging.to);
         return (rows as List).map((r) => TlCampaign(Map<String, dynamic>.from(r))).toList();
       }, tag: 'campaigns');
 
