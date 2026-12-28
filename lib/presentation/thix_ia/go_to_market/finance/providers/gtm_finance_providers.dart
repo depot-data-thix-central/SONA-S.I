@@ -18,7 +18,6 @@ import '../repositories/gtm_finance_repository.dart';
 final gtmFinanceRepositoryProvider =
     Provider<GtmFinanceRepository>((ref) {
   return GtmFinanceRepository(gtmDb);
-});
 
 // ============================================================================
 // FINANCE FILTERS
@@ -47,7 +46,6 @@ class GtmFinanceFilters {
     this.endDate,
     this.limit = 50,
     this.offset = 0,
-  });
 
   GtmFinanceFilters copyWith({
     String? accountId,
@@ -95,7 +93,6 @@ class GtmFinanceFilters {
 final gtmFinanceFiltersProvider =
     StateProvider<GtmFinanceFilters>((ref) {
   return const GtmFinanceFilters();
-});
 
 // ============================================================================
 // FINANCIAL ACCOUNTS
@@ -110,7 +107,6 @@ final gtmFinancialAccountsProvider =
   return ref.watch(gtmFinanceRepositoryProvider).getAccounts(
         shopId: shop['id'].toString(),
       );
-});
 
 final gtmAllFinancialAccountsProvider =
     FutureProvider.autoDispose<List<GtmFinancialAccountModel>>((ref) async {
@@ -122,7 +118,6 @@ final gtmAllFinancialAccountsProvider =
         shopId: shop['id'].toString(),
         activeOnly: false,
       );
-});
 
 final gtmFinancialAccountDetailProvider = FutureProvider.autoDispose
     .family<GtmFinancialAccountModel?, String>((ref, accountId) async {
@@ -136,7 +131,6 @@ final gtmFinancialAccountDetailProvider = FutureProvider.autoDispose
         shopId: shop['id'].toString(),
         accountId: accountId,
       );
-});
 
 // ============================================================================
 // TRANSACTIONS
@@ -161,7 +155,6 @@ final gtmFinancialTransactionsProvider =
         limit: filters.limit,
         // offset: filters.offset,
       );
-});
 
 final gtmFinancialTransactionDetailProvider = FutureProvider.autoDispose
     .family<GtmFinancialTransactionModel?, String>(
@@ -176,7 +169,6 @@ final gtmFinancialTransactionDetailProvider = FutureProvider.autoDispose
         shopId: shop['id'].toString(),
         transactionId: transactionId,
       );
-});
 
 // ============================================================================
 // REVENUES
@@ -200,7 +192,6 @@ final gtmRevenuesProvider =
         limit: filters.limit,
         // offset: filters.offset,
       );
-});
 
 final gtmRevenueDetailProvider = FutureProvider.autoDispose
     .family<GtmRevenueModel?, String>((ref, revenueId) async {
@@ -214,7 +205,6 @@ final gtmRevenueDetailProvider = FutureProvider.autoDispose
         shopId: shop['id'].toString(),
         revenueId: revenueId,
       );
-});
 
 // ============================================================================
 // CASH FLOW
@@ -235,7 +225,6 @@ final gtmCashflowsProvider =
         endDate: filters.endDate,
         limit: filters.limit,
       );
-});
 
 final gtmCashflowDetailProvider = FutureProvider.autoDispose
     .family<GtmCashflowModel?, String>((ref, cashflowId) async {
@@ -249,7 +238,6 @@ final gtmCashflowDetailProvider = FutureProvider.autoDispose
         shopId: shop['id'].toString(),
         cashflowId: cashflowId,
       );
-});
 
 // ============================================================================
 // FINANCE ACTIONS
@@ -372,9 +360,7 @@ class GtmFinanceActions {
 final gtmFinanceActionsProvider = Provider<GtmFinanceActions>((ref) => GtmFinanceActions(ref));
 
 final gtmExpenseCategoriesProvider = FutureProvider.autoDispose<List<GtmExpenseCategoryModel>>((ref) async => const []);
-});
 
 final gtmRevenueStatsProvider =
-    FutureProvider.autoDispose>((ref) async {
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
   return const {};
-});
