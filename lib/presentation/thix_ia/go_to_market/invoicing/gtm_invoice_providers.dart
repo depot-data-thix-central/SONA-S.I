@@ -1,13 +1,24 @@
+//lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_providers.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 import 'gtm_invoice_models.dart';
+import 'gtm_invoice_pdf.dart';
 import 'gtm_invoice_repository.dart';
+import 'gtm_invoice_settings.dart';
+import 'gtm_invoice_settings_repository.dart';
 
 // ══════════════════════════════════════════════════════════════
 // REPOSITORY
 // ══════════════════════════════════════════════════════════════
 final gtmInvoiceRepositoryProvider = Provider<GtmInvoiceRepository>(
   (ref) => GtmInvoiceRepository(),
+);
+
+/// ✅ Réactive le repository paramètres existant (source unique entreprise).
+final gtmInvoiceSettingsRepositoryProvider =
+    Provider<GtmInvoiceSettingsRepository>(
+  (ref) => GtmInvoiceSettingsRepository(),
 );
 
 // ══════════════════════════════════════════════════════════════
@@ -38,7 +49,7 @@ final gtmQuotesProvider =
       ),
 );
 
-/// ✅ NOUVEAU — Reçus uniquement
+/// Reçus uniquement
 final gtmReceiptsProvider =
     FutureProvider.autoDispose.family<List<GtmInvoice>, String>(
   (ref, shopId) => ref.watch(gtmInvoiceRepositoryProvider).getDocuments(
@@ -68,23 +79,59 @@ final gtmDocumentSearchProvider = FutureProvider.autoDispose.family<
       ),
 );
 
-/// ✅ NOUVEAU — Factures en retard
+/// Factures en retard
 final gtmOverdueInvoicesProvider =
     FutureProvider.autoDispose.family<List<GtmInvoice>, String>(
   (ref, shopId) => ref.watch(gtmInvoiceRepositoryProvider).getOverdue(shopId),
 );
 
-/// ✅ NOUVEAU — Documents d'un client (pour la fiche client)
+/// Documents d'un client (pour la fiche client)
 final gtmCustomerDocumentsProvider = FutureProvider.autoDispose.family<
     List<GtmInvoice>, ({String shopId, String customerId})>(
   (ref, p) => ref.watch(gtmInvoiceRepositoryProvider).getDocuments(shopId: p.shopId).then((docs) => docs.where((d) => d.customerId == p.customerId).toList()),
 );
 
-/// ✅ NOUVEAU — Statistiques facturation
+/// Statistiques facturation
 final gtmInvoiceStatsProvider =
     FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
   (ref, shopId) => ref.watch(gtmInvoiceRepositoryProvider).getStats(shopId),
 );
+
+// ══════════════════════════════════════════════════════════════
+// ✅ DONNÉES PDF · entreprise + logo + paiements
+// ══════════════════════════════════════════════════════════════
+/// Non-autoDispose : invalidé explicitement avant chaque génération PDF
+/// pour garantir des paramètres/logo/paiements frais.
+final gtmInvoicePdfDataProvider = FutureProvider.family<
+    GtmInvoicePdfData, ({String shopId, String invoiceId})>((ref, p) async {
+  final settings =
+      await ref.watch(gtmInvoiceSettingsRepositoryProvider).getSettings(p.shopId);
+  final payments =
+      await ref.watch(gtmInvoicePaymentsProvider(p.invoiceId).future);
+
+  Uint8List? logoBytes;
+  final logoUrl = settings.logoUrl;
+  if (logoUrl != null && logoUrl.isNotEmpty) {
+    try {
+      final res = await http.get(Uri.parse(logoUrl));
+      if (res.statusCode == 200) logoBytes = res.bodyBytes;
+    } catch (_) {
+      // Logo indisponible : le PDF reste généré sans logo.
+    }
+  }
+
+  return GtmInvoicePdfData(
+    businessName: settings.businessName,
+    address: settings.address,
+    phone: settings.phone,
+    email: settings.email,
+    taxNumber: settings.taxNumber,
+    website: settings.website,
+    footer: settings.footer,
+    logoBytes: logoBytes,
+    payments: payments,
+  );
+});
 
 // ══════════════════════════════════════════════════════════════
 // CONTROLLER · ACTIONS
@@ -160,7 +207,6 @@ class GtmInvoiceActions extends AsyncNotifier<void> {
     await _execute(() => _repo.cancel(invoiceId, shopId));
     _invalidateShop(shopId);
     _invalidateDetail(invoiceId);
-    // Retourne le document rafraîchi
     return (await _repo.getDocument(invoiceId))!;
   }
 
@@ -197,11 +243,9 @@ class GtmInvoiceActions extends AsyncNotifier<void> {
       ),
     );
 
-    // Invalider paiements + détail + listes + stats
     ref.invalidate(gtmInvoicePaymentsProvider(invoiceId));
     _invalidateDetail(invoiceId);
 
-    // Récupérer le shopId depuis la facture pour invalider les listes
     try {
       final inv = await _repo.getDocument(invoiceId);
       if (inv != null) _invalidateShop(inv.shopId);
