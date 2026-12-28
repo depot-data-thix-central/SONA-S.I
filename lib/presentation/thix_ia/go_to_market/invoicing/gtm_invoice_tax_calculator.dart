@@ -1,7 +1,33 @@
 // lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_tax_calculator.dart
 // SONA S.I — Calculs fiscaux déterministes (HT/TTC, multi-taxes, arrondis).
 // Ne dépend ni de Supabase ni de Riverpod — pure Dart.
-import 'dart:math' as math;
+
+// ═══════════════════════════════════════════════════════════════
+// HELPERS · privés de niveau bibliothèque (accessibles sans
+// qualification depuis GtmTaxComponent ET GtmInvoiceTaxCalculator)
+// ═══════════════════════════════════════════════════════════════
+
+/// Arrondi monétaire commercial (half-up) : 0.005 → 0.01.
+double _round2(double v) {
+  if (!v.isFinite) return 0;
+  return (v * 100).roundToDouble() / 100;
+}
+
+double _round4(double v) {
+  if (!v.isFinite) return 0;
+  return (v * 10000).roundToDouble() / 10000;
+}
+
+double _nonNegative(double v) => (v.isFinite && v > 0) ? v : 0;
+
+double _percentage(double v) => v.isFinite ? v.clamp(0, 100).toDouble() : 0;
+
+double _toDouble(dynamic v) {
+  if (v is num) return v.toDouble();
+  return double.tryParse(v?.toString() ?? '') ?? 0;
+}
+
+String _defaultTaxName() => 'Taxe';
 
 // ═══════════════════════════════════════════════════════════════
 // TAXE SECONDAIRE (multi-taxes par ligne)
@@ -106,33 +132,12 @@ class GtmTaxCalculation {
 class GtmInvoiceTaxCalculator {
   const GtmInvoiceTaxCalculator._();
 
-  /// Arrondi monétaire commercial (half-up) : 0.005 → 0.01.
-  static double _round2(double v) {
-    if (!v.isFinite) return 0;
-    return (v * 100).roundToDouble() / 100;
-  }
-
-  static double _round4(double v) {
-    if (!v.isFinite) return 0;
-    return (v * 10000).roundToDouble() / 10000;
-  }
-
-  static double _nonNegative(double v) =>
-      (v.isFinite && v > 0) ? v : 0;
-
-  static double _percentage(double v) =>
-      v.isFinite ? v.clamp(0, 100).toDouble() : 0;
-
-  static double _toDouble(dynamic v) {
-    if (v is num) return v.toDouble();
-    return double.tryParse(v?.toString() ?? '') ?? 0;
-  }
-
-  static String _defaultTaxName() => 'Taxe';
-
   /// ═══════════════════════════════════════════════════════════
   /// CALCUL D'UNE LIGNE
   /// ═══════════════════════════════════════════════════════════
+  /// [unitPrice] : HT ou TTC selon [pricesIncludeTax].
+  /// Ordre : brut → remise ligne → après remise → base taxable →
+  /// ventilation des taxes → total. Chaque montant arrondi à 2 déc.
   static GtmTaxLineCalculation calculateLine({
     required double unitPrice,
     required double quantity,
