@@ -1,5 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_page.dart
-// SONA S.I — Go to Market · Facturation (homepage connectée)
+// SONA S.I — Go to Market · Facturation · PANNEAU INTÉGRÉ (sans Scaffold/AppBar/FAB).
+// Un seul scroll, bouton de création en bas (aucun chevauchement des cartes).
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -30,11 +31,10 @@ class GtmInvoicePage extends ConsumerStatefulWidget {
   ConsumerState<GtmInvoicePage> createState() => _GtmInvoicePageState();
 }
 
-class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage> {
   final _searchController = TextEditingController();
 
+  int _typeIndex = 0; // 0 factures, 1 devis, 2 reçus
   String _search = '';
   String _statusFilter = 'all';
   String _sortBy = 'recent';
@@ -52,24 +52,28 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
   static const _blue = Color(0xFF4776B8);
 
   @override
-  void initState() {
-    super.initState();
-    _tabs = TabController(length: 3, vsync: this);
-    _tabs.addListener(_onTabChanged);
-  }
-
-  @override
   void dispose() {
-    _tabs.removeListener(_onTabChanged);
-    _tabs.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  void _onTabChanged() {
-    if (_statusFilter != 'all') setState(() => _statusFilter = 'all');
-    setState(() => _page = 1);
-  }
+  GtmDocumentType get _activeType => switch (_typeIndex) {
+        0 => GtmDocumentType.invoice,
+        1 => GtmDocumentType.quote,
+        _ => GtmDocumentType.receipt,
+      };
+
+  String get _activeTypeLabel => switch (_typeIndex) {
+        0 => 'Nouvelle facture',
+        1 => 'Nouveau devis',
+        _ => 'Nouveau reçu',
+      };
+
+  String get _singular => switch (_typeIndex) {
+        0 => 'Facture',
+        1 => 'Devis',
+        _ => 'Reçu',
+      };
 
   void _refresh() {
     ref.invalidate(gtmDocumentsProvider(widget.shopId));
@@ -79,18 +83,6 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
     ref.invalidate(gtmInvoiceStatsProvider(widget.shopId));
     ref.invalidate(gtmOverdueInvoicesProvider(widget.shopId));
   }
-
-  GtmDocumentType get _activeType => switch (_tabs.index) {
-        0 => GtmDocumentType.invoice,
-        1 => GtmDocumentType.quote,
-        _ => GtmDocumentType.receipt,
-      };
-
-  String get _activeTypeLabel => switch (_tabs.index) {
-        0 => 'Nouvelle facture',
-        1 => 'Nouveau devis',
-        _ => 'Nouveau reçu',
-      };
 
   Future<void> _create() async {
     final result = await Navigator.of(context).push<bool>(
@@ -121,9 +113,6 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
     });
   }
 
-  // ═════════════════════════════════════════════════════════════
-  // ✅ ACCÈS PARAMÈTRES DEPUIS LA HOMEPAGE
-  // ═════════════════════════════════════════════════════════════
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -143,7 +132,7 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
   }
 
   // ═════════════════════════════════════════════════════════════
-  // ✅ RELANCES CLIENTS
+  // RELANCES
   // ═════════════════════════════════════════════════════════════
   String _relanceText(GtmInvoice inv) {
     final b = StringBuffer();
@@ -206,7 +195,8 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
               ),
             ),
             const SizedBox(height: 14),
-            Text('Relances · ${overdue.length} facture${overdue.length > 1 ? 's' : ''} en retard',
+            Text(
+                'Relances · ${overdue.length} facture${overdue.length > 1 ? 's' : ''} en retard',
                 style: const TextStyle(
                     fontSize: 16, fontWeight: FontWeight.w900, color: _ink)),
             const SizedBox(height: 4),
@@ -407,7 +397,6 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
   Future<void> _exportCsv(List<GtmInvoice> list) async {
     if (list.isEmpty) return;
     final b = StringBuffer();
-    // ✅ BOM UTF-8 : accents corrects dans Excel.
     b.write('\uFEFF');
     b.writeln('Numéro,Type,Statut,Client,Téléphone,Émission,Échéance,Devise,Sous-total,Remise,Taxes,Total,Payé,Solde');
     for (final i in list) {
@@ -430,8 +419,7 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
     }
 
     final bytes = utf8.encode(b.toString());
-    final name =
-        'factures_${DateTime.now().millisecondsSinceEpoch}.csv';
+    final name = 'factures_${DateTime.now().millisecondsSinceEpoch}.csv';
     await Share.shareXFiles(
       [XFile.fromData(bytes, mimeType: 'text/csv', name: name)],
       subject: 'Export facturation',
@@ -444,27 +432,137 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
   }
 
   // ═════════════════════════════════════════════════════════════
-  // BUILD
+  // BUILD · panneau intégré
   // ═════════════════════════════════════════════════════════════
   @override
   Widget build(BuildContext context) {
     final documents = ref.watch(gtmDocumentsProvider(widget.shopId));
 
-    return Scaffold(
-      backgroundColor: _background,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: _ink,
-        elevation: 0,
-        title: const Text(
-          'Facturation',
-          style: TextStyle(fontWeight: FontWeight.w800),
+    return Column(
+      children: [
+        _toolbar(),
+        Expanded(
+          child: documents.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => _errorView(error),
+            data: (all) {
+              final invoices =
+                  all.where((e) => e.type == GtmDocumentType.invoice).toList();
+              final quotes =
+                  all.where((e) => e.type == GtmDocumentType.quote).toList();
+              final receipts =
+                  all.where((e) => e.type == GtmDocumentType.receipt).toList();
+
+              final currentList = switch (_typeIndex) {
+                0 => invoices,
+                1 => quotes,
+                _ => receipts,
+              };
+
+              final paid = invoices.fold<double>(0, (s, i) => s + i.amountPaid);
+              final outstanding =
+                  invoices.fold<double>(0, (s, i) => s + i.balanceDue);
+              final overdueList = invoices.where((i) => i.isOverdue).toList();
+              final overdueAmount =
+                  overdueList.fold<double>(0, (s, i) => s + i.balanceDue);
+
+              final filtered = _filtered(currentList);
+              final shown = filtered.take(_page * _pageSize).toList();
+              final hasMore = shown.length < filtered.length;
+
+              return RefreshIndicator(
+                onRefresh: () async => _refresh(),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  children: [
+                    _summary(paid, outstanding, overdueAmount,
+                        invoices.length, invoices),
+                    if (overdueList.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _overdueBanner(overdueList, overdueAmount),
+                    ],
+                    const SizedBox(height: 10),
+                    _statusChips(currentList),
+                    const SizedBox(height: 8),
+                    _searchAndSort(currentList),
+                    const SizedBox(height: 8),
+                    if (filtered.isEmpty)
+                      _emptyState(_singular,
+                          'Créez votre premier ${_singular.toLowerCase()}.',
+                          currentList.isEmpty)
+                    else ...[
+                      for (final inv in shown) ...[
+                        _documentCard(inv),
+                        const SizedBox(height: 10),
+                      ],
+                      if (hasMore)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Center(
+                            child: OutlinedButton.icon(
+                              onPressed: () => setState(() => _page++),
+                              icon: const Icon(Icons.expand_more_rounded, size: 18),
+                              label: Text(
+                                  'Charger plus (${filtered.length - shown.length})'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _primary,
+                                side: const BorderSide(color: _primary),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
         ),
-        actions: [
-          // ✅ Paramètres accessibles directement depuis la facturation.
+        _createBar(),
+      ],
+    );
+  }
+
+  // ── Barre d'outils compacte (segment + rafraîchir + paramètres) ──
+  Widget _toolbar() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                foregroundColor: _muted,
+                selectedForegroundColor: _primary,
+                selectedBackgroundColor: _primary.withValues(alpha: 0.10),
+              ),
+              segments: const [
+                ButtonSegment(value: 0, label: Text('Factures')),
+                ButtonSegment(value: 1, label: Text('Devis')),
+                ButtonSegment(value: 2, label: Text('Reçus')),
+              ],
+              selected: {_typeIndex},
+              onSelectionChanged: (s) => setState(() {
+                _typeIndex = s.first;
+                _statusFilter = 'all';
+                _page = 1;
+              }),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Actualiser',
+            visualDensity: VisualDensity.compact,
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh_rounded, size: 20, color: _ink),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Paramètres de facturation',
-            icon: const Icon(Icons.settings_outlined, size: 20),
+            icon: const Icon(Icons.settings_outlined, size: 20, color: _ink),
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
             onSelected: (v) {
@@ -494,85 +592,34 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
               ),
             ],
           ),
-          IconButton(
-            tooltip: 'Actualiser',
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          const SizedBox(width: 8),
         ],
-        bottom: TabBar(
-          controller: _tabs,
-          labelColor: _primary,
-          unselectedLabelColor: _muted,
-          indicatorColor: _primary,
-          indicatorWeight: 3,
-          tabs: const [
-            Tab(text: 'Factures'),
-            Tab(text: 'Devis'),
-            Tab(text: 'Reçus'),
-          ],
+      ),
+    );
+  }
+
+  // ── Bouton de création en bas (ne chevauche jamais les cartes) ──
+  Widget _createBar() {
+    return SafeArea(
+      top: false,
+      child: Container(
+        color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+        child: SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: FilledButton.icon(
+            onPressed: _create,
+            style: FilledButton.styleFrom(
+              backgroundColor: _primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+            ),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(_activeTypeLabel,
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
         ),
-      ),
-      body: documents.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _errorView(error),
-        data: (all) {
-          final invoices =
-              all.where((e) => e.type == GtmDocumentType.invoice).toList();
-          final quotes =
-              all.where((e) => e.type == GtmDocumentType.quote).toList();
-          final receipts =
-              all.where((e) => e.type == GtmDocumentType.receipt).toList();
-
-          final currentList = switch (_tabs.index) {
-            0 => invoices,
-            1 => quotes,
-            _ => receipts,
-          };
-
-          final paid = invoices.fold<double>(0, (s, i) => s + i.amountPaid);
-          final outstanding =
-              invoices.fold<double>(0, (s, i) => s + i.balanceDue);
-          final overdueList = invoices.where((i) => i.isOverdue).toList();
-          final overdueAmount =
-              overdueList.fold<double>(0, (s, i) => s + i.balanceDue);
-
-          return Column(
-            children: [
-              if (overdueList.isNotEmpty)
-                _overdueBanner(overdueList, overdueAmount),
-
-              _summary(paid, outstanding, overdueAmount, invoices.length,
-                  invoices),
-
-              _statusChips(currentList),
-
-              _searchAndSort(currentList),
-
-              Expanded(
-                child: TabBarView(
-                  controller: _tabs,
-                  children: [
-                    _list(invoices, 'Facture',
-                        'Créez votre première facture.'),
-                    _list(quotes, 'Devis',
-                        'Créez votre premier devis pour un prospect.'),
-                    _list(receipts, 'Reçu',
-                        'Créez un reçu pour un paiement.'),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _create,
-        backgroundColor: _primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(_activeTypeLabel),
       ),
     );
   }
@@ -585,7 +632,6 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
       onTap: () => _openRelances(overdue),
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
           color: _coral.withValues(alpha: 0.08),
@@ -629,16 +675,16 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
   // ═════════════════════════════════════════════════════════════
   // RÉSUMÉ FINANCIER
   // ═════════════════════════════════════════════════════════════
-  Widget _summary(
-      double paid, double outstanding, double overdue, int count, List<GtmInvoice> invoices) {
+  Widget _summary(double paid, double outstanding, double overdue, int count,
+      List<GtmInvoice> invoices) {
     final avg = count > 0
         ? invoices.fold<double>(0, (s, i) => s + i.total) / count
         : 0.0;
 
     final now = DateTime.now();
     final series = List.generate(7, (i) {
-      final day = DateTime(now.year, now.month, now.day)
-          .subtract(Duration(days: 6 - i));
+      final day =
+          DateTime(now.year, now.month, now.day).subtract(Duration(days: 6 - i));
       final next = day.add(const Duration(days: 1));
       double total = 0;
       for (final inv in invoices) {
@@ -652,7 +698,6 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
     final maxV = series.isEmpty ? 0.0 : series.reduce(math.max);
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 4),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -679,9 +724,7 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                 SizedBox(
                   width: 80,
                   height: 26,
-                  child: CustomPaint(
-                    painter: _SparkPainter(series, _primary),
-                  ),
+                  child: CustomPaint(painter: _SparkPainter(series, _primary)),
                 ),
             ],
           ),
@@ -689,21 +732,13 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
           Row(
             children: [
               Expanded(
-                child: _metric(
-                  'Encaissé',
-                  _money(paid),
-                  Icons.account_balance_wallet_outlined,
-                  _mint,
-                ),
+                child: _metric('Encaissé', _money(paid),
+                    Icons.account_balance_wallet_outlined, _mint),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _metric(
-                  'À recevoir',
-                  _money(outstanding),
-                  Icons.pending_actions_rounded,
-                  _amber,
-                ),
+                child: _metric('À recevoir', _money(outstanding),
+                    Icons.pending_actions_rounded, _amber),
               ),
             ],
           ),
@@ -711,15 +746,13 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
           Row(
             children: [
               Expanded(
-                child: _miniStat('Panier moyen', _money(avg), Icons.trending_up_rounded),
+                child: _miniStat(
+                    'Panier moyen', _money(avg), Icons.trending_up_rounded),
               ),
               Expanded(
-                child: _miniStat(
-                  'En retard',
-                  _money(overdue),
-                  Icons.schedule_rounded,
-                  color: overdue > 0 ? _coral : _muted,
-                ),
+                child: _miniStat('En retard', _money(overdue),
+                    Icons.schedule_rounded,
+                    color: overdue > 0 ? _coral : _muted),
               ),
             ],
           ),
@@ -752,10 +785,8 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
             Icon(icon, color: color, size: 16),
             const SizedBox(width: 5),
             Flexible(
-              child: Text(
-                label,
-                style: const TextStyle(color: _muted, fontSize: 11.5),
-              ),
+              child: Text(label,
+                  style: const TextStyle(color: _muted, fontSize: 11.5)),
             ),
           ],
         ),
@@ -785,10 +816,8 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
           Icon(icon, size: 14, color: c),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(color: _muted, fontSize: 11),
-            ),
+            child: Text(label,
+                style: const TextStyle(color: _muted, fontSize: 11)),
           ),
           Text(
             value,
@@ -810,7 +839,9 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
     final counts = <String, int>{
       'all': source.length,
       'draft': source.where((i) => i.status == GtmInvoiceStatus.draft).length,
-      'sent': source.where((i) => i.status == GtmInvoiceStatus.sent && !i.isOverdue).length,
+      'sent': source
+          .where((i) => i.status == GtmInvoiceStatus.sent && !i.isOverdue)
+          .length,
       'partial': source.where((i) => i.status == GtmInvoiceStatus.partial).length,
       'paid': source.where((i) => i.status == GtmInvoiceStatus.paid).length,
       'overdue': source.where((i) => i.isOverdue).length,
@@ -827,7 +858,6 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
         children: [
           for (final c in chips)
@@ -845,8 +875,8 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                             horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
                           color: (_statusFilter == c.$1
-                                  ? Colors.white
-                                  : _muted.withValues(alpha: 0.15)),
+                              ? Colors.white
+                              : _muted.withValues(alpha: 0.15)),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -885,77 +915,74 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
   // RECHERCHE + TRI
   // ═════════════════════════════════════════════════════════════
   Widget _searchAndSort(List<GtmInvoice> source) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) {
-                setState(() {
-                  _search = value.trim().toLowerCase();
-                  _page = 1;
-                });
-              },
-              decoration: InputDecoration(
-                hintText: 'Rechercher (numéro, client, montant)...',
-                hintStyle: const TextStyle(fontSize: 12.5),
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                suffixIcon: _search.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _search = '');
-                        },
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                      ),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          PopupMenuButton<String>(
-            tooltip: 'Trier',
-            initialValue: _sortBy,
-            onSelected: (v) => setState(() {
-              _sortBy = v;
-              _page = 1;
-            }),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'recent', child: Text('Plus récent')),
-              PopupMenuItem(value: 'old', child: Text('Plus ancien')),
-              PopupMenuItem(value: 'amount_desc', child: Text('Montant ↓')),
-              PopupMenuItem(value: 'amount_asc', child: Text('Montant ↑')),
-              PopupMenuItem(value: 'due_asc', child: Text('Échéance proche')),
-            ],
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white,
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _searchController,
+            onChanged: (value) {
+              setState(() {
+                _search = value.trim().toLowerCase();
+                _page = 1;
+              });
+            },
+            decoration: InputDecoration(
+              hintText: 'Rechercher (numéro, client, montant)...',
+              hintStyle: const TextStyle(fontSize: 12.5),
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+              suffixIcon: _search.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _search = '');
+                      },
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _line),
+                borderSide: BorderSide.none,
               ),
-              child: const Icon(Icons.sort_rounded, size: 20, color: _ink),
             ),
           ),
-          const SizedBox(width: 6),
-          IconButton(
-            tooltip: 'Exporter CSV',
-            onPressed: () => _exportCsv(_filtered(source)),
-            icon: const Icon(Icons.download_rounded, size: 20, color: _ink),
+        ),
+        const SizedBox(width: 8),
+        PopupMenuButton<String>(
+          tooltip: 'Trier',
+          initialValue: _sortBy,
+          onSelected: (v) => setState(() {
+            _sortBy = v;
+            _page = 1;
+          }),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'recent', child: Text('Plus récent')),
+            PopupMenuItem(value: 'old', child: Text('Plus ancien')),
+            PopupMenuItem(value: 'amount_desc', child: Text('Montant ↓')),
+            PopupMenuItem(value: 'amount_asc', child: Text('Montant ↑')),
+            PopupMenuItem(value: 'due_asc', child: Text('Échéance proche')),
+          ],
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _line),
+            ),
+            child: const Icon(Icons.sort_rounded, size: 20, color: _ink),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 6),
+        IconButton(
+          tooltip: 'Exporter CSV',
+          onPressed: () => _exportCsv(_filtered(source)),
+          icon: const Icon(Icons.download_rounded, size: 20, color: _ink),
+        ),
+      ],
     );
   }
 
@@ -984,8 +1011,8 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
 
     switch (_sortBy) {
       case 'old':
-        list.sort((a, b) =>
-            (a.createdAt ?? DateTime(2000)).compareTo(b.createdAt ?? DateTime(2000)));
+        list.sort((a, b) => (a.createdAt ?? DateTime(2000))
+            .compareTo(b.createdAt ?? DateTime(2000)));
         break;
       case 'amount_desc':
         list.sort((a, b) => b.total.compareTo(a.total));
@@ -1001,116 +1028,56 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
         });
         break;
       default:
-        list.sort((a, b) =>
-            (b.createdAt ?? DateTime(2000)).compareTo(a.createdAt ?? DateTime(2000)));
+        list.sort((a, b) => (b.createdAt ?? DateTime(2000))
+            .compareTo(a.createdAt ?? DateTime(2000)));
     }
 
     return list;
   }
 
   // ═════════════════════════════════════════════════════════════
-  // LISTE
+  // EMPTY STATE
   // ═════════════════════════════════════════════════════════════
-  Widget _list(List<GtmInvoice> source, String singular, String emptyHint) {
-    final filtered = _filtered(source);
-
-    if (filtered.isEmpty) {
-      return _emptyState(singular, emptyHint, source.isEmpty);
-    }
-
-    final total = filtered.length;
-    final shown = filtered.take(_page * _pageSize).toList();
-    final hasMore = shown.length < total;
-
-    return RefreshIndicator(
-      onRefresh: () async => _refresh(),
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: shown.length + (hasMore ? 1 : 0),
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (context, index) {
-          if (index == shown.length) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Center(
-                child: OutlinedButton.icon(
-                  onPressed: () => setState(() => _page++),
-                  icon: const Icon(Icons.expand_more_rounded, size: 18),
-                  label: Text('Charger plus (${total - shown.length})'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _primary,
-                    side: const BorderSide(color: _primary),
-                  ),
-                ),
-              ),
-            );
-          }
-          return _documentCard(shown[index]);
-        },
-      ),
-    );
-  }
-
   Widget _emptyState(String singular, String hint, bool noData) {
-    // ✅ Articles/espaces corrigés (« Aucune facture », « Créer un devis »…).
     final article = singular == 'Facture' ? 'Aucune' : 'Aucun';
     final createArticle = singular == 'Facture' ? 'une' : 'un';
     final lower = singular.toLowerCase();
 
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.all(28),
-      children: [
-        const SizedBox(height: 60),
-        Center(
-          child: Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: _primary.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.receipt_long_outlined,
-              size: 40,
-              color: _primary,
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          noData ? '$article $lower' : 'Aucun résultat',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: _ink,
-            fontWeight: FontWeight.w800,
-            fontSize: 16,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          noData ? hint : 'Essayez de modifier les filtres.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: _muted, fontSize: 13),
-        ),
-        if (noData) ...[
-          const SizedBox(height: 22),
+      child: Column(
+        children: [
+          const SizedBox(height: 40),
           Center(
-            child: FilledButton.icon(
-              onPressed: _create,
-              style: FilledButton.styleFrom(
-                backgroundColor: _primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 20, vertical: 12),
+            child: Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: _primary.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
               ),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text('Créer $createArticle $lower'),
+              child: const Icon(Icons.receipt_long_outlined,
+                  size: 40, color: _primary),
             ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            noData ? '$article $lower' : 'Aucun résultat',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: _ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            noData ? hint : 'Essayez de modifier les filtres.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _muted, fontSize: 13),
           ),
         ],
-      ],
+      ),
     );
   }
 
@@ -1136,7 +1103,7 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
       child: InkWell(
         borderRadius: BorderRadius.circular(17),
         onTap: () => _open(inv),
-        onLongPress: () => _showQuickActions(inv),
+        onLongPress: () => _open(inv),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1212,8 +1179,7 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                           value: 'sent',
                           child: Row(
                             children: const [
-                              Icon(Icons.send_rounded,
-                                  size: 16, color: _blue),
+                              Icon(Icons.send_rounded, size: 16, color: _blue),
                               SizedBox(width: 8),
                               Text('Marquer envoyée'),
                             ],
@@ -1237,8 +1203,7 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                         value: 'share',
                         child: Row(
                           children: const [
-                            Icon(Icons.share_outlined,
-                                size: 16, color: _ink),
+                            Icon(Icons.share_outlined, size: 16, color: _ink),
                             SizedBox(width: 8),
                             Text('Partager'),
                           ],
@@ -1249,8 +1214,7 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                           value: 'whatsapp',
                           child: Row(
                             children: const [
-                              Icon(Icons.chat_outlined,
-                                  size: 16, color: _mint),
+                              Icon(Icons.chat_outlined, size: 16, color: _mint),
                               SizedBox(width: 8),
                               Text('Envoyer par WhatsApp'),
                             ],
@@ -1261,12 +1225,10 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                 ],
               ),
               const SizedBox(height: 10),
-
               Row(
                 children: [
                   if (inv.issueDate != null) ...[
-                    const Icon(Icons.event_rounded,
-                        size: 12, color: _muted),
+                    const Icon(Icons.event_rounded, size: 12, color: _muted),
                     const SizedBox(width: 4),
                     Text(
                       inv.issueDate!.toIso8601String().substring(0, 10),
@@ -1278,9 +1240,9 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                 ],
               ),
               const SizedBox(height: 10),
-
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   color: _background,
                   borderRadius: BorderRadius.circular(12),
@@ -1291,11 +1253,8 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Total',
-                            style:
-                                TextStyle(fontSize: 10.5, color: _muted),
-                          ),
+                          const Text('Total',
+                              style: TextStyle(fontSize: 10.5, color: _muted)),
                           Text(
                             _money(inv.total),
                             style: const TextStyle(
@@ -1311,11 +1270,8 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          const Text(
-                            'Payé',
-                            style:
-                                TextStyle(fontSize: 10.5, color: _muted),
-                          ),
+                          const Text('Payé',
+                              style: TextStyle(fontSize: 10.5, color: _muted)),
                           Text(
                             _money(inv.amountPaid),
                             style: const TextStyle(
@@ -1331,11 +1287,8 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            const Text(
-                              'Reste',
-                              style:
-                                  TextStyle(fontSize: 10.5, color: _muted),
-                            ),
+                            const Text('Reste',
+                                style: TextStyle(fontSize: 10.5, color: _muted)),
                             Text(
                               _money(inv.balanceDue),
                               style: TextStyle(
@@ -1351,7 +1304,6 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
                   ],
                 ),
               ),
-
               if (dueInfo != null) ...[
                 const SizedBox(height: 8),
                 Row(
@@ -1383,8 +1335,8 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
     }
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final due = DateTime(
-        inv.dueDate!.year, inv.dueDate!.month, inv.dueDate!.day);
+    final due =
+        DateTime(inv.dueDate!.year, inv.dueDate!.month, inv.dueDate!.day);
     final diff = due.difference(today).inDays;
 
     if (diff < 0) {
@@ -1410,10 +1362,6 @@ class _GtmInvoicePageState extends ConsumerState<GtmInvoicePage>
       _muted,
       'Échéance dans $diff jours',
     );
-  }
-
-  void _showQuickActions(GtmInvoice inv) {
-    _open(inv);
   }
 
   Future<void> _onQuickAction(String action, GtmInvoice inv) async {
@@ -1563,14 +1511,8 @@ class _SparkPainter extends CustomPainter {
     final lastX = (values.length - 1) * stepX;
     final lastY = range == 0
         ? size.height / 2
-        : size.height -
-            ((values.last - minV) / range) * (size.height - 4) -
-            2;
-    canvas.drawCircle(
-      Offset(lastX, lastY),
-      3,
-      Paint()..color = color,
-    );
+        : size.height - ((values.last - minV) / range) * (size.height - 4) - 2;
+    canvas.drawCircle(Offset(lastX, lastY), 3, Paint()..color = color);
   }
 
   @override
