@@ -1,4 +1,3 @@
-//lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_models.dart
 enum GtmInvoiceStatus {
   draft,
   sent,
@@ -87,6 +86,10 @@ class GtmInvoice {
     this.total = 0,
     this.amountPaid = 0,
     this.createdAt,
+    this.quoteOutcome,
+    this.convertedFromId,
+    this.linkedInvoiceId,
+    this.linkedPaymentId,
   });
 
   final String id;
@@ -115,15 +118,27 @@ class GtmInvoice {
 
   final DateTime? createdAt;
 
+  /// Décision sur un devis : accepted | refused | converted (null sinon).
+  final String? quoteOutcome;
+
+  /// Pour une facture issue d'un devis : id du devis source.
+  final String? convertedFromId;
+
+  /// Pour un reçu : id de la facture payée.
+  final String? linkedInvoiceId;
+
+  /// Pour un reçu : id du paiement à l'origine du reçu.
+  final String? linkedPaymentId;
+
   double get balanceDue => (total - amountPaid).clamp(0, double.infinity);
 
   bool get isFullyPaid => balanceDue <= 0;
 
   bool get isPartiallyPaid => amountPaid > 0 && balanceDue > 0;
 
-  /// ✅ Retard par jour calendaire : une échéance fixée à aujourd'hui
-  /// n'est PAS en retard (elle le devient demain).
+  /// ✅ Retard : factures uniquement, par jour calendaire.
   bool get isOverdue {
+    if (type != GtmDocumentType.invoice) return false;
     if (dueDate == null || isFullyPaid || status == GtmInvoiceStatus.cancelled) {
       return false;
     }
@@ -155,6 +170,10 @@ class GtmInvoice {
         'total': total,
         'amount_paid': amountPaid,
         'created_at': createdAt?.toIso8601String(),
+        'quote_outcome': quoteOutcome,
+        'converted_from_id': convertedFromId,
+        'linked_invoice_id': linkedInvoiceId,
+        'linked_payment_id': linkedPaymentId,
       };
 
   factory GtmInvoice.fromJson(Map<String, dynamic> json) {
@@ -197,6 +216,10 @@ class GtmInvoice {
       total: _number(json['total']),
       amountPaid: _number(json['amount_paid']),
       createdAt: _date(json['created_at']),
+      quoteOutcome: _strOrNull(json['quote_outcome']),
+      convertedFromId: _strOrNull(json['converted_from_id']),
+      linkedInvoiceId: _strOrNull(json['linked_invoice_id']),
+      linkedPaymentId: _strOrNull(json['linked_payment_id']),
     );
   }
 }
@@ -255,6 +278,12 @@ double _number(dynamic value, [double fallback = 0]) {
 DateTime? _date(dynamic value) {
   if (value == null) return null;
   return DateTime.tryParse(value.toString());
+}
+
+String? _strOrNull(dynamic value) {
+  if (value == null) return null;
+  final s = value.toString().trim();
+  return s.isEmpty ? null : s;
 }
 
 T _enumValue<T extends Enum>(
