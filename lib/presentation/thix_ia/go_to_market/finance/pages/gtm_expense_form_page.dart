@@ -55,7 +55,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
   @override
   void initState() {
     super.initState();
-    _expenseDate = widget.expense?.expenseDate ?? widget.initialDate ?? DateTime.now();
+    _expenseDate =
+        widget.expense?.expenseDate ?? widget.initialDate ?? DateTime.now();
     _dueDate = widget.expense?.dueDate;
 
     if (_isEditing) {
@@ -107,8 +108,9 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
       helpText: dueDate
-          ? gs(context, 'Date d'échéance', 'Due date', 'Tarehe ya mwisho')
-          : gs(context, 'Date de dépense', 'Expense date', 'Tarehe ya matumizi'),
+          ? gs(context, 'Date d’échéance', 'Due date', 'Tarehe ya mwisho')
+          : gs(context, 'Date de dépense', 'Expense date',
+              'Tarehe ya matumizi'),
       cancelText: gs(context, 'Annuler', 'Cancel', 'Ghairi'),
       confirmText: gs(context, 'Confirmer', 'Confirm', 'Thibitisha'),
       builder: (context, child) {
@@ -154,7 +156,7 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
       _showError(
         gs(
           context,
-          'Impossible d'identifier votre boutique.',
+          'Impossible d’identifier votre boutique.',
           'Unable to identify your shop.',
           'Imeshindikana kutambua duka lako.',
         ),
@@ -186,11 +188,12 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
       reference: _referenceController.text.trim().isEmpty
           ? null
           : _referenceController.text.trim(),
-      paymentMethod: _paymentMethod,
+      paymentMethod: _paymentMethod ?? 'cash',
       approvalStatus: submitForApproval
           ? GtmExpenseModel.approvalPending
           : _approvalStatus,
-      paymentStatus: widget.expense?.paymentStatus ?? GtmExpenseModel.paymentUnpaid,
+      paymentStatus:
+          widget.expense?.paymentStatus ?? GtmExpenseModel.paymentUnpaid,
       amountPaid: widget.expense?.amountPaid ?? 0,
       isRecurring: _isRecurring,
       attachmentUrl: _attachmentUrl,
@@ -248,7 +251,7 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
     } catch (error) {
       if (!mounted) return;
       _showError(
-        '${gs(context, 'Erreur lors de l'enregistrement', 'Error while saving', 'Hitilafu wakati wa kuhifadhi')}: $error',
+        '${gs(context, 'Erreur lors de l’enregistrement', 'Error while saving', 'Hitilafu wakati wa kuhifadhi')}: $error',
       );
     } finally {
       if (mounted) {
@@ -293,8 +296,10 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
         elevation: 0,
         title: Text(
           _isEditing
-              ? gs(context, 'Modifier la dépense', 'Edit expense', 'Hariri matumizi')
-              : gs(context, 'Nouvelle dépense', 'New expense', 'Matumizi mapya'),
+              ? gs(context, 'Modifier la dépense', 'Edit expense',
+                  'Hariri matumizi')
+              : gs(context, 'Nouvelle dépense', 'New expense',
+                  'Matumizi mapya'),
           style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w900,
@@ -309,40 +314,40 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
           children: [
             _buildIntro(context),
             const SizedBox(height: 20),
-
             _sectionTitle(
               context,
-              gs(context, 'Informations générales', 'General information', 'Taarifa za jumla'),
+              gs(context, 'Informations générales', 'General information',
+                  'Taarifa za jumla'),
               Icons.receipt_long_outlined,
             ),
             const SizedBox(height: 12),
-
             _textField(
               controller: _titleController,
-              label: gs(context, 'Intitulé de la dépense', 'Expense title', 'Jina la matumizi'),
-              hint: gs(context, 'Ex. : Loyer du bureau', 'E.g. Office rent', 'Mfano: Kodi ya ofisi'),
+              label: gs(context, 'Intitulé de la dépense', 'Expense title',
+                  'Jina la matumizi'),
+              hint: gs(context, 'Ex. : Loyer du bureau', 'E.g. Office rent',
+                  'Mfano: Kodi ya ofisi'),
               icon: Icons.edit_note_rounded,
               requiredField: true,
               maxLength: 120,
             ),
             const SizedBox(height: 12),
-
             _textField(
               controller: _descriptionController,
               label: gs(context, 'Description', 'Description', 'Maelezo'),
-              hint: gs(context, 'Détaillez la nature de cette dépense...', 'Describe this expense...', 'Eleza matumizi haya...'),
+              hint: gs(context, 'Détaillez la nature de cette dépense...',
+                  'Describe this expense...', 'Eleza matumizi haya...'),
               icon: Icons.notes_rounded,
               maxLines: 3,
             ),
             const SizedBox(height: 22),
-
             _sectionTitle(
               context,
-              gs(context, 'Montant et taxes', 'Amount and taxes', 'Kiasi na kodi'),
+              gs(context, 'Montant et taxes', 'Amount and taxes',
+                  'Kiasi na kodi'),
               Icons.payments_outlined,
             ),
             const SizedBox(height: 12),
-
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -353,15 +358,18 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
                     hint: '0.00',
                     icon: Icons.attach_money_rounded,
                     requiredField: true,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true),
                     onChanged: (_) => setState(() {}),
                     validator: (value) {
                       final amount = _parseAmount(value ?? '');
                       if (value == null || value.trim().isEmpty) {
-                        return gs(context, 'Montant requis', 'Amount required', 'Kiasi kinahitajika');
+                        return gs(context, 'Montant requis', 'Amount required',
+                            'Kiasi kinahitajika');
                       }
                       if (amount <= 0) {
-                        return gs(context, 'Montant invalide', 'Invalid amount', 'Kiasi si sahihi');
+                        return gs(context, 'Montant invalide',
+                            'Invalid amount', 'Kiasi si sahihi');
                       }
                       return null;
                     },
@@ -374,12 +382,14 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
                     label: gs(context, 'Taxes', 'Tax', 'Kodi'),
                     hint: '0.00',
                     icon: Icons.percent_rounded,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true),
                     onChanged: (_) => setState(() {}),
                     validator: (value) {
                       final tax = _parseAmount(value ?? '');
                       if (tax < 0) {
-                        return gs(context, 'Valeur invalide', 'Invalid value', 'Thamani si sahihi');
+                        return gs(context, 'Valeur invalide', 'Invalid value',
+                            'Thamani si sahihi');
                       }
                       return null;
                     },
@@ -388,108 +398,105 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
               ],
             ),
             const SizedBox(height: 12),
-
             _buildTotalCard(context),
             const SizedBox(height: 22),
-
             _sectionTitle(
               context,
               gs(context, 'Dates', 'Dates', 'Tarehe'),
               Icons.calendar_month_outlined,
             ),
             const SizedBox(height: 12),
-
             _dateSelector(
               context,
-              title: gs(context, 'Date de la dépense', 'Expense date', 'Tarehe ya matumizi'),
+              title: gs(context, 'Date de la dépense', 'Expense date',
+                  'Tarehe ya matumizi'),
               date: _expenseDate,
               onTap: () => _selectDate(dueDate: false),
               requiredDate: true,
             ),
             const SizedBox(height: 10),
-
             _dateSelector(
               context,
-              title: gs(context, 'Date d'échéance (facultative)', 'Due date (optional)', 'Tarehe ya mwisho (hiari)'),
+              title: gs(context, 'Date d’échéance (facultative)',
+                  'Due date (optional)', 'Tarehe ya mwisho (hiari)'),
               date: _dueDate,
               onTap: () => _selectDate(dueDate: true),
-              onClear: _dueDate == null ? null : () => setState(() => _dueDate = null),
+              onClear: _dueDate == null
+                  ? null
+                  : () => setState(() => _dueDate = null),
             ),
             const SizedBox(height: 22),
-
             _sectionTitle(
               context,
               gs(context, 'Catégorisation', 'Categorization', 'Uainishaji'),
               Icons.category_outlined,
             ),
             const SizedBox(height: 12),
-
             _buildCategorySelector(context, categoriesAsync),
             const SizedBox(height: 12),
-
             _buildAccountSelector(context, accountsAsync),
             const SizedBox(height: 22),
-
             _sectionTitle(
               context,
-              gs(context, 'Paiement et fournisseur', 'Payment and supplier', 'Malipo na msambazaji'),
+              gs(context, 'Paiement et fournisseur', 'Payment and supplier',
+                  'Malipo na msambazaji'),
               Icons.account_balance_wallet_outlined,
             ),
             const SizedBox(height: 12),
-
             _textField(
               controller: _supplierController,
-              label: gs(context, 'Nom du fournisseur', 'Supplier name', 'Jina la msambazaji'),
-              hint: gs(context, 'Nom de la personne ou entreprise', 'Person or company name', 'Jina la mtu au kampuni'),
+              label: gs(context, 'Nom du fournisseur', 'Supplier name',
+                  'Jina la msambazaji'),
+              hint: gs(context, 'Nom de la personne ou entreprise',
+                  'Person or company name', 'Jina la mtu au kampuni'),
               icon: Icons.storefront_outlined,
             ),
             const SizedBox(height: 12),
-
             _textField(
               controller: _referenceController,
-              label: gs(context, 'Référence', 'Reference', 'Nambari ya kumbukumbu'),
-              hint: gs(context, 'Facture, reçu ou numéro de référence', 'Invoice, receipt or reference number', 'Ankara, risiti au nambari ya kumbukumbu'),
+              label: gs(context, 'Référence', 'Reference',
+                  'Nambari ya kumbukumbu'),
+              hint: gs(
+                  context,
+                  'Facture, reçu ou numéro de référence',
+                  'Invoice, receipt or reference number',
+                  'Ankara, risiti au nambari ya kumbukumbu'),
               icon: Icons.tag_rounded,
             ),
             const SizedBox(height: 12),
-
             _buildPaymentMethodSelector(context),
             const SizedBox(height: 22),
-
             if (!_isEditing) ...[
               _sectionTitle(
                 context,
-                gs(context, 'Validation et suivi', 'Approval and tracking', 'Uidhinishaji na ufuatiliaji'),
+                gs(context, 'Validation et suivi', 'Approval and tracking',
+                    'Uidhinishaji na ufuatiliaji'),
                 Icons.fact_check_outlined,
               ),
               const SizedBox(height: 12),
-
               _buildApprovalSelector(context),
               const SizedBox(height: 12),
             ],
-
             _buildRecurringSwitch(context),
             const SizedBox(height: 22),
-
             _sectionTitle(
               context,
-              gs(context, 'Notes internes', 'Internal notes', 'Maelezo ya ndani'),
+              gs(context, 'Notes internes', 'Internal notes',
+                  'Maelezo ya ndani'),
               Icons.sticky_note_2_outlined,
             ),
             const SizedBox(height: 12),
-
             _textField(
               controller: _notesController,
               label: gs(context, 'Notes', 'Notes', 'Maelezo'),
-              hint: gs(context, 'Informations complémentaires...', 'Additional information...', 'Taarifa za ziada...'),
+              hint: gs(context, 'Informations complémentaires...',
+                  'Additional information...', 'Taarifa za ziada...'),
               icon: Icons.notes_rounded,
               maxLines: 4,
             ),
             const SizedBox(height: 24),
-
             _buildActionButtons(context),
             const SizedBox(height: 10),
-
             Text(
               gs(
                 context,
@@ -498,7 +505,7 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
                 'Matumizi yatahifadhiwa kwa hali ya uidhinishaji uliyochagua. Malipo yake yatarekodiwa tofauti.',
               ),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: gtmSoft,
                 fontSize: 10,
                 height: 1.5,
@@ -520,11 +527,7 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.add_card_rounded,
-            color: gtmIris,
-            size: 29,
-          ),
+          const Icon(Icons.add_card_rounded, color: gtmIris, size: 29),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -588,7 +591,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
           (requiredField
               ? (value) {
                   if (value == null || value.trim().isEmpty) {
-                    return gs(context, 'Ce champ est obligatoire', 'This field is required', 'Sehemu hii inahitajika');
+                    return gs(context, 'Ce champ est obligatoire',
+                        'This field is required', 'Sehemu hii inahitajika');
                   }
                   return null;
                 }
@@ -606,14 +610,15 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
         prefixIcon: Icon(icon, color: gtmSoft, size: 19),
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: gtmLine),
+          borderSide: const BorderSide(color: gtmLine),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: gtmLine),
+          borderSide: const BorderSide(color: gtmLine),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -644,7 +649,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              gs(context, 'Total de la dépense', 'Expense total', 'Jumla ya matumizi'),
+              gs(context, 'Total de la dépense', 'Expense total',
+                  'Jumla ya matumizi'),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 11,
@@ -687,7 +693,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.calendar_today_outlined, color: gtmSoft, size: 19),
+              const Icon(Icons.calendar_today_outlined,
+                  color: gtmSoft, size: 19),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
@@ -712,7 +719,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
               if (onClear != null)
                 IconButton(
                   onPressed: onClear,
-                  icon: const Icon(Icons.close_rounded, color: gtmSoft, size: 17),
+                  icon: const Icon(Icons.close_rounded,
+                      color: gtmSoft, size: 17),
                   visualDensity: VisualDensity.compact,
                 )
               else
@@ -733,7 +741,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
         context,
         icon: Icons.category_outlined,
         child: Text(
-          gs(context, 'Chargement des catégories...', 'Loading categories...', 'Inapakia kategoria...'),
+          gs(context, 'Chargement des catégories...', 'Loading categories...',
+              'Inapakia kategoria...'),
           style: const TextStyle(color: gtmSoft, fontSize: 11),
         ),
       ),
@@ -741,7 +750,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
         context,
         icon: Icons.error_outline_rounded,
         child: Text(
-          gs(context, 'Catégories indisponibles', 'Categories unavailable', 'Kategoria hazipatikani'),
+          gs(context, 'Catégories indisponibles', 'Categories unavailable',
+              'Kategoria hazipatikani'),
           style: const TextStyle(color: gtmCoral, fontSize: 11),
         ),
       ),
@@ -753,10 +763,16 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
           icon: Icons.category_outlined,
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
-              value: activeCategories.any((c) => c.id == _categoryId) ? _categoryId : null,
+              value: activeCategories.any((c) => c.id == _categoryId)
+                  ? _categoryId
+                  : null,
               isExpanded: true,
               hint: Text(
-                gs(context, 'Sélectionner une catégorie (facultatif)', 'Select a category (optional)', 'Chagua kategoria (hiari)'),
+                gs(
+                    context,
+                    'Sélectionner une catégorie (facultatif)',
+                    'Select a category (optional)',
+                    'Chagua kategoria (hiari)'),
                 style: const TextStyle(color: gtmSoft, fontSize: 11),
               ),
               items: activeCategories.map((category) {
@@ -790,7 +806,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
         context,
         icon: Icons.account_balance_outlined,
         child: Text(
-          gs(context, 'Chargement des comptes...', 'Loading accounts...', 'Inapakia akaunti...'),
+          gs(context, 'Chargement des comptes...', 'Loading accounts...',
+              'Inapakia akaunti...'),
           style: const TextStyle(color: gtmSoft, fontSize: 11),
         ),
       ),
@@ -798,7 +815,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
         context,
         icon: Icons.error_outline_rounded,
         child: Text(
-          gs(context, 'Comptes indisponibles', 'Accounts unavailable', 'Akaunti hazipatikani'),
+          gs(context, 'Comptes indisponibles', 'Accounts unavailable',
+              'Akaunti hazipatikani'),
           style: const TextStyle(color: gtmCoral, fontSize: 11),
         ),
       ),
@@ -810,10 +828,16 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
           icon: Icons.account_balance_outlined,
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
-              value: activeAccounts.any((a) => a.id == _accountId) ? _accountId : null,
+              value: activeAccounts.any((a) => a.id == _accountId)
+                  ? _accountId
+                  : null,
               isExpanded: true,
               hint: Text(
-                gs(context, 'Sélectionner un compte (facultatif)', 'Select an account (optional)', 'Chagua akaunti (hiari)'),
+                gs(
+                    context,
+                    'Sélectionner un compte (facultatif)',
+                    'Select an account (optional)',
+                    'Chagua akaunti (hiari)'),
                 style: const TextStyle(color: gtmSoft, fontSize: 11),
               ),
               items: activeAccounts.map((account) {
@@ -841,8 +865,10 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
   Widget _buildPaymentMethodSelector(BuildContext context) {
     final methods = <String, String>{
       'cash': gs(context, 'Espèces', 'Cash', 'Taslimu'),
-      'bank_transfer': gs(context, 'Virement bancaire', 'Bank transfer', 'Uhamisho wa benki'),
-      'mobile_money': gs(context, 'Mobile Money', 'Mobile money', 'Pesa kwa simu'),
+      'bank_transfer': gs(context, 'Virement bancaire', 'Bank transfer',
+          'Uhamisho wa benki'),
+      'mobile_money':
+          gs(context, 'Mobile Money', 'Mobile money', 'Pesa kwa simu'),
       'card': gs(context, 'Carte', 'Card', 'Kadi'),
       'cheque': gs(context, 'Chèque', 'Cheque', 'Hundi'),
       'other': gs(context, 'Autre', 'Other', 'Nyingine'),
@@ -853,10 +879,11 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
       icon: Icons.payment_rounded,
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: _paymentMethod,
+          value: methods.containsKey(_paymentMethod) ? _paymentMethod : null,
           isExpanded: true,
           hint: Text(
-            gs(context, 'Mode de paiement (facultatif)', 'Payment method (optional)', 'Njia ya malipo (hiari)'),
+            gs(context, 'Mode de paiement (facultatif)',
+                'Payment method (optional)', 'Njia ya malipo (hiari)'),
             style: const TextStyle(color: gtmSoft, fontSize: 11),
           ),
           items: methods.entries.map((entry) {
@@ -890,7 +917,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            gs(context, 'Statut initial de validation', 'Initial approval status', 'Hali ya awali ya uidhinishaji'),
+            gs(context, 'Statut initial de validation',
+                'Initial approval status', 'Hali ya awali ya uidhinishaji'),
             style: const TextStyle(
               color: gtmSoft,
               fontSize: 10.5,
@@ -919,7 +947,11 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
     );
   }
 
-  Widget _approvalChoice(BuildContext context, {required String value, required String label}) {
+  Widget _approvalChoice(
+    BuildContext context, {
+    required String value,
+    required String label,
+  }) {
     final selected = _approvalStatus == value;
 
     return ChoiceChip(
@@ -955,7 +987,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  gs(context, 'Dépense récurrente', 'Recurring expense', 'Matumizi yanayojirudia'),
+                  gs(context, 'Dépense récurrente', 'Recurring expense',
+                      'Matumizi yanayojirudia'),
                   style: const TextStyle(
                     color: gtmInk,
                     fontSize: 11.5,
@@ -964,7 +997,11 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  gs(context, 'Cette dépense se répète régulièrement.', 'This expense repeats regularly.', 'Matumizi haya hujirudia mara kwa mara.'),
+                  gs(
+                      context,
+                      'Cette dépense se répète régulièrement.',
+                      'This expense repeats regularly.',
+                      'Matumizi haya hujirudia mara kwa mara.'),
                   style: const TextStyle(color: gtmSoft, fontSize: 10),
                 ),
               ],
@@ -980,7 +1017,11 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
     );
   }
 
-  Widget _selectorContainer(BuildContext context, {required IconData icon, required Widget child}) {
+  Widget _selectorContainer(
+    BuildContext context, {
+    required IconData icon,
+    required Widget child,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 3),
       decoration: BoxDecoration(
@@ -1009,14 +1050,16 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
             backgroundColor: gtmIris,
             foregroundColor: Colors.white,
             disabledBackgroundColor: gtmIris.withOpacity(0.5),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
             elevation: 0,
           ),
           child: _isSaving
               ? const SizedBox(
                   width: 21,
                   height: 21,
-                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                      color: Colors.white, strokeWidth: 2),
                 )
               : Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1025,7 +1068,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
                     const SizedBox(width: 9),
                     Text(
                       gs(context, 'Mettre à jour', 'Update', 'Sasisha'),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w900),
                     ),
                   ],
                 ),
@@ -1044,13 +1088,15 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
               style: OutlinedButton.styleFrom(
                 foregroundColor: gtmIris,
                 side: BorderSide(color: gtmIris.withOpacity(0.35)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15)),
               ),
               child: _isSaving
                   ? const SizedBox(
                       width: 21,
                       height: 21,
-                      child: CircularProgressIndicator(color: gtmIris, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                          color: gtmIris, strokeWidth: 2),
                     )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1059,7 +1105,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
                         const SizedBox(width: 9),
                         Text(
                           gs(context, 'Brouillon', 'Draft', 'Rasimu'),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w800),
                         ),
                       ],
                     ),
@@ -1071,19 +1118,22 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
           child: SizedBox(
             height: 53,
             child: ElevatedButton(
-              onPressed: _isSaving ? null : () => _save(submitForApproval: true),
+              onPressed:
+                  _isSaving ? null : () => _save(submitForApproval: true),
               style: ElevatedButton.styleFrom(
                 backgroundColor: gtmMint,
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: gtmMint.withOpacity(0.5),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15)),
                 elevation: 0,
               ),
               child: _isSaving
                   ? const SizedBox(
                       width: 21,
                       height: 21,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                          color: Colors.white, strokeWidth: 2),
                     )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1092,7 +1142,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
                         const SizedBox(width: 9),
                         Text(
                           gs(context, 'Soumettre', 'Submit', 'Wasilisha'),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w900),
                         ),
                       ],
                     ),
