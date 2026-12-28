@@ -1,5 +1,5 @@
 // ============================================================================
-// SONA TEST LAB — Accueil · Charte violet & blanc
+// SONA TEST LAB — Accueil · Charte violet & blanc (Version Compacte + Gestion)
 // Fichier : test_lab_home_page.dart
 // ============================================================================
 
@@ -57,15 +57,15 @@ class _C {
   static const danger = Color(0xFFE5484D);
 }
 
-BoxDecoration _panel({double radius = 22}) => BoxDecoration(
+BoxDecoration _panel({double radius = 16}) => BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: _C.line),
       boxShadow: [
         BoxShadow(
-          color: _C.violet.withOpacity(0.05),
-          blurRadius: 18,
-          offset: const Offset(0, 6),
+          color: _C.violet.withOpacity(0.04),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
         ),
       ],
     );
@@ -80,6 +80,11 @@ const Map<String, ({Color color, IconData icon, String desc})> _statusMeta = {
     color: _C.violet,
     icon: Icons.science_outlined,
     desc: 'Test en cours : les participants donnent leurs retours.'
+  ),
+  'paused': (
+    color: _C.warning,
+    icon: Icons.pause_circle_outline_rounded,
+    desc: 'Mise en pause par le propriétaire : reprise possible.'
   ),
   'pending_review': (
     color: _C.warning,
@@ -142,6 +147,21 @@ const Map<String, IconData> _typeIcons = {
   'concept_price': Icons.request_quote_outlined,
 };
 
+// ─────────────────────────── Modèle d'action ────────────────────────────────
+
+class _OwnerAction {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  const _OwnerAction({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+}
+
 // ─────────────────────────────── Page ───────────────────────────────────────
 
 class TestLabHomePage extends ConsumerStatefulWidget {
@@ -159,6 +179,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
 
   final _liking = <String>{};
   final _resolving = <String>{};
+  final _updating = <String>{};
   final Map<String, ({int count, bool mine})> _likeOverride = {};
 
   Future<List<Map<String, dynamic>>>? _reportsFuture;
@@ -181,15 +202,15 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
         content: Row(
           children: [
             if (icon != null) ...[
-              Icon(icon, color: Colors.white, size: 18),
-              const SizedBox(width: 9),
+              Icon(icon, color: Colors.white, size: 16),
+              const SizedBox(width: 8),
             ],
-            Expanded(child: Text(m)),
+            Expanded(child: Text(m, style: const TextStyle(fontSize: 12.5))),
           ],
         ),
         behavior: SnackBarBehavior.floating,
         backgroundColor: color ?? _C.violetDeep,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -283,6 +304,346 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     }
   }
 
+  // ─────────────── Gestion propriétaire : statut / suppression ──────────────
+
+  Future<void> _setStatus(TlCampaign c, String newStatus) async {
+    if (!_updating.add(c.id)) return;
+    try {
+      // ⚠️ Table attendue : test_lab_campaigns (même préfixe que test_lab_likes)
+      await Supabase.instance.client
+          .from('test_lab_campaigns')
+          .update({'status': newStatus}).eq('id', c.id);
+      if (!mounted) return;
+      _message('Statut mis à jour.', icon: Icons.task_alt_rounded);
+      _invalidate();
+    } catch (_) {
+      if (mounted) _message('Mise à jour impossible.', color: _C.danger);
+    } finally {
+      _updating.remove(c.id);
+    }
+  }
+
+  Future<void> _confirmStatus(
+    TlCampaign c,
+    String newStatus,
+    String title,
+    String subtitle, {
+    Color? confirmColor,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(title,
+            style: const TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w900, color: _C.ink)),
+        content: Text(subtitle,
+            style: const TextStyle(fontSize: 12.5, color: _C.muted)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Annuler', style: TextStyle(color: _C.muted)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: confirmColor ?? _C.violet,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Confirmer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _setStatus(c, newStatus);
+  }
+
+  Future<void> _confirmDelete(TlCampaign c) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Supprimer cette campagne ?',
+            style: TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w900, color: _C.ink)),
+        content: const Text('Cette action est irréversible.',
+            style: TextStyle(fontSize: 12.5, color: _C.muted)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Annuler', style: TextStyle(color: _C.muted)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: _C.danger, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (!_updating.add(c.id)) return;
+    try {
+      await Supabase.instance.client
+          .from('test_lab_campaigns')
+          .delete()
+          .eq('id', c.id);
+      if (!mounted) return;
+      _message('Campagne supprimée.', icon: Icons.check_circle_rounded);
+      _invalidate();
+    } catch (_) {
+      if (mounted) _message('Suppression impossible.', color: _C.danger);
+    } finally {
+      _updating.remove(c.id);
+    }
+  }
+
+  List<_OwnerAction> _ownerActions(TlCampaign c) {
+    final a = <_OwnerAction>[];
+    final s = c.status;
+    const editable = {
+      'draft',
+      'pending_review',
+      'recruiting',
+      'testing',
+      'paused',
+      'rejected',
+    };
+
+    // Voir
+    a.add(_OwnerAction(
+      label: 'Voir la campagne',
+      icon: Icons.visibility_outlined,
+      color: _C.violet,
+      onTap: () => _open(TestLabCampaignPage(id: c.id)),
+    ));
+
+    // Modifier
+    if (editable.contains(s)) {
+      a.add(_OwnerAction(
+        label: 'Modifier',
+        icon: Icons.edit_outlined,
+        color: _C.violet,
+        // ⚠️ TestLabCreatePage doit accepter `campaignId` (optionnel).
+        onTap: () => _open(TestLabCreatePage(campaignId: c.id)),
+      ));
+    }
+
+    // Transitions
+    if (s == 'draft') {
+      a.add(_OwnerAction(
+        label: 'Soumettre à validation',
+        icon: Icons.send_rounded,
+        color: _C.violet,
+        onTap: () => _confirmStatus(
+          c,
+          'pending_review',
+          'Soumettre cette campagne à validation ?',
+          'Elle sera vérifiée par l’équipe SONA avant publication.',
+        ),
+      ));
+    } else if (s == 'pending_review') {
+      a.add(_OwnerAction(
+        label: 'Annuler la soumission',
+        icon: Icons.undo_rounded,
+        color: _C.warning,
+        onTap: () => _confirmStatus(
+          c,
+          'draft',
+          'Repasser en brouillon ?',
+          'La campagne ne sera plus examinée.',
+        ),
+      ));
+    } else if (s == 'rejected') {
+      a.add(_OwnerAction(
+        label: 'Soumettre à nouveau',
+        icon: Icons.send_rounded,
+        color: _C.violet,
+        onTap: () => _confirmStatus(
+          c,
+          'pending_review',
+          'Soumettre à nouveau ?',
+          'Après corrections, la campagne repartira en revue.',
+        ),
+      ));
+    } else if (s == 'recruiting' || s == 'testing') {
+      a.add(_OwnerAction(
+        label: 'Mettre en pause',
+        icon: Icons.pause_circle_outline_rounded,
+        color: _C.warning,
+        onTap: () => _confirmStatus(
+          c,
+          'paused',
+          'Mettre la campagne en pause ?',
+          'Les testeurs ne la verront plus tant qu’elle est en pause.',
+          confirmColor: _C.warning,
+        ),
+      ));
+      a.add(_OwnerAction(
+        label: 'Clôturer',
+        icon: Icons.lock_outline_rounded,
+        color: _C.muted,
+        onTap: () => _confirmStatus(
+          c,
+          'closed',
+          'Clôturer la campagne ?',
+          'La campagne ne pourra plus recruter de nouveaux testeurs.',
+        ),
+      ));
+    } else if (s == 'paused') {
+      a.add(_OwnerAction(
+        label: 'Réactiver',
+        icon: Icons.play_circle_outline_rounded,
+        color: _C.success,
+        onTap: () => _confirmStatus(
+          c,
+          'recruiting',
+          'Réactiver la campagne ?',
+          'La campagne redeviendra visible et ouverte au recrutement.',
+          confirmColor: _C.success,
+        ),
+      ));
+      a.add(_OwnerAction(
+        label: 'Clôturer',
+        icon: Icons.lock_outline_rounded,
+        color: _C.muted,
+        onTap: () => _confirmStatus(
+          c,
+          'closed',
+          'Clôturer la campagne ?',
+          'La campagne ne pourra plus recruter de nouveaux testeurs.',
+        ),
+      ));
+    } else if (s == 'closed') {
+      a.add(_OwnerAction(
+        label: 'Réactiver',
+        icon: Icons.play_circle_outline_rounded,
+        color: _C.success,
+        onTap: () => _confirmStatus(
+          c,
+          'recruiting',
+          'Réactiver la campagne ?',
+          'La campagne redeviendra visible et ouverte au recrutement.',
+          confirmColor: _C.success,
+        ),
+      ));
+    }
+
+    // Suppression (brouillon uniquement)
+    if (s == 'draft') {
+      a.add(_OwnerAction(
+        label: 'Supprimer',
+        icon: Icons.delete_outline_rounded,
+        color: _C.danger,
+        onTap: () => _confirmDelete(c),
+      ));
+    }
+
+    return a;
+  }
+
+  void _showOwnerSheet(TlCampaign c) {
+    final actions = _ownerActions(c);
+    final meta = _meta(c.status);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: _C.soft,
+                    child: Icon(meta.icon, size: 16, color: meta.color),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          c.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            color: _C.ink,
+                          ),
+                        ),
+                        Text(
+                          tlStatuses[c.status] ?? c.status,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: meta.color,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              for (final a in actions)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Material(
+                    color: a.color.withOpacity(0.06),
+                    borderRadius: BorderRadius.circular(11),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(11),
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        a.onTap();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 11, vertical: 9),
+                        child: Row(
+                          children: [
+                            Icon(a.icon, size: 17, color: a.color),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                a.label,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: a.color,
+                                ),
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded,
+                                size: 17, color: _C.muted),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   ({String label, IconData icon, bool primary}) _action(
       TlCampaign c, bool owner, String? application) {
     if (owner) {
@@ -291,7 +652,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     if (application == 'accepted') {
       return c.status == 'testing'
           ? (
-              label: 'Donner mon avis',
+              label: 'Avis',
               icon: Icons.rate_review_outlined,
               primary: true
             )
@@ -315,7 +676,11 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
   }
 
   ({String label, Color color})? _deadline(TlCampaign c) {
-    if (c.status != 'recruiting' && c.status != 'testing') return null;
+    if (c.status != 'recruiting' &&
+        c.status != 'testing' &&
+        c.status != 'paused') {
+      return null;
+    }
     final end = DateTime.tryParse(c.text('ends_on'));
     if (end == null) return null;
     final now = DateTime.now();
@@ -370,12 +735,12 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
               SliverToBoxAdapter(
                 child: _centered(
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                     child: Column(
                       children: [
                         for (final w in header)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.only(bottom: 8),
                             child: w,
                           ),
                       ],
@@ -411,34 +776,42 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
       surfaceTintColor: Colors.transparent,
       foregroundColor: _C.ink,
       elevation: 0,
-      toolbarHeight: 68,
+      toolbarHeight: 52,
+      titleSpacing: 12,
       title: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text('SONA S.I',
               style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 9.5,
                   fontWeight: FontWeight.w800,
-                  color: _C.violet)),
+                  color: _C.violet,
+                  height: 1.1)),
           Text('Test Lab',
               style: TextStyle(
-                  fontSize: 20,
+                  fontSize: 16,
                   fontWeight: FontWeight.w900,
-                  color: _C.ink)),
+                  color: _C.ink,
+                  height: 1.15)),
         ],
       ),
       actions: [
         IconButton(
           tooltip: 'Actualiser',
+          visualDensity: VisualDensity.compact,
+          iconSize: 19,
           onPressed: _refresh,
           icon: const Icon(Icons.refresh_rounded, color: _C.violet),
         ),
         IconButton(
           tooltip: 'Légende des statuts',
+          visualDensity: VisualDensity.compact,
+          iconSize: 19,
           onPressed: _legendSheet,
           icon: const Icon(Icons.info_outline_rounded, color: _C.violet),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
       ],
     );
   }
@@ -447,11 +820,14 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     return FloatingActionButton.extended(
       backgroundColor: _C.violet,
       foregroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 2,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       onPressed: () => _open(const TestLabCreatePage()),
-      icon: const Icon(Icons.add_rounded),
+      icon: const Icon(Icons.add_rounded, size: 18),
       label: const Text('Créer',
-          style: TextStyle(fontWeight: FontWeight.w800)),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
     );
   }
 
@@ -463,21 +839,22 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
             children: [
               Text('$value',
                   style: const TextStyle(
-                      fontSize: 22,
+                      fontSize: 17,
                       fontWeight: FontWeight.w900,
-                      color: _C.violet)),
+                      color: _C.violet,
+                      height: 1.1)),
               const SizedBox(height: 2),
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: _C.muted)),
+                  style: const TextStyle(fontSize: 10, color: _C.muted)),
             ],
           ),
         );
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 6),
-      decoration: _panel(),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: _panel(radius: 16),
       child: Row(
         children: [
           stat(active, 'Actives'),
@@ -492,7 +869,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
   Widget _searchField(TabController tc) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: color, width: width),
         );
 
@@ -506,16 +883,21 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
         });
         setState(() {});
       },
-      style: const TextStyle(fontSize: 14, color: _C.ink),
+      style: const TextStyle(fontSize: 12.5, color: _C.ink),
       decoration: InputDecoration(
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
         filled: true,
         fillColor: Colors.white,
         hintText: 'Produit, campagne, ville…',
-        hintStyle: const TextStyle(fontSize: 13.5, color: _C.muted),
-        prefixIcon: const Icon(Icons.search_rounded, color: _C.violet),
+        hintStyle: const TextStyle(fontSize: 12, color: _C.muted),
+        prefixIcon: const Icon(Icons.search_rounded, color: _C.violet, size: 18),
+        prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
         suffixIcon: _searchCtrl.text.isEmpty
             ? null
             : IconButton(
+                visualDensity: VisualDensity.compact,
+                iconSize: 16,
                 onPressed: () {
                   _debounce?.cancel();
                   _searchCtrl.clear();
@@ -524,7 +906,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
                 icon: const Icon(Icons.close_rounded, color: _C.muted),
               ),
         enabledBorder: border(_C.line),
-        focusedBorder: border(_C.violet, 1.5),
+        focusedBorder: border(_C.violet, 1.3),
       ),
     );
   }
@@ -539,8 +921,8 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     ];
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: _panel(),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: _panel(radius: 16),
       child: AnimatedBuilder(
         animation: tc,
         builder: (_, __) => Row(
@@ -551,7 +933,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
                   button: true,
                   selected: tc.index == i,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(12),
                     onTap: () {
                       HapticFeedback.selectionClick();
                       tc.animateTo(i);
@@ -560,29 +942,31 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
                       children: [
                         Badge(
                           isLabelVisible: items[i].$3 > 0,
-                          label: Text('${items[i].$3}'),
+                          label: Text('${items[i].$3}',
+                              style: const TextStyle(fontSize: 9)),
                           backgroundColor: _C.danger,
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 180),
-                            width: 54,
-                            height: 54,
+                            width: 42,
+                            height: 42,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: tc.index == i ? _C.violet : _C.soft,
                               border: Border.all(color: _C.line),
                             ),
                             child: Icon(items[i].$1,
+                                size: 19,
                                 color: tc.index == i
                                     ? Colors.white
                                     : _C.violet),
                           ),
                         ),
-                        const SizedBox(height: 7),
+                        const SizedBox(height: 5),
                         Text(items[i].$2,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 color:
                                     tc.index == i ? _C.violet : _C.ink)),
@@ -636,27 +1020,26 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
 
     return _list('discover', [
       _statusFilters(),
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       _categoryFilters(catCounts),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       if (showFeatured) ...[
-        _sectionHeader(
-            Icons.workspace_premium_outlined, 'À la une', null),
-        const SizedBox(height: 8),
+        _sectionHeader(Icons.workspace_premium_outlined, 'À la une', null),
+        const SizedBox(height: 6),
         SizedBox(
-          height: 208,
+          height: 156,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: min(5, featured.length),
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (_, i) => _featuredCard(featured[i]),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
       ],
       _sectionHeader(Icons.grid_view_rounded, 'Campagnes', shown.length,
           trailing: _sortMenu()),
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       if (shown.isEmpty)
         _emptyState(
           Icons.search_off_rounded,
@@ -688,11 +1071,14 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     required VoidCallback onTap,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.only(right: 6),
       child: ChoiceChip(
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         avatar:
-            Icon(icon, size: 16, color: selected ? Colors.white : _C.violet),
-        label: Text(label),
+            Icon(icon, size: 14, color: selected ? Colors.white : _C.violet),
+        label: Text(label, style: const TextStyle(fontSize: 11)),
         selected: selected,
         showCheckmark: false,
         onSelected: (_) {
@@ -702,9 +1088,9 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
         selectedColor: _C.violet,
         backgroundColor: Colors.white,
         side: BorderSide(color: selected ? _C.violet : _C.line),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         labelStyle: TextStyle(
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
           color: selected ? Colors.white : _C.ink,
         ),
@@ -763,29 +1149,29 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     return PopupMenuButton<String>(
       onSelected: (v) => setState(() => _sort = v),
       color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       itemBuilder: (_) => [
         for (final e in labels.entries)
           CheckedPopupMenuItem(
             value: e.key,
             checked: _sort == e.key,
-            child: Text(e.value),
+            child: Text(e.value, style: const TextStyle(fontSize: 12.5)),
           ),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
           color: _C.soft,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(9),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.sort_rounded, size: 16, color: _C.violet),
-            const SizedBox(width: 6),
+            const Icon(Icons.sort_rounded, size: 14, color: _C.violet),
+            const SizedBox(width: 4),
             Text(labels[_sort]!,
                 style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                     color: _C.violet)),
           ],
@@ -796,14 +1182,16 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
 
   Widget _featuredCard(TlCampaign c) {
     final like = _effectiveLike(c.id);
+    final owner = c.ownerId == _repo.uid;
     return SizedBox(
-      width: 292,
+      width: 230,
       child: Material(
         color: _C.violetDeep,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: InkWell(
           onTap: () => _open(TestLabCampaignPage(id: c.id)),
+          onLongPress: owner ? () => _showOwnerSheet(c) : null,
           child: Stack(fit: StackFit.expand, children: [
             _cover(c.id),
             const DecoratedBox(
@@ -817,50 +1205,68 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
               ),
             ),
             Positioned(
-              left: 12,
-              top: 12,
+              left: 8,
+              top: 8,
               child: _badge(
                   icon: Icons.workspace_premium_outlined,
                   label: 'À la une',
                   color: _C.violet),
             ),
+            if (owner)
+              Positioned(
+                right: 6,
+                top: 6,
+                child: Material(
+                  color: Colors.white.withOpacity(0.9),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => _showOwnerSheet(c),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.more_horiz_rounded,
+                          size: 15, color: _C.violet),
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
-              left: 14,
-              right: 14,
-              bottom: 14,
+              left: 10,
+              right: 10,
+              bottom: 10,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(c.name,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          fontSize: 15.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: Colors.white)),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       const Icon(Icons.location_on_outlined,
-                          size: 13, color: Colors.white70),
-                      const SizedBox(width: 4),
+                          size: 11, color: Colors.white70),
+                      const SizedBox(width: 3),
                       Expanded(
                         child: Text(c.text('city'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 11.5, color: Colors.white70)),
+                                fontSize: 10, color: Colors.white70)),
                       ),
                       Icon(
                           like.mine
                               ? Icons.favorite_rounded
                               : Icons.favorite_border_rounded,
-                          size: 15,
+                          size: 13,
                           color: Colors.white),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 3),
                       Text('${like.count}',
                           style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: Colors.white)),
                     ],
@@ -894,29 +1300,35 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     const order = {
       'recruiting': 0,
       'testing': 1,
-      'pending_review': 2,
-      'draft': 3,
+      'paused': 2,
+      'pending_review': 3,
+      'draft': 4,
+      'rejected': 5,
+      'closed': 6,
+      'completed': 7,
     };
     final sorted = [...owned]..sort(
-        (a, b) => (order[a.status] ?? 4).compareTo(order[b.status] ?? 4));
+        (a, b) => (order[a.status] ?? 8).compareTo(order[b.status] ?? 8));
 
     return _list('owned', [
       Wrap(
-        spacing: 8,
-        runSpacing: 8,
+        spacing: 6,
+        runSpacing: 6,
         children: [
           _infoPill(Icons.bolt_rounded, _C.success,
               '${count({'recruiting', 'testing'})} active(s)'),
+          _infoPill(Icons.pause_circle_outline_rounded, _C.warning,
+              '${count({'paused'})} en pause'),
           _infoPill(Icons.edit_note_outlined, _C.violet,
               '${count({'draft'})} brouillon(s)'),
           _infoPill(Icons.hourglass_top_rounded, _C.warning,
               '${count({'pending_review'})} en revue'),
         ],
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: 10),
       _sectionHeader(
           Icons.campaign_outlined, 'Vos campagnes', sorted.length),
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       _grid([for (final c in sorted) _card(c, true, null)]),
     ]);
   }
@@ -942,12 +1354,12 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
       if (items.isEmpty) return const [];
       return [
         _sectionHeader(icon, title, items.length),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         _grid([
           for (final c in items)
             _card(c, c.ownerId == _repo.uid, mine[c.id]),
         ]),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
       ];
     }
 
@@ -973,7 +1385,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
 
     return _list('moderation', [
       _sectionHeader(Icons.flag_outlined, 'Signalements', null),
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _reportsFuture,
         builder: (context, snap) {
@@ -988,7 +1400,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
               }),
             );
           }
-          if (!snap.hasData) return const _ShimmerBox(height: 70, radius: 18);
+          if (!snap.hasData) return const _ShimmerBox(height: 56, radius: 14);
 
           final reports = snap.data!;
           if (reports.isEmpty) {
@@ -999,35 +1411,44 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
             children: [
               for (final r in reports)
                 Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: _panel(radius: 18),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: _panel(radius: 14),
                   child: Material(
                     type: MaterialType.transparency,
                     child: ListTile(
+                      dense: true,
+                      visualDensity: VisualDensity.compact,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 0),
                       onTap: () => _open(TestLabCampaignPage(
                           id: r['campaign_id'] as String)),
                       leading: const CircleAvatar(
+                        radius: 15,
                         backgroundColor: _C.soft,
-                        child: Icon(Icons.flag_rounded, color: _C.danger),
+                        child: Icon(Icons.flag_rounded,
+                            color: _C.danger, size: 15),
                       ),
                       title: Text('${r['reason']}',
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w800)),
+                              fontSize: 12, fontWeight: FontWeight.w800)),
                       subtitle: Text(
                           names[r['campaign_id']] ??
                               'Campagne ${r['campaign_id']}',
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 10.5)),
                       trailing: _resolving.contains(r['id'])
                           ? const SizedBox(
-                              width: 22,
-                              height: 22,
+                              width: 16,
+                              height: 16,
                               child: CircularProgressIndicator(
                                   strokeWidth: 2, color: _C.violet),
                             )
                           : IconButton(
+                              visualDensity: VisualDensity.compact,
+                              iconSize: 18,
                               tooltip: 'Marquer comme traité',
                               onPressed: () => _resolve(r['id'] as String),
                               icon: const Icon(Icons.task_alt_rounded,
@@ -1040,10 +1461,10 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
           );
         },
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       _sectionHeader(
           Icons.fact_check_outlined, 'Campagnes à valider', review.length),
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       if (review.isEmpty)
         _emptyState(Icons.verified_outlined, 'Aucune campagne à valider.',
             'Les nouvelles campagnes soumises apparaîtront ici.')
@@ -1060,10 +1481,10 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     return LayoutBuilder(
       builder: (_, box) {
         final columns = box.maxWidth >= 660 ? 2 : 1;
-        final width = (box.maxWidth - (columns - 1) * 14) / columns;
+        final width = (box.maxWidth - (columns - 1) * 10) / columns;
         return Wrap(
-          spacing: 14,
-          runSpacing: 14,
+          spacing: 10,
+          runSpacing: 10,
           children: [
             for (var i = 0; i < cards.length; i++)
               SizedBox(width: width, child: _reveal(i, cards[i])),
@@ -1083,28 +1504,39 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     final hasAb =
         c.text('variant_a').isNotEmpty && c.text('variant_b').isNotEmpty;
     void open() => _open(TestLabCampaignPage(id: c.id));
+    final updating = _updating.contains(c.id);
 
     final buttonShape =
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
-    const buttonText = TextStyle(fontSize: 12, fontWeight: FontWeight.w800);
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(9));
+    const buttonText = TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800);
+
+    // Bouton principal : "Gérer" ouvre la feuille de gestion pour le propriétaire
+    VoidCallback primaryAction = () {
+      if (owner) {
+        _showOwnerSheet(c);
+      } else {
+        open();
+      }
+    };
 
     return Container(
-      decoration: _panel(),
+      decoration: _panel(radius: 16),
       clipBehavior: Clip.antiAlias,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: open,
+          onLongPress: owner ? () => _showOwnerSheet(c) : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AspectRatio(
-                aspectRatio: 16 / 9,
+                aspectRatio: 16 / 8,
                 child: Stack(fit: StackFit.expand, children: [
                   _cover(c.id),
                   Positioned(
-                    left: 12,
-                    top: 12,
+                    left: 8,
+                    top: 8,
                     child: _badge(
                         icon: meta.icon,
                         label: tlStatuses[c.status] ?? c.status,
@@ -1112,8 +1544,8 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
                   ),
                   if (deadline != null)
                     Positioned(
-                      right: 12,
-                      top: 12,
+                      right: 8,
+                      top: 8,
                       child: _badge(
                           icon: Icons.timer_outlined,
                           label: deadline.label,
@@ -1121,37 +1553,69 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
                     ),
                   if (owner)
                     Positioned(
-                      left: 12,
-                      bottom: 12,
+                      left: 8,
+                      bottom: 8,
                       child: _badge(
                           icon: Icons.star_rounded,
                           label: 'Votre campagne',
                           color: _C.violet),
                     ),
+                  if (owner)
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: Material(
+                        color: Colors.white.withOpacity(0.92),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => _showOwnerSheet(c),
+                          child: const Padding(
+                            padding: EdgeInsets.all(5),
+                            child: Icon(Icons.more_horiz_rounded,
+                                size: 16, color: _C.violet),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (updating)
+                    Positioned.fill(
+                      child: Container(
+                        color: Colors.white.withOpacity(0.55),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: _C.violet),
+                          ),
+                        ),
+                      ),
+                    ),
                 ]),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(c.name,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 16,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w900,
                             color: _C.ink)),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text('${c.text('product')} · ${c.text('city')}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 12.5, color: _C.muted)),
-                    const SizedBox(height: 10),
+                            fontSize: 11, color: _C.muted)),
+                    const SizedBox(height: 7),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: 4,
+                      runSpacing: 4,
                       children: [
                         _infoPill(
                             _catIcons[c.category] ?? Icons.category_outlined,
@@ -1173,31 +1637,43 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
                               'A/B'),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         _likeButton(c.id, like),
                         const Spacer(),
                         if (action.primary)
                           FilledButton.icon(
-                            onPressed: open,
+                            onPressed: updating ? null : primaryAction,
                             style: FilledButton.styleFrom(
                               backgroundColor: _C.violet,
                               foregroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              minimumSize: const Size(0, 30),
+                              tapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
                               shape: buttonShape,
                             ),
-                            icon: Icon(action.icon, size: 16),
+                            icon: Icon(action.icon, size: 14),
                             label: Text(action.label, style: buttonText),
                           )
                         else
                           OutlinedButton.icon(
-                            onPressed: open,
+                            onPressed: updating ? null : open,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: _C.violet,
                               side: const BorderSide(color: _C.line),
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              minimumSize: const Size(0, 30),
+                              tapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
                               shape: buttonShape,
                             ),
-                            icon: Icon(action.icon, size: 16),
+                            icon: Icon(action.icon, size: 14),
                             label: Text(action.label, style: buttonText),
                           ),
                       ],
@@ -1219,40 +1695,44 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
       style: TextButton.styleFrom(
         foregroundColor: color,
         backgroundColor: like.mine ? _C.soft : Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        minimumSize: const Size(0, 28),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       ),
       icon: AnimatedScale(
-        scale: like.mine ? 1.15 : 1,
+        scale: like.mine ? 1.12 : 1,
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutBack,
         child: Icon(
           like.mine
               ? Icons.favorite_rounded
               : Icons.favorite_border_rounded,
-          size: 20,
+          size: 16,
         ),
       ),
       label: Text('${like.count}',
-          style: const TextStyle(fontWeight: FontWeight.w800)),
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
     );
   }
 
   Widget _badge(
       {required IconData icon, required String label, required Color color}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3.5),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.95),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 5),
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 4),
           Text(label,
               style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 9.5,
                   fontWeight: FontWeight.w800,
                   color: color)),
         ],
@@ -1265,7 +1745,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     const fallback = ColoredBox(
       color: _C.soft,
       child: Center(
-        child: Icon(Icons.science_outlined, color: _C.violet, size: 38),
+        child: Icon(Icons.science_outlined, color: _C.violet, size: 28),
       ),
     );
     if (async.isLoading) return const _ShimmerBox();
@@ -1290,7 +1770,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
           key: PageStorageKey(key),
           primary: true,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 84),
           children: [
             _centered(
               Column(
@@ -1307,16 +1787,16 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
     return Row(
       children: [
         CircleAvatar(
-          radius: 16,
+          radius: 13,
           backgroundColor: _C.soft,
-          child: Icon(icon, size: 17, color: _C.violet),
+          child: Icon(icon, size: 14, color: _C.violet),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             count == null ? title : '$title ($count)',
             style: const TextStyle(
-                fontSize: 15, fontWeight: FontWeight.w900, color: _C.ink),
+                fontSize: 13, fontWeight: FontWeight.w900, color: _C.ink),
           ),
         ),
         if (trailing != null) trailing,
@@ -1326,19 +1806,19 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
 
   Widget _infoPill(IconData icon, Color color, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
         color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 5),
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 3.5),
           Text(label,
               style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 9.5,
                   fontWeight: FontWeight.w700,
                   color: color)),
         ],
@@ -1349,38 +1829,43 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
   Widget _emptyState(IconData icon, String title, String text,
       {String? actionLabel, VoidCallback? onAction}) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
-      decoration: _panel(),
+      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+      decoration: _panel(radius: 16),
       child: Column(
         children: [
           CircleAvatar(
-            radius: 32,
+            radius: 24,
             backgroundColor: _C.soft,
-            child: Icon(icon, size: 30, color: _C.violet),
+            child: Icon(icon, size: 22, color: _C.violet),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(title,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: _C.ink)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(text,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  fontSize: 12, height: 1.5, color: _C.muted)),
+                  fontSize: 11, height: 1.4, color: _C.muted)),
           if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             FilledButton(
               onPressed: onAction,
               style: FilledButton.styleFrom(
                 backgroundColor: _C.violet,
                 foregroundColor: Colors.white,
+                visualDensity: VisualDensity.compact,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(9)),
               ),
-              child: Text(actionLabel),
+              child: Text(actionLabel,
+                  style: const TextStyle(
+                      fontSize: 11.5, fontWeight: FontWeight.w700)),
             ),
           ],
         ],
@@ -1391,11 +1876,11 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
   Widget _reveal(int i, Widget child) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 260 + min(i, 6) * 50),
+      duration: Duration(milliseconds: 240 + min(i, 6) * 40),
       curve: Curves.easeOutCubic,
       builder: (_, v, ch) => Opacity(
         opacity: v,
-        child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: ch),
+        child: Transform.translate(offset: Offset(0, 10 * (1 - v)), child: ch),
       ),
       child: child,
     );
@@ -1406,15 +1891,15 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
       backgroundColor: _C.bg,
       appBar: _appBar(),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         children: const [
-          _ShimmerBox(height: 82, radius: 22),
+          _ShimmerBox(height: 60, radius: 16),
+          SizedBox(height: 10),
+          _ShimmerBox(height: 42, radius: 12),
+          SizedBox(height: 10),
+          _ShimmerBox(height: 80, radius: 16),
           SizedBox(height: 12),
-          _ShimmerBox(height: 54, radius: 18),
-          SizedBox(height: 12),
-          _ShimmerBox(height: 110, radius: 22),
-          SizedBox(height: 16),
-          _ShimmerBox(height: 260, radius: 22),
+          _ShimmerBox(height: 200, radius: 16),
         ],
       ),
     );
@@ -1426,7 +1911,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
       appBar: _appBar(),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(18),
           child: _emptyState(
             Icons.wifi_off_rounded,
             'Chargement impossible.',
@@ -1449,30 +1934,33 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
       showDragHandle: true,
       backgroundColor: Colors.white,
       builder: (_) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Comprendre les statuts',
                 style: TextStyle(
-                    fontSize: 17,
+                    fontSize: 15,
                     fontWeight: FontWeight.w900,
                     color: _C.ink)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             for (final e in _statusMeta.entries)
               ListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
+                  radius: 15,
                   backgroundColor: _C.soft,
-                  child: Icon(e.value.icon, color: e.value.color, size: 19),
+                  child: Icon(e.value.icon, color: e.value.color, size: 16),
                 ),
                 title: Text(tlStatuses[e.key] ?? e.key,
                     style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: e.value.color)),
                 subtitle: Text(e.value.desc,
-                    style: const TextStyle(fontSize: 11.5)),
+                    style: const TextStyle(fontSize: 10.5)),
               ),
           ],
         ),
