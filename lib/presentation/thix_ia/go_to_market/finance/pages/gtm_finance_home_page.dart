@@ -180,9 +180,6 @@ class GtmFinanceHomePage extends ConsumerWidget {
     // Comptages par statut
     final pendingExpenses = expenses.where((e) => e.isPending).length;
     final overdueExpenses = expenses.where((e) => e.isOverdue).length;
-    final approvedUnpaid = expenses
-        .where((e) => e.isApproved && !e.isPaid)
-        .length;
 
     final hasLoading = expensesAsync.isLoading ||
         accountsAsync.isLoading ||
@@ -221,7 +218,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 'Your business financial overview',
                 'Muhtasari wa fedha za biashara yako',
               ),
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 11,
                 color: gtmSoft,
                 fontWeight: FontWeight.w500,
@@ -245,16 +242,12 @@ class GtmFinanceHomePage extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
           children: [
             _buildWelcomeCard(context),
-
             const SizedBox(height: 18),
-
             _buildPeriodSelector(context, ref),
-
             const SizedBox(height: 18),
-
             _buildSectionTitle(
               context,
-              gs(context, 'Vue d'ensemble', 'Overview', 'Muhtasari'),
+              gs(context, 'Vue d’ensemble', 'Overview', 'Muhtasari'),
               gs(
                 context,
                 'Les principaux indicateurs financiers',
@@ -262,9 +255,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 'Viashiria muhimu vya fedha',
               ),
             ),
-
             const SizedBox(height: 12),
-
             if (hasLoading && expenses.isEmpty && accounts.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
@@ -274,6 +265,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
               )
             else
               GtmFinanceSummaryCards(
+                currency: currency,
                 cards: [
                   GtmFinanceSummaryCard(
                     title: gs(context, 'Revenus', 'Revenue', 'Mapato'),
@@ -322,17 +314,15 @@ class GtmFinanceHomePage extends ConsumerWidget {
                   ),
                 ],
               ),
-
             if (hasError) ...[
               const SizedBox(height: 12),
               _buildErrorCard(context),
             ],
-
             const SizedBox(height: 24),
-
             _buildSectionTitle(
               context,
-              gs(context, 'Analyse financière', 'Financial analysis', 'Uchambuzi wa fedha'),
+              gs(context, 'Analyse financière', 'Financial analysis',
+                  'Uchambuzi wa fedha'),
               gs(
                 context,
                 'Lecture rapide de votre activité',
@@ -340,9 +330,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 'Muhtasari wa shughuli zako',
               ),
             ),
-
             const SizedBox(height: 12),
-
             _buildProfitCard(
               context,
               revenue: totalRevenue,
@@ -351,12 +339,11 @@ class GtmFinanceHomePage extends ConsumerWidget {
               cashResult: cashResult,
               currency: currency,
             ),
-
             const SizedBox(height: 24),
-
             _buildSectionTitle(
               context,
-              gs(context, 'Alertes financières', 'Financial alerts', 'Tahadhari za fedha'),
+              gs(context, 'Alertes financières', 'Financial alerts',
+                  'Tahadhari za fedha'),
               gs(
                 context,
                 'Les éléments qui nécessitent votre attention',
@@ -364,9 +351,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 'Mambo yanayohitaji uangalizi',
               ),
             ),
-
             const SizedBox(height: 12),
-
             if (overdueExpenses > 0)
               GtmFinancialAlertCard(
                 title: gs(
@@ -377,7 +362,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 ),
                 description: gs(
                   context,
-                  'Des factures fournisseurs ont dépassé leur date d\'échéance.',
+                  'Des factures fournisseurs ont dépassé leur date d’échéance.',
                   'Supplier invoices have passed their due date.',
                   'Ankara za wauzaji zimepita tarehe ya mwisho.',
                 ),
@@ -391,7 +376,6 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 ),
                 onAction: onOpenExpenses,
               ),
-
             if (overBudgets.isNotEmpty) ...[
               if (overdueExpenses > 0) const SizedBox(height: 12),
               GtmFinancialAlertCard(
@@ -418,7 +402,6 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 onAction: onOpenBudgets,
               ),
             ],
-
             if (pendingExpenses > 0) ...[
               const SizedBox(height: 12),
               GtmFinancialAlertCard(
@@ -445,7 +428,6 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 onAction: onOpenExpenses,
               ),
             ],
-
             if (accounts.any((account) => account.hasNegativeBalance)) ...[
               const SizedBox(height: 12),
               GtmFinancialAlertCard(
@@ -472,7 +454,6 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 onAction: onOpenAccounts,
               ),
             ],
-
             if (overdueExpenses == 0 &&
                 overBudgets.isEmpty &&
                 pendingExpenses == 0 &&
@@ -493,12 +474,11 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 level: GtmFinancialAlertLevel.success,
               ),
             ],
-
             const SizedBox(height: 24),
-
             _buildSectionTitle(
               context,
-              gs(context, 'Comptes financiers', 'Financial accounts', 'Akaunti za fedha'),
+              gs(context, 'Comptes financiers', 'Financial accounts',
+                  'Akaunti za fedha'),
               gs(
                 context,
                 'Caisse, banque et mobile money',
@@ -508,9 +488,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
               actionLabel: gs(context, 'Tout voir', 'View all', 'Angalia zote'),
               onAction: onOpenAccounts,
             ),
-
             const SizedBox(height: 12),
-
             if (accountsAsync.isLoading && accounts.isEmpty)
               _buildLoadingCard(context)
             else if (accounts.isEmpty)
@@ -541,17 +519,14 @@ class GtmFinanceHomePage extends ConsumerWidget {
               ...accounts.take(3).map(
                     (account) => Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: GtmAccountBalanceCard(
-                        account: account,
-                      ),
+                      child: GtmAccountBalanceCard(account: account),
                     ),
                   ),
-
             const SizedBox(height: 18),
-
             _buildSectionTitle(
               context,
-              gs(context, 'Budgets actifs', 'Active budgets', 'Bajeti zinazoendelea'),
+              gs(context, 'Budgets actifs', 'Active budgets',
+                  'Bajeti zinazoendelea'),
               gs(
                 context,
                 'Suivi des dépenses par rapport aux limites',
@@ -561,9 +536,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
               actionLabel: gs(context, 'Tout voir', 'View all', 'Angalia zote'),
               onAction: onOpenBudgets,
             ),
-
             const SizedBox(height: 12),
-
             if (budgetsAsync.isLoading && budgets.isEmpty)
               _buildLoadingCard(context)
             else if (budgets.isEmpty)
@@ -594,14 +567,10 @@ class GtmFinanceHomePage extends ConsumerWidget {
               ...budgets.take(3).map(
                     (budget) => Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: GtmBudgetProgressCard(
-                        budget: budget,
-                      ),
+                      child: GtmBudgetProgressCard(budget: budget),
                     ),
                   ),
-
             const SizedBox(height: 18),
-
             _buildSectionTitle(
               context,
               gs(context, 'Trésorerie', 'Cash flow', 'Mtiririko wa fedha'),
@@ -614,9 +583,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
               actionLabel: gs(context, 'Détails', 'Details', 'Maelezo'),
               onAction: onOpenCashflow,
             ),
-
             const SizedBox(height: 12),
-
             if (cashflowsAsync.isLoading && latestCashflow == null)
               _buildLoadingCard(context)
             else if (latestCashflow == null)
@@ -649,12 +616,11 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 cashflow: latestCashflow,
                 currency: currency,
               ),
-
             const SizedBox(height: 24),
-
             _buildSectionTitle(
               context,
-              gs(context, 'Accès rapide', 'Quick access', 'Ufikiaji wa haraka'),
+              gs(context, 'Accès rapide', 'Quick access',
+                  'Ufikiaji wa haraka'),
               gs(
                 context,
                 'Gérez chaque partie de vos finances',
@@ -662,16 +628,13 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 'Dhibiti kila sehemu ya fedha zako',
               ),
             ),
-
             const SizedBox(height: 12),
-
             _buildQuickActions(context),
-
             const SizedBox(height: 24),
-
             _buildSectionTitle(
               context,
-              gs(context, 'Rapports financiers', 'Financial reports', 'Ripoti za fedha'),
+              gs(context, 'Rapports financiers', 'Financial reports',
+                  'Ripoti za fedha'),
               gs(
                 context,
                 'Consultez vos analyses et documents',
@@ -681,9 +644,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
               actionLabel: gs(context, 'Ouvrir', 'Open', 'Fungua'),
               onAction: onOpenReports,
             ),
-
             const SizedBox(height: 12),
-
             _buildReportsCard(context),
           ],
         ),
@@ -845,7 +806,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
               const SizedBox(height: 3),
               Text(
                 subtitle,
-                style: TextStyle(
+                style: const TextStyle(
                   color: gtmSoft,
                   fontSize: 10.5,
                   height: 1.4,
@@ -898,11 +859,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.insights_rounded,
-                color: gtmIris,
-                size: 19,
-              ),
+              const Icon(Icons.insights_rounded, color: gtmIris, size: 19),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -951,14 +908,14 @@ class GtmFinanceHomePage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Divider(color: gtmLine, height: 1),
+          const Divider(color: gtmLine, height: 1),
           const SizedBox(height: 13),
           Row(
             children: [
               Expanded(
                 child: Text(
                   gs(context, 'Marge nette', 'Net margin', 'Faida halisi'),
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: gtmSoft,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -1012,10 +969,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                       'Actual cash flow',
                       'Mtiririko halisi wa fedha',
                     ),
-                    style: const TextStyle(
-                      color: gtmSoft,
-                      fontSize: 11,
-                    ),
+                    style: const TextStyle(color: gtmSoft, fontSize: 11),
                   ),
                 ),
                 Text(
@@ -1037,7 +991,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
               'Net result accounts for all entries. Cash flow reflects actual receipts and disbursements only.',
               'Matokeo halisi yanajumuisha miamala yote. Mtiririko wa fedha unaonyesha mapokeo na malipo halisi pekee.',
             ),
-            style: TextStyle(
+            style: const TextStyle(
               color: gtmSoft,
               fontSize: 10,
               height: 1.45,
@@ -1059,7 +1013,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
       children: [
         Text(
           label,
-          style: TextStyle(
+          style: const TextStyle(
             color: gtmSoft,
             fontSize: 10,
             fontWeight: FontWeight.w600,
@@ -1104,7 +1058,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                     'Closing balance',
                     'Salio la mwisho',
                   ),
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: gtmSoft,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -1143,7 +1097,8 @@ class GtmFinanceHomePage extends ConsumerWidget {
               Expanded(
                 child: _metricColumn(
                   context,
-                  gs(context, 'Solde initial', 'Opening balance', 'Salio la mwanzo'),
+                  gs(context, 'Solde initial', 'Opening balance',
+                      'Salio la mwanzo'),
                   gtmMoney(cashflow.openingBalance, currency),
                   gtmIris,
                 ),
@@ -1230,11 +1185,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                       color: action.color.withOpacity(0.10),
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: Icon(
-                      action.icon,
-                      color: action.color,
-                      size: 20,
-                    ),
+                    child: Icon(action.icon, color: action.color, size: 20),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -1309,10 +1260,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                       'Results, cash flow, expenses and budgets.',
                       'Matokeo, mtiririko, matumizi na bajeti.',
                     ),
-                    style: TextStyle(
-                      color: gtmSoft,
-                      fontSize: 10.5,
-                    ),
+                    style: const TextStyle(color: gtmSoft, fontSize: 10.5),
                   ),
                 ],
               ),
@@ -1340,10 +1288,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
         child: SizedBox(
           width: 22,
           height: 22,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: gtmIris,
-          ),
+          child: CircularProgressIndicator(strokeWidth: 2, color: gtmIris),
         ),
       ),
     );
@@ -1391,7 +1336,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: gtmSoft,
                     fontSize: 10.5,
                     height: 1.4,
@@ -1434,17 +1379,13 @@ class GtmFinanceHomePage extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.cloud_off_rounded,
-            color: gtmCoral,
-            size: 19,
-          ),
+          const Icon(Icons.cloud_off_rounded, color: gtmCoral, size: 19),
           const SizedBox(width: 9),
           Expanded(
             child: Text(
               gs(
                 context,
-                'Certaines données financières n'ont pas pu être chargées.',
+                'Certaines données financières n’ont pas pu être chargées.',
                 'Some financial data could not be loaded.',
                 'Baadhi ya taarifa za fedha hazikuweza kupakiwa.',
               ),
