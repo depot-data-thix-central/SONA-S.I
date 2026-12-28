@@ -1,4 +1,4 @@
-// lib/presentation/thix_ia/go_to_market/finance/widgets/gtm_finance_widgets.dart
+// lib/presentation/thix_ia/go_to_market/finance/widgets/gtm_finance_summary_cards.dart
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,18 +81,16 @@ class GtmFinanceSummaryCard extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: (trendIsPositive == true
-                                  ? gtmMint
-                                  : gtmCoral)
-                              .withOpacity(.10),
+                          color:
+                              (trendIsPositive == true ? gtmMint : gtmCoral)
+                                  .withOpacity(.10),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           trend!,
                           style: TextStyle(
-                            color: trendIsPositive == true
-                                ? gtmMint
-                                : gtmCoral,
+                            color:
+                                trendIsPositive == true ? gtmMint : gtmCoral,
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                           ),
@@ -159,7 +157,8 @@ class GtmFinanceSummaryCard extends StatelessWidget {
 class GtmFinanceSummaryCards extends StatelessWidget {
   const GtmFinanceSummaryCards({
     super.key,
-    required this.currency,
+    this.currency = 'USD',
+    this.cards,
     this.revenue = 0,
     this.expenses = 0,
     this.profit = 0,
@@ -174,6 +173,10 @@ class GtmFinanceSummaryCards extends StatelessWidget {
   });
 
   final String currency;
+
+  /// Si fourni, remplace les 5 cartes par défaut.
+  final List<Widget>? cards;
+
   final double revenue;
   final double expenses;
   final double profit;
@@ -193,55 +196,54 @@ class GtmFinanceSummaryCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = <Widget>[
-      GtmFinanceSummaryCard(
-        title: 'Revenus',
-        value: _money(revenue),
-        icon: Icons.trending_up_rounded,
-        color: gtmMint,
-        subtitle: 'Revenus enregistrés',
-        onTap: onRevenueTap,
-        loading: loading,
-      ),
-      GtmFinanceSummaryCard(
-        title: 'Dépenses',
-        value: _money(expenses),
-        icon: Icons.trending_down_rounded,
-        color: gtmCoral,
-        subtitle: 'Dépenses comptabilisées',
-        onTap: onExpensesTap,
-        loading: loading,
-      ),
-      GtmFinanceSummaryCard(
-        title: 'Résultat estimé',
-        value: _money(profit),
-        icon: Icons.account_balance_wallet_rounded,
-        color: profit >= 0 ? gtmMint : gtmCoral,
-        subtitle: profit >= 0
-            ? 'Résultat positif'
-            : 'Résultat négatif',
-        onTap: onProfitTap,
-        loading: loading,
-      ),
-      GtmFinanceSummaryCard(
-        title: 'Trésorerie',
-        value: _money(cashBalance),
-        icon: Icons.account_balance_rounded,
-        color: gtmIris,
-        subtitle: 'Solde des comptes inclus',
-        onTap: onCashTap,
-        loading: loading,
-      ),
-      GtmFinanceSummaryCard(
-        title: 'Budget disponible',
-        value: _money(budgetRemaining),
-        icon: Icons.pie_chart_outline_rounded,
-        color: gtmAmber,
-        subtitle: 'Montant restant à engager',
-        onTap: onBudgetTap,
-        loading: loading,
-      ),
-    ];
+    final items = cards ??
+        <Widget>[
+          GtmFinanceSummaryCard(
+            title: 'Revenus',
+            value: _money(revenue),
+            icon: Icons.trending_up_rounded,
+            color: gtmMint,
+            subtitle: 'Revenus enregistrés',
+            onTap: onRevenueTap,
+            loading: loading,
+          ),
+          GtmFinanceSummaryCard(
+            title: 'Dépenses',
+            value: _money(expenses),
+            icon: Icons.trending_down_rounded,
+            color: gtmCoral,
+            subtitle: 'Dépenses comptabilisées',
+            onTap: onExpensesTap,
+            loading: loading,
+          ),
+          GtmFinanceSummaryCard(
+            title: 'Résultat estimé',
+            value: _money(profit),
+            icon: Icons.account_balance_wallet_rounded,
+            color: profit >= 0 ? gtmMint : gtmCoral,
+            subtitle: profit >= 0 ? 'Résultat positif' : 'Résultat négatif',
+            onTap: onProfitTap,
+            loading: loading,
+          ),
+          GtmFinanceSummaryCard(
+            title: 'Trésorerie',
+            value: _money(cashBalance),
+            icon: Icons.account_balance_rounded,
+            color: gtmIris,
+            subtitle: 'Solde des comptes inclus',
+            onTap: onCashTap,
+            loading: loading,
+          ),
+          GtmFinanceSummaryCard(
+            title: 'Budget disponible',
+            value: _money(budgetRemaining),
+            icon: Icons.pie_chart_outline_rounded,
+            color: gtmAmber,
+            subtitle: 'Montant restant à engager',
+            onTap: onBudgetTap,
+            loading: loading,
+          ),
+        ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -251,7 +253,7 @@ class GtmFinanceSummaryCards extends StatelessWidget {
                 ? 2
                 : 1;
 
-        final spacing = 12.0;
+        const spacing = 12.0;
         final itemWidth =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
 
@@ -259,10 +261,7 @@ class GtmFinanceSummaryCards extends StatelessWidget {
           spacing: spacing,
           runSpacing: spacing,
           children: items.map((item) {
-            return SizedBox(
-              width: itemWidth,
-              child: item,
-            );
+            return SizedBox(width: itemWidth, child: item);
           }).toList(),
         );
       },
@@ -414,10 +413,7 @@ class GtmExpenseStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: _color.withOpacity(.12),
         borderRadius: BorderRadius.circular(12),
@@ -626,9 +622,9 @@ class GtmExpenseList extends ConsumerWidget {
                 color: gtmCoral,
               ),
               const SizedBox(height: 16),
-              Text(
+              const Text(
                 'Erreur de chargement',
-                style: const TextStyle(
+                style: TextStyle(
                   color: Color(0xFF172033),
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -698,7 +694,7 @@ class GtmFinancialAccountCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = _accountColor;
-    
+
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
@@ -913,7 +909,8 @@ class GtmFinanceStatsCard extends ConsumerWidget {
 
         final totalExpenses = (stats['total_amount'] as num?)?.toDouble() ?? 0;
         final paidAmount = (stats['paid_amount'] as num?)?.toDouble() ?? 0;
-        final pendingAmount = (stats['pending_amount'] as num?)?.toDouble() ?? 0;
+        final pendingAmount =
+            (stats['pending_amount'] as num?)?.toDouble() ?? 0;
         const totalRevenues = 0.0; // TODO: intégrer les revenus
         final profit = totalRevenues - totalExpenses;
 
@@ -926,7 +923,7 @@ class GtmFinanceStatsCard extends ConsumerWidget {
           budgetRemaining: pendingAmount,
         );
       },
-      loading: () => const GtmFinanceSummaryCards(
+      loading: () => GtmFinanceSummaryCards(
         currency: currency,
         loading: true,
       ),
@@ -934,9 +931,3 @@ class GtmFinanceStatsCard extends ConsumerWidget {
     );
   }
 }
-
-// ============================================================================
-// EXPORT
-// ============================================================================
-
-export 'gtm_finance_summary_cards.dart' show GtmFinanceSummaryCard, GtmFinanceSummaryCards, GtmFinanceCompactMetric;
