@@ -18,6 +18,7 @@ import '../repositories/gtm_finance_repository.dart';
 final gtmFinanceRepositoryProvider =
     Provider<GtmFinanceRepository>((ref) {
   return GtmFinanceRepository(gtmDb);
+  );
 
 // ============================================================================
 // FINANCE FILTERS
