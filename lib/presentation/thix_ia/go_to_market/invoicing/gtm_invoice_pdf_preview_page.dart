@@ -1,5 +1,5 @@
-// lib/presentation/thix_ia/go_to_market/gtm_invoice_pdf_preview_page.dart
-// SONA S.I — Go to Market · Aperçu PDF (ultra complet)
+// lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_pdf_preview_page.dart
+// SONA S.I — Go to Market · Aperçu PDF (connecté aux paramètres entreprise)
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,7 +82,7 @@ class _GtmInvoicePdfPreviewPageState
   // ═════════════════════════════════════════════════════════════
   // SHARE / COPY
   // ═════════════════════════════════════════════════════════════
-  String _shareText(GtmInvoice inv) {
+  String _buildShareText(GtmInvoice inv) {
     final b = StringBuffer();
     b.writeln('${_typeLabel(inv.type).toUpperCase()} ${inv.number}');
     b.writeln('━━━━━━━━━━━━━━━━━━━━━━');
@@ -117,7 +117,7 @@ class _GtmInvoicePdfPreviewPageState
   }
 
   Future<void> _copyText(GtmInvoice inv) async {
-    await Clipboard.setData(ClipboardData(text: _shareText(inv)));
+    await Clipboard.setData(ClipboardData(text: _buildShareText(inv)));
     _toast('Texte copié');
   }
 
@@ -133,7 +133,7 @@ class _GtmInvoicePdfPreviewPageState
     }
     final phone = inv.customerPhone.replaceAll(RegExp(r'[^0-9]'), '');
     final uri = Uri.parse(
-        'https://wa.me/$phone?text=${Uri.encodeComponent(_shareText(inv))}');
+        'https://wa.me/$phone?text=${Uri.encodeComponent(_buildShareText(inv))}');
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
@@ -150,7 +150,7 @@ class _GtmInvoicePdfPreviewPageState
       scheme: 'mailto',
       path: inv.customerEmail,
       query: 'subject=${Uri.encodeComponent('${_typeLabel(inv.type)} ${inv.number}')}'
-          '&body=${Uri.encodeComponent(_shareText(inv))}',
+          '&body=${Uri.encodeComponent(_buildShareText(inv))}',
     );
     try {
       await launchUrl(uri);
@@ -160,7 +160,7 @@ class _GtmInvoicePdfPreviewPageState
   }
 
   Future<void> _shareText(GtmInvoice inv) async {
-    await Share.share(_shareText(inv),
+    await Share.share(_buildShareText(inv),
         subject: '${_typeLabel(inv.type)} ${inv.number}');
   }
 
@@ -325,7 +325,7 @@ class _GtmInvoicePdfPreviewPageState
   (IconData, Color) _methodInfo(String m) => switch (m) {
         'cash' => (Icons.payments_outlined, _mint),
         'mobile_money' => (Icons.phone_android_rounded, _blue),
-        'bank_transfer' => (Icons.account_balance_outlined, _primary),
+        'bank' || 'bank_transfer' => (Icons.account_balance_outlined, _primary),
         'card' => (Icons.credit_card_rounded, _amber),
         _ => (Icons.more_horiz_rounded, _muted),
       };
@@ -333,7 +333,7 @@ class _GtmInvoicePdfPreviewPageState
   String _methodLabel(String m) => switch (m) {
         'cash' => 'Espèces',
         'mobile_money' => 'Mobile Money',
-        'bank_transfer' => 'Virement',
+        'bank' || 'bank_transfer' => 'Virement',
         'card' => 'Carte',
         _ => 'Autre',
       };
@@ -532,7 +532,8 @@ class _GtmInvoicePdfPreviewPageState
         ),
       );
 
-  Widget _menuItem(String value, IconData icon, String label, Color color) =>
+  PopupMenuEntry<String> _menuItem(
+          String value, IconData icon, String label, Color color) =>
       PopupMenuItem<String>(
         value: value,
         child: Row(
@@ -540,8 +541,7 @@ class _GtmInvoicePdfPreviewPageState
             Icon(icon, size: 18, color: color),
             const SizedBox(width: 10),
             Text(label,
-                style:
-                    TextStyle(color: color, fontWeight: FontWeight.w600)),
+                style: TextStyle(color: color, fontWeight: FontWeight.w600)),
           ],
         ),
       );
@@ -653,8 +653,8 @@ class _GtmInvoicePdfPreviewPageState
                             : inv.customerName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: _muted, fontSize: 12),
+                        style:
+                            const TextStyle(color: _muted, fontSize: 12),
                       ),
                     ],
                   ),
@@ -686,7 +686,6 @@ class _GtmInvoicePdfPreviewPageState
             ),
           ),
 
-          // Dates + échéance
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: Row(
@@ -709,7 +708,6 @@ class _GtmInvoicePdfPreviewPageState
             ),
           ),
 
-          // Barre de progression paiement (si facture avec paiements)
           if (isInvoice && inv.amountPaid > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -750,7 +748,6 @@ class _GtmInvoicePdfPreviewPageState
               ),
             ),
 
-          // Bouton paiements (si au moins un paiement)
           if (payments.isNotEmpty)
             InkWell(
               onTap: () => _showPayments(inv, payments),
@@ -810,9 +807,9 @@ class _GtmInvoicePdfPreviewPageState
     late Color color;
     late String text;
 
-    if (days < 0) {
+    if (inv.isOverdue) {
       color = _coral;
-      text = 'En retard ${-days}j';
+      text = 'En retard';
     } else if (days == 0) {
       color = _amber;
       text = "Aujourd'hui";
@@ -839,11 +836,10 @@ class _GtmInvoicePdfPreviewPageState
   }
 
   IconData _dueIcon(GtmInvoice inv) {
-    final days = inv.dueDate!.difference(DateTime.now()).inDays;
     if (inv.isFullyPaid || inv.status == GtmInvoiceStatus.cancelled) {
       return Icons.event_available_rounded;
     }
-    if (days < 0) return Icons.warning_amber_rounded;
+    if (inv.isOverdue) return Icons.warning_amber_rounded;
     return Icons.schedule_rounded;
   }
 
@@ -851,8 +847,8 @@ class _GtmInvoicePdfPreviewPageState
     if (inv.isFullyPaid || inv.status == GtmInvoiceStatus.cancelled) {
       return _muted;
     }
+    if (inv.isOverdue) return _coral;
     final days = inv.dueDate!.difference(DateTime.now()).inDays;
-    if (days < 0) return _coral;
     if (days <= 7) return _amber;
     return _muted;
   }
