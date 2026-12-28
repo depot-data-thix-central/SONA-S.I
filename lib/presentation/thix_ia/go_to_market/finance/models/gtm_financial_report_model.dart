@@ -71,6 +71,7 @@ class GtmFinancialReportModel {
   final List<String> departmentIds;
 
   const GtmFinancialReportModel({
+    this.fileSize,
     this.description,
     this.createdBy,
     this.categoryIds = const [],

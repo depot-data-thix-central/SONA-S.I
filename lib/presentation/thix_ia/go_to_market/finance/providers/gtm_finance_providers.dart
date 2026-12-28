@@ -1,3 +1,4 @@
+import '../models/gtm_expense_category_model.dart';
 
 // lib/presentation/thix_ia/go_to_market/finance/providers/gtm_finance_providers.dart
 
@@ -370,9 +371,7 @@ class GtmFinanceActions {
 
 final gtmFinanceActionsProvider = Provider<GtmFinanceActions>((ref) => GtmFinanceActions(ref));
 
-final gtmExpenseCategoriesProvider =
-    FutureProvider.autoDispose<List<dynamic>>((ref) async {
-  return const [];
+final gtmExpenseCategoriesProvider = FutureProvider.autoDispose<List<GtmExpenseCategoryModel>>((ref) async => const []);
 });
 
 final gtmRevenueStatsProvider =
