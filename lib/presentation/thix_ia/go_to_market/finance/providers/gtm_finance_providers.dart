@@ -197,7 +197,7 @@ final gtmRevenuesProvider =
         startDate: filters.startDate,
         endDate: filters.endDate,
         limit: filters.limit,
-        offset: filters.offset,
+        // offset: filters.offset,
       );
 });
 
