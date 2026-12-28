@@ -633,7 +633,7 @@ class _GtmExpenseDetailPageState extends ConsumerState<GtmExpenseDetailPage> {
             onRefresh: _refresh,
             child: _ExpenseDetailContent(
               expense: expense,
-              paymentsAsync: paymentsAsync.whenData((v) => v ?? const >[]),
+              paymentsAsync: paymentsAsync.whenData((v) => v ?? const <Map<String, dynamic>>[]),
               isLoading: _isLoading,
               onEdit: widget.onEdit,
               onSubmit: () => _submitExpense(expense),
@@ -932,7 +932,7 @@ class _ExpenseDetailContent extends StatelessWidget {
 
           // Payment history
           const SizedBox(height: 22),
-          _PaymentHistorySection(paymentsAsync: paymentsAsync.whenData((v) => v ?? const >[]), currency: currency),
+          _PaymentHistorySection(paymentsAsync: paymentsAsync.whenData((v) => v ?? const <Map<String, dynamic>>[]), currency: currency),
 
           // Action buttons
           const SizedBox(height: 22),
