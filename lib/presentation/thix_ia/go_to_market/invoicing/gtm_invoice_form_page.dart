@@ -1,5 +1,5 @@
-// lib/presentation/thix_ia/go_to_market/gtm_invoice_form_page.dart
-// SONA S.I — Go to Market · Facturation (formulaire ultra complet)
+// lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_form_page.dart
+// SONA S.I — Go to Market · Facturation (formulaire connecté aux paramètres)
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../gtm_core.dart';
 import 'gtm_invoice_models.dart';
 import 'gtm_invoice_providers.dart';
+import 'gtm_invoice_settings_page.dart';
+import 'gtm_invoice_tax_calculator.dart';
+import 'gtm_tax_settings.dart';
+import 'gtm_tax_settings_provider.dart';
 
 class GtmInvoiceFormPage extends ConsumerStatefulWidget {
   const GtmInvoiceFormPage({
@@ -54,6 +58,11 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
   String _previewNumber = '';
   String? _selectedTermsPreset;
 
+  // ✅ Paramètres boutique + fiscalité (défauts appliqués aux nouveaux documents).
+  GtmDocumentSettings? _settings;
+  GtmTaxSettings? _taxSettings;
+  double _defaultTaxPercent = 0;
+
   bool get _isEdit => widget.existing != null;
   GtmDocumentType get _type => widget.existing?.type ?? widget.documentType;
   bool get _isInvoice => _type == GtmDocumentType.invoice;
@@ -75,11 +84,32 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
     };
   }
 
-  String get _numberPrefix => switch (_type) {
-        GtmDocumentType.invoice => 'FAC',
-        GtmDocumentType.quote => 'DEV',
-        GtmDocumentType.receipt => 'REC',
+  /// ✅ Préfixe issu des paramètres boutique (sinon défaut historique).
+  String get _numberPrefix {
+    final s = _settings;
+    if (s != null) {
+      final p = switch (_type) {
+        GtmDocumentType.invoice => s.invoicePrefix,
+        GtmDocumentType.quote => s.quotePrefix,
+        GtmDocumentType.receipt => s.receiptPrefix,
       };
+      if (p.trim().isNotEmpty) return p.trim().toUpperCase();
+    }
+    return switch (_type) {
+      GtmDocumentType.invoice => 'FAC',
+      GtmDocumentType.quote => 'DEV',
+      GtmDocumentType.receipt => 'REC',
+    };
+  }
+
+  String get _taxHint {
+    final t = _taxSettings;
+    if (t != null && t.enabled) {
+      return 'Taxe par défaut : ${t.taxName} ${t.taxRate.toStringAsFixed(2)} % '
+          '(${gtmTaxPresetFor(t.countryCode).label}). Modifiable ligne par ligne.';
+    }
+    return 'Les taux de taxe doivent être définis selon les règles applicables à votre entreprise et à votre pays.';
+  }
 
   @override
   void initState() {
@@ -102,7 +132,6 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
         _lines.add(_DraftLine());
       }
 
-      // Si pas de customer_id mais nom renseigné → mode manuel
       if (e.customerId == null && e.customerName.isNotEmpty) {
         _manualCustomer = true;
         _manualNameController.text = e.customerName;
@@ -112,11 +141,53 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
     } else {
       _lines.add(_DraftLine());
       _dueDate = DateTime.now().add(const Duration(days: 7));
+      _loadDefaults();
       _computeNextNumber().then((n) {
         if (mounted) setState(() => _previewNumber = n);
       });
     }
   }
+
+  /// ✅ Applique délai, notes, conditions, taxe par défaut et préfixes.
+  Future<void> _loadDefaults() async {
+    try {
+      final settings =
+          await ref.read(gtmDocumentSettingsProvider(widget.shopId).future);
+      final tax =
+          await ref.read(gtmTaxSettingsProvider(widget.shopId).future);
+      if (!mounted || _isEdit) return;
+
+      setState(() {
+        _settings = settings;
+        _taxSettings = tax;
+        _defaultTaxPercent =
+            tax.enabled ? tax.taxRate : (settings?.defaultTaxPercent ?? 0);
+
+        final dueDays = settings?.defaultDueDays ?? 15;
+        _dueDate = _issueDate.add(Duration(days: dueDays));
+
+        if (_notesController.text.isEmpty) {
+          _notesController.text = settings?.defaultNotes ?? '';
+        }
+        if (_termsController.text.isEmpty) {
+          _termsController.text = settings?.defaultTerms ?? '';
+        }
+        for (final l in _lines) {
+          if (_number(l.taxController.text) == 0 && _defaultTaxPercent > 0) {
+            l.taxController.text = _formatRate(_defaultTaxPercent);
+          }
+        }
+      });
+
+      final n = await _computeNextNumber();
+      if (mounted) setState(() => _previewNumber = n);
+    } catch (_) {
+      // Paramètres indisponibles : on conserve les défauts historiques.
+    }
+  }
+
+  String _formatRate(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
   @override
   void dispose() {
@@ -150,7 +221,7 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
 
   double get _tax => _lines.fold(0, (sum, l) => sum + l.tax);
 
-  double get _total => _subtotal - _discount + _tax;
+  double get _total => _lines.fold(0, (sum, l) => sum + l.total);
 
   String _money(double v) => '${v.toStringAsFixed(2)} ${widget.currency}';
 
@@ -159,26 +230,10 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   }
 
+  /// ✅ Numérotation déléguée au repository (RPC + préfixe personnalisé).
   Future<String> _computeNextNumber() async {
-    final prefix = _numberPrefix;
-    final now = DateTime.now();
-    final yymm = '${now.year % 100}${now.month.toString().padLeft(2, '0')}';
-    try {
-      final result = await gtmDb
-          .from('gtm_invoices')
-          .select('number')
-          .eq('shop_id', widget.shopId)
-          .eq('type', _type.name)
-          .like('number', '$prefix-$yymm-%')
-          .order('number', ascending: false)
-          .limit(1);
-      if (result.isEmpty) return '$prefix-$yymm-0001';
-      final last = result.first['number'].toString().split('-').last;
-      final seq = int.tryParse(last) ?? 0;
-      return '$prefix-$yymm-${(seq + 1).toString().padLeft(4, '0')}';
-    } catch (_) {
-      return '$prefix-$yymm-${DateTime.now().millisecondsSinceEpoch % 10000}';
-    }
+    final repo = ref.read(gtmInvoiceRepositoryProvider);
+    return repo.nextNumber(widget.shopId, _type, prefix: _numberPrefix);
   }
 
   void _message(String v, {bool error = false}) {
@@ -304,7 +359,13 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
   // LINES
   // ═════════════════════════════════════════════════════════════
   void _addLine() {
-    setState(() => _lines.add(_DraftLine()));
+    setState(() {
+      final line = _DraftLine();
+      if (_defaultTaxPercent > 0) {
+        line.taxController.text = _formatRate(_defaultTaxPercent);
+      }
+      _lines.add(line);
+    });
   }
 
   void _duplicateLine(int index) {
@@ -328,7 +389,8 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
         _lines[0].quantityController.text = '1';
         _lines[0].priceController.text = '0';
         _lines[0].discountController.text = '0';
-        _lines[0].taxController.text = '0';
+        _lines[0].taxController.text =
+            _defaultTaxPercent > 0 ? _formatRate(_defaultTaxPercent) : '0';
         _lines[0].productId = null;
       });
       return;
@@ -437,10 +499,21 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
       });
     }
 
-    final subtotal = validLines.fold<double>(0, (s, i) => s + i.subtotal);
-    final discount = validLines.fold<double>(0, (s, i) => s + i.discount);
-    final tax = validLines.fold<double>(0, (s, i) => s + i.tax);
-    final total = subtotal - discount + tax;
+    // ✅ Calculs arrondis via le calculateur fiscal (identiques au live).
+    final calcs = [
+      for (final i in validLines)
+        GtmInvoiceTaxCalculator.calculateLine(
+          unitPrice: i.unitPrice,
+          quantity: i.quantity,
+          discountPercent: i.discountPercent,
+          taxRate: i.taxPercent,
+        ),
+    ];
+    final totals = GtmInvoiceTaxCalculator.calculateTotal(calcs);
+    final subtotal = totals.subtotal;
+    final discount = totals.discountTotal;
+    final tax = totals.taxTotal;
+    final total = totals.grandTotal;
 
     final number = _isEdit
         ? widget.existing!.number
@@ -485,11 +558,13 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
         saved = await controller.create(doc);
       }
 
+      // ✅ Passage par le controller (invalidations cohérentes).
       if (markSent && (_isInvoice || _isQuote) &&
           saved.status == GtmInvoiceStatus.draft) {
-        await gtmDb
-            .from('gtm_invoices')
-            .update({'status': 'sent'}).eq('id', saved.id);
+        await controller.markSent(
+          invoiceId: saved.id,
+          shopId: widget.shopId,
+        );
       }
 
       ref.invalidate(gtmDocumentsProvider(widget.shopId));
@@ -508,7 +583,6 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
   }
 
   Future<bool> _confirmDiscard() async {
-    // Si formulaire vide → pas de confirmation
     if (_lines.length == 1 &&
         _lines.first.descriptionController.text.isEmpty &&
         _customerId == null &&
@@ -670,9 +744,9 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Les taux de taxe doivent être définis selon les règles applicables à votre entreprise et à votre pays.',
-                style: TextStyle(color: _muted, fontSize: 11),
+              Text(
+                _taxHint,
+                style: const TextStyle(color: _muted, fontSize: 11),
               ),
             ],
           ),
@@ -1191,7 +1265,6 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
           ),
           const SizedBox(height: 6),
 
-          // Produit dropdown + quick create
           Row(
             children: [
               Expanded(
@@ -1428,7 +1501,7 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// DRAFT LINE
+// DRAFT LINE · calculs arrondis via GtmInvoiceTaxCalculator
 // ═══════════════════════════════════════════════════════════════
 class _DraftLine {
   _DraftLine()
@@ -1460,17 +1533,20 @@ class _DraftLine {
   double _number(String v) =>
       double.tryParse(v.trim().replaceAll(',', '.')) ?? 0;
 
-  double get subtotal =>
-      _number(quantityController.text) * _number(priceController.text);
+  GtmTaxLineCalculation get _calc => GtmInvoiceTaxCalculator.calculateLine(
+        unitPrice: _number(priceController.text),
+        quantity: _number(quantityController.text),
+        discountPercent: _number(discountController.text),
+        taxRate: _number(taxController.text),
+      );
 
-  double get discount =>
-      subtotal * (_number(discountController.text).clamp(0, 100) / 100);
+  double get subtotal => _calc.grossAmount;
 
-  double get tax =>
-      (subtotal - discount) *
-      (_number(taxController.text).clamp(0, 100) / 100);
+  double get discount => _calc.discountAmount;
 
-  double get total => subtotal - discount + tax;
+  double get tax => _calc.taxAmount;
+
+  double get total => _calc.totalAmount;
 
   void dispose() {
     descriptionController.dispose();
