@@ -357,48 +357,54 @@ class TlPagination {
   static const TlPagination first = TlPagination();
 }
 
+typedef TlApplier = PostgrestFilterBuilder<PostgrestList<Map<String, dynamic>> Function(
+    PostgrestFilterBuilder<PostgrestList<Map<String, dynamic>> q);
+
 class TlFilter {
   TlFilter();
 
-  final List<void Function(PostgrestFilterBuilder)> _appliers = [];
+  final List<TlApplier> _appliers = [];
 
   TlFilter eq(String column, Object? value) {
     if (value == null) return this;
-    _appliers.add((q) { q.eq(column, value); });
+    _appliers.add((q) => q.eq(column, value));
     return this;
   }
 
   TlFilter neq(String column, Object value) {
-    _appliers.add((q) { q.neq(column, value); });
+    _appliers.add((q) => q.neq(column, value));
     return this;
   }
 
   TlFilter isIn(String column, List<dynamic> values) {
     if (values.isEmpty) return this;
-    _appliers.add((q) { q.inFilter(column, values); });
+    _appliers.add((q) => q.inFilter(column, values));
     return this;
   }
 
   TlFilter contains(String column, String value) {
     if (value.trim().isEmpty) return this;
-    _appliers.add((q) { q.ilike(column, '%$value%'); });
+    _appliers.add((q) => q.ilike(column, '%$value%'));
     return this;
   }
 
   TlFilter gte(String column, Object value) {
-    _appliers.add((q) { q.gte(column, value); });
+    _appliers.add((q) => q.gte(column, value));
     return this;
   }
 
   TlFilter lte(String column, Object value) {
-    _appliers.add((q) { q.lte(column, value); });
+    _appliers.add((q) => q.lte(column, value));
     return this;
   }
 
-  void applyTo(PostgrestFilterBuilder q) {
+  PostgrestFilterBuilder<PostgrestList<Map<String, dynamic>> applyTo(
+      PostgrestFilterBuilder<PostgrestList<Map<String, dynamic>> q) {
+    var result = q;
     for (final a in _appliers) {
-      a(q);
+      result = a(result);
     }
+    return result;
   }
 }
 
@@ -518,18 +524,17 @@ class TlRepository {
     bool ascending = false,
   }) =>
       _op(() async {
-        PostgrestFilterBuilder<List>> q =
-            _db.from(_campaignsTable).select();
-        if (filter != null) filter.applyTo(q);
-        if (search != null && search.trim().isNotEmpty) {
-          q = q.or('name.ilike.%$search%,product.ilike.%$search%,'
-              'city.ilike.%$search%,country.ilike.%$search%');
+        var q = _db.from(_campaignsTable).select();
+        if (filter != null) q = filter.applyTo(q);
+        final term = search?.replaceAll(RegExp(r'[,()%]'), ' ').trim() ?? '';
+        if (term.isNotEmpty) {
+          q = q.or('name.ilike.%$term%,product.ilike.%$term%,'
+              'city.ilike.%$term%,country.ilike.%$term%');
         }
-        final PostgrestTransformBuilder<List>> query = q
+        final rows = await q
             .order(orderBy, ascending: ascending)
             .range(paging.from, paging.to);
-        final rows = await query;
-        return (rows as List)
+        return rows
             .map((r) => TlCampaign(Map<String, dynamic>.from(r)))
             .toList();
       }, tag: 'campaigns');
@@ -614,9 +619,9 @@ class TlRepository {
 
   // ── APPLICATIONS ──
 
-  Future> myApplications() => _op(() async {
+  Future<Map<String, String>> myApplications() => _op(() async {
         _requireAuth();
-        final cached = _cache.get>('my-apps');
+        final cached = _cache.get<Map<String, String>>('my-apps');
         if (cached != null) return cached;
         final rows = await _db
             .from(_applicationsTable)
@@ -630,7 +635,7 @@ class TlRepository {
         return result;
       }, tag: 'my-apps');
 
-  Future<List>> applications(String id) =>
+  Future<List<Map<String, dynamic>>> applications(String id) =>
       _op(() async {
         final rows = await _db
             .from(_applicationsTable)
@@ -655,7 +660,8 @@ class TlRepository {
             'motivation': motivation.trim(),
             'consent': true,
           });
-        } on TlConflictException {
+        } on PostgrestException catch (e) {
+          if (e.code != '23505') rethrow;
           throw TlConflictException(
               'Vous avez déjà postulé à cette campagne.');
         }
@@ -699,7 +705,7 @@ class TlRepository {
 
   // ── FEEDBACK ──
 
-  Future<List>> feedback(String id) =>
+  Future<List<Map<String, dynamic>>> feedback(String id) =>
       _op(() async {
         final rows = await _db
             .from(_feedbackTable)
@@ -754,7 +760,7 @@ class TlRepository {
 
   // ── REPORTS / MODERATION ──
 
-  Future<List>> reports({bool resolved = false}) =>
+  Future<List<Map<String, dynamic>>> reports({bool resolved = false}) =>
       _op(() async {
         final rows = await _db
             .from(_reportsTable)
@@ -792,7 +798,7 @@ class TlRepository {
 
   // ── LIKES ──
 
-  Future<List>> likeStats() => _op(() async {
+  Future<List<Map<String, dynamic>>> likeStats() => _op(() async {
         final rows = await _db.rpc('tl_like_stats');
         return (rows as List)
             .map((r) => Map<String, dynamic>.from(r))
@@ -992,8 +998,8 @@ class TlRepository {
 
   Future<({
     TlCampaign campaign,
-    List> applications,
-    List> feedback,
+    List<Map<String, dynamic>> applications,
+    List<Map<String, dynamic>> feedback,
     String? analysis,
     bool admin,
   })> detailBundle(String id) =>
@@ -1001,8 +1007,8 @@ class TlRepository {
         _requireAuth();
         final cached = _cache.get<({
           TlCampaign campaign,
-          List> applications,
-          List> feedback,
+          List<Map<String, dynamic>> applications,
+          List<Map<String, dynamic>> feedback,
           String? analysis,
           bool admin,
         })>('detail:$id');
@@ -1016,8 +1022,8 @@ class TlRepository {
         ]);
         final bundle = (
           campaign: results[0] as TlCampaign,
-          applications: results[1] as List>,
-          feedback: results[2] as List>,
+          applications: results[1] as List<Map<String, dynamic>>,
+          feedback: results[2] as List<Map<String, dynamic>>,
           analysis: results[3] as String?,
           admin: results[4] as bool,
         );
@@ -1087,8 +1093,8 @@ final tlHomeProvider = FutureProvider.autoDispose<({
 
 final tlDetailProvider = FutureProvider.autoDispose.family<({
   TlCampaign campaign,
-  List> applications,
-  List> feedback,
+  List<Map<String, dynamic>> applications,
+  List<Map<String, dynamic>> feedback,
   String? analysis,
   bool admin,
 }), String>((ref, id) async {
@@ -1097,7 +1103,7 @@ final tlDetailProvider = FutureProvider.autoDispose.family<({
 });
 
 final tlLikesProvider =
-    FutureProvider.autoDispose>(
+    FutureProvider.autoDispose<Map<String, ({int count, bool mine})>>(
         (ref) async {
   final repo = ref.watch(tlRepoProvider);
   final rows = await repo.likeStats();
@@ -1122,7 +1128,7 @@ final tlCoverProvider =
   return null;
 });
 
-final tlDiagnosticsProvider = Provider>((ref) {
+final tlDiagnosticsProvider = Provider<Map<String, dynamic>>((ref) {
   final repo = ref.watch(tlRepoProvider);
   return repo.diagnostics();
 });
