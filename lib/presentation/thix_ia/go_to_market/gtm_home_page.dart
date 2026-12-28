@@ -1427,11 +1427,6 @@ class _FinanceHub extends StatelessWidget {
       onOpenBudgets: () => _push(
         context,
         const GtmBudgetsPage(),
-              ),
-            ),
-          ),
-        ),
-      ),
       onOpenReports: () => _push(
         context,
         const GtmFinancialReportsPage(),
