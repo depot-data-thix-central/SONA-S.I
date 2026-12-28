@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_detail_page.dart
-// SONA S.I — Go to Market · Détail document (PDF pro branché sur les paramètres)
+// SONA S.I — Go to Market · Détail document (devis cycle de vie + reçus liés)
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -87,8 +87,8 @@ class _GtmInvoiceDetailPageState
         GtmDocumentType.receipt => 'Reçu',
       };
 
-  /// ✅ Retard par JOUR calendaire (corrige « En retard de 0 jour »).
   bool _isLate(GtmInvoice inv) {
+    if (inv.type != GtmDocumentType.invoice) return false;
     if (inv.dueDate == null ||
         inv.isFullyPaid ||
         inv.status == GtmInvoiceStatus.cancelled) {
@@ -193,7 +193,8 @@ class _GtmInvoiceDetailPageState
   }
 
   Future<void> _duplicate(GtmInvoice inv) async {
-    final number = await _nextNumber(inv.type);
+    final repo = ref.read(gtmInvoiceRepositoryProvider);
+    final number = await repo.nextNumber(widget.shopId, inv.type);
     final copy = GtmInvoice(
       id: '',
       shopId: inv.shopId,
@@ -222,7 +223,6 @@ class _GtmInvoiceDetailPageState
     );
 
     await _run(() async {
-      final repo = ref.read(gtmInvoiceRepositoryProvider);
       final created = await repo.createDocument(copy);
       if (mounted) {
         _toast('Dupliqué → ${created.number}');
@@ -239,6 +239,53 @@ class _GtmInvoiceDetailPageState
     });
   }
 
+  // ═════════════════════════════════════════════════════════════
+  // ✅ DEVIS : ACCEPTER / REFUSER / CONVERTIR
+  // ═════════════════════════════════════════════════════════════
+  Future<void> _acceptQuote(GtmInvoice quote) => _run(() async {
+        final repo = ref.read(gtmInvoiceRepositoryProvider);
+        await repo.setQuoteOutcome(
+          quoteId: quote.id,
+          shopId: widget.shopId,
+          outcome: 'accepted',
+        );
+        _toast('Devis accepté');
+      });
+
+  Future<void> _refuseQuote(GtmInvoice quote) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Refuser ${quote.number} ?'),
+        content: const Text(
+            'Le devis sera clôturé (refusé). Il ne pourra plus être converti.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Retour'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Refuser',
+                style: TextStyle(color: _coral, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    await _run(() async {
+      final repo = ref.read(gtmInvoiceRepositoryProvider);
+      await repo.setQuoteOutcome(
+        quoteId: quote.id,
+        shopId: widget.shopId,
+        outcome: 'refused',
+      );
+      _toast('Devis refusé');
+    });
+  }
+
   Future<void> _convertToInvoice(GtmInvoice quote) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -246,7 +293,7 @@ class _GtmInvoiceDetailPageState
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Convertir en facture ?'),
         content: const Text(
-            'Une nouvelle facture sera créée à partir de ce devis. Le devis sera marqué comme annulé.'),
+            'Une facture brouillon sera créée à partir de ce devis (montants, client, lignes conservés). Le devis sera marqué « converti » et lié à la facture.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -262,37 +309,9 @@ class _GtmInvoiceDetailPageState
     );
     if (ok != true || !mounted) return;
 
-    final number = await _nextNumber(GtmDocumentType.invoice);
-    final invoice = GtmInvoice(
-      id: '',
-      shopId: quote.shopId,
-      number: number,
-      type: GtmDocumentType.invoice,
-      status: GtmInvoiceStatus.draft,
-      items: quote.items,
-      currency: quote.currency,
-      customerId: quote.customerId,
-      customerName: quote.customerName,
-      customerPhone: quote.customerPhone,
-      customerEmail: quote.customerEmail,
-      issueDate: DateTime.now(),
-      dueDate: DateTime.now().add(const Duration(days: 15)),
-      notes: quote.notes,
-      terms: quote.terms,
-      discountAmount: quote.discountAmount,
-      taxAmount: quote.taxAmount,
-      subtotal: quote.subtotal,
-      total: quote.total,
-      amountPaid: 0,
-      createdAt: DateTime.now(),
-    );
-
     await _run(() async {
       final repo = ref.read(gtmInvoiceRepositoryProvider);
-      final created = await repo.createDocument(invoice);
-      await gtmDb
-          .from('gtm_invoices')
-          .update({'status': GtmInvoiceStatus.cancelled.name}).eq('id', quote.id);
+      final created = await repo.convertQuote(quote.id);
       if (mounted) {
         _toast('Converti → ${created.number}');
         Navigator.of(context).pushReplacement(
@@ -308,9 +327,35 @@ class _GtmInvoiceDetailPageState
     });
   }
 
-  Future<String> _nextNumber(GtmDocumentType type) async {
-    final repo = ref.read(gtmInvoiceRepositoryProvider);
-    return repo.nextNumber(widget.shopId, type);
+  // ═════════════════════════════════════════════════════════════
+  // ✅ REÇU DEPUIS UN PAIEMENT + NAVIGATION LIENS
+  // ═════════════════════════════════════════════════════════════
+  Future<void> _createReceipt(GtmInvoicePayment p) => _run(() async {
+        final repo = ref.read(gtmInvoiceRepositoryProvider);
+        final receipt = await repo.createReceiptForPayment(p.id);
+        if (!mounted) return;
+        _toast('Reçu ${receipt.number} généré');
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => GtmInvoiceDetailPage(
+              invoiceId: receipt.id,
+              shopId: widget.shopId,
+              currency: receipt.currency,
+            ),
+          ),
+        );
+      });
+
+  void _openLinked(String documentId, String currency) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GtmInvoiceDetailPage(
+          invoiceId: documentId,
+          shopId: widget.shopId,
+          currency: currency,
+        ),
+      ),
+    );
   }
 
   Future<void> _deleteDraft(GtmInvoice inv) async {
@@ -434,7 +479,7 @@ class _GtmInvoiceDetailPageState
   }
 
   // ═════════════════════════════════════════════════════════════
-  // ✅ PDF PRO · entreprise + logo + fiscalité + paiements
+  // PDF PRO
   // ═════════════════════════════════════════════════════════════
   Future<GtmInvoicePdfData> _pdfBusiness(GtmInvoice inv) async {
     final params = (shopId: widget.shopId, invoiceId: inv.id);
@@ -777,6 +822,11 @@ class _GtmInvoiceDetailPageState
                 final canCancel = inv.status == GtmInvoiceStatus.draft ||
                     inv.status == GtmInvoiceStatus.sent;
                 final canDelete = inv.status == GtmInvoiceStatus.draft;
+                final isQuote = inv.type == GtmDocumentType.quote;
+                final quoteOpen = isQuote &&
+                    inv.status != GtmInvoiceStatus.cancelled &&
+                    inv.quoteOutcome != 'converted' &&
+                    inv.quoteOutcome != 'refused';
 
                 return [
                   if (canEdit)
@@ -784,8 +834,13 @@ class _GtmInvoiceDetailPageState
                         'Modifier', _primary),
                   _menuItem('duplicate', Icons.copy_rounded,
                       'Dupliquer', _primary),
-                  if (inv.type == GtmDocumentType.quote &&
-                      inv.status != GtmInvoiceStatus.cancelled)
+                  if (quoteOpen && inv.quoteOutcome != 'accepted')
+                    _menuItem('accept', Icons.thumb_up_alt_outlined,
+                        'Marquer accepté', _mint),
+                  if (quoteOpen)
+                    _menuItem('refuse', Icons.thumb_down_alt_outlined,
+                        'Marquer refusé', _coral),
+                  if (quoteOpen)
                     _menuItem('convert', Icons.swap_horiz_rounded,
                         'Convertir en facture', _mint),
                   const PopupMenuDivider(),
@@ -863,7 +918,7 @@ class _GtmInvoiceDetailPageState
                 if (inv.type == GtmDocumentType.invoice && payments.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   _section('Paiements (${payments.length})'),
-                  _card(child: _paymentsBlock(payments)),
+                  _card(child: _paymentsBlock(inv, payments)),
                 ],
               ],
             ),
@@ -898,6 +953,12 @@ class _GtmInvoiceDetailPageState
         break;
       case 'duplicate':
         _duplicate(inv);
+        break;
+      case 'accept':
+        _acceptQuote(inv);
+        break;
+      case 'refuse':
+        _refuseQuote(inv);
         break;
       case 'convert':
         _convertToInvoice(inv);
@@ -1036,7 +1097,75 @@ class _GtmInvoiceDetailPageState
               padding: const EdgeInsets.only(top: 8),
               child: _dueChip(inv),
             ),
+          // ✅ Décision devis + liens de documents.
+          if (inv.quoteOutcome != null ||
+              inv.convertedFromId != null ||
+              inv.linkedInvoiceId != null ||
+              inv.linkedPaymentId != null) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (inv.quoteOutcome != null)
+                  _badge(_outcomeLabel(inv.quoteOutcome!), _outcomeColor(inv.quoteOutcome!)),
+                if (inv.convertedFromId != null)
+                  _linkChip(Icons.request_quote_outlined, 'Devis source',
+                      () => _openLinked(inv.convertedFromId!, inv.currency)),
+                if (inv.linkedInvoiceId != null)
+                  _linkChip(Icons.receipt_long_outlined, 'Facture liée',
+                      () => _openLinked(inv.linkedInvoiceId!, inv.currency)),
+                if (inv.linkedPaymentId != null)
+                  _linkChip(Icons.payments_outlined, 'Paiement lié', null),
+              ],
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  String _outcomeLabel(String o) => switch (o) {
+        'accepted' => 'Accepté',
+        'refused' => 'Refusé',
+        'converted' => 'Converti',
+        _ => o,
+      };
+
+  Color _outcomeColor(String o) => switch (o) {
+        'accepted' => _mint,
+        'refused' => _coral,
+        'converted' => _blue,
+        _ => _muted,
+      };
+
+  Widget _linkChip(IconData icon, String label, VoidCallback? onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: _primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _primary.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: _primary),
+            const SizedBox(width: 5),
+            Text(label,
+                style: const TextStyle(
+                    color: _primary,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800)),
+            if (onTap != null) ...[
+              const SizedBox(width: 3),
+              const Icon(Icons.open_in_new_rounded, size: 11, color: _primary),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -1319,10 +1448,28 @@ class _GtmInvoiceDetailPageState
         ],
       );
 
-  Widget _paymentsBlock(List<GtmInvoicePayment> payments) => Column(
+  Widget _paymentsBlock(GtmInvoice inv, List<GtmInvoicePayment> payments) =>
+      Column(
         children: [
           for (int i = 0; i < payments.length; i++) ...[
             _paymentRow(payments[i]),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : () => _createReceipt(payments[i]),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _primary,
+                  side: BorderSide(color: _primary.withValues(alpha: 0.5)),
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.receipt_rounded, size: 15),
+                label: const Text('Générer le reçu',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+              ),
+            ),
             if (i != payments.length - 1) const Divider(height: 20),
           ],
         ],
@@ -1521,6 +1668,10 @@ class _GtmInvoiceDetailPageState
       );
     }
 
+    // ✅ Libellé adapté au type (devis / reçu).
+    final shareLabel = inv.type == GtmDocumentType.receipt
+        ? 'Partager le reçu'
+        : 'Partager le devis';
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.all(14),
@@ -1537,8 +1688,8 @@ class _GtmInvoiceDetailPageState
                   borderRadius: BorderRadius.circular(14)),
             ),
             icon: const Icon(Icons.share_outlined, size: 18),
-            label: const Text('Partager le devis',
-                style: TextStyle(fontWeight: FontWeight.w800)),
+            label: Text(shareLabel,
+                style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
         ),
       ),
