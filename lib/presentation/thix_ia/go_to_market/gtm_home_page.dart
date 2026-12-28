@@ -7,7 +7,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'finance/pages/gtm_finance_performance_center_page.dart';
+import 'finance/pages/gtm_finance_home_page.dart';
+import 'finance/pages/gtm_expenses_page.dart';
+import 'finance/pages/gtm_expense_form_page.dart';
+import 'finance/pages/gtm_expense_detail_page.dart';
+import 'finance/pages/gtm_expense_categories_page.dart';
+import 'finance/pages/gtm_revenues_page.dart';
+import 'finance/pages/gtm_financial_accounts_page.dart';
+import 'finance/pages/gtm_financial_transactions_page.dart';
+import 'finance/pages/gtm_cashflow_page.dart';
+import 'finance/pages/gtm_budgets_page.dart';
+import 'finance/pages/gtm_budget_form_page.dart';
+import 'finance/pages/gtm_budget_detail_page.dart';
+import 'finance/pages/gtm_profit_loss_page.dart';
+import 'finance/pages/gtm_financial_reports_page.dart';
+import 'finance/pages/gtm_financial_report_form_page.dart';
+import 'finance/pages/gtm_financial_report_detail_page.dart';
+import 'finance/models/gtm_expense_model.dart';
+import 'finance/models/gtm_revenue_model.dart';
+import 'finance/models/gtm_budget_model.dart';
+import 'finance/models/gtm_financial_report_model.dart';
 import 'gtm_core.dart';
 import 'invoicing/gtm_invoice_page.dart';
 import 'invoicing/gtm_invoice_providers.dart';
@@ -1331,11 +1350,102 @@ class _GtmState extends ConsumerState<GtmHomePage>
                 _list(id, ref.watch(gtmPostsProvider(id)),
                     (p) => _postTile(id, slug, p)),
                 GtmInvoicePage(shopId: id, currency: currency),
-                const GtmFinancePerformanceCenterPage(),
+                // ✅ Module Finance connecté
+                _FinanceHub(shopId: id, currency: currency),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// FINANCE HUB — Navigation interne vers toutes les pages Finance
+// =============================================================================
+
+class _FinanceHub extends StatelessWidget {
+  const _FinanceHub({required this.shopId, required this.currency});
+
+  final String shopId;
+  final String currency;
+
+  void _push(BuildContext context, Widget page) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GtmFinanceHomePage(
+      onOpenExpenses: () => _push(
+        context,
+        GtmExpensesPage(
+          onCreateExpense: () => _push(context, const GtmExpenseFormPage()),
+          onOpenExpense: (expense) => _push(
+            context,
+            GtmExpenseDetailPage(
+              expenseId: expense.id!,
+              onEdit: () => _push(
+                context,
+                GtmExpenseFormPage(expense: expense),
+              ),
+            ),
+          ),
+        ),
+      ),
+      onOpenAccounts: () => _push(
+        context,
+        GtmFinancialAccountsPage(
+          onOpenTransactions: (accountId) => _push(
+            context,
+            GtmFinancialTransactionsPage(initialAccountId: accountId),
+          ),
+        ),
+      ),
+      onOpenTransactions: () => _push(
+        context,
+        const GtmFinancialTransactionsPage(),
+      ),
+      onOpenRevenues: () => _push(
+        context,
+        GtmRevenuesPage(
+          onCreateRevenue: () {
+            // TODO: ouvrir formulaire revenu quand disponible
+          },
+          onOpenRevenue: (revenue) {
+            // TODO: ouvrir détail revenu quand disponible
+          },
+        ),
+      ),
+      onOpenCashflow: () => _push(
+        context,
+        const GtmCashflowPage(),
+      ),
+      onOpenBudgets: () => _push(
+        context,
+        GtmBudgetsPage(
+          onOpenBudget: (budget) => _push(
+            context,
+            GtmBudgetDetailPage(
+              budgetId: budget.id!,
+              onEdit: () => _push(
+                context,
+                GtmBudgetFormPage(budget: budget),
+              ),
+            ),
+          ),
+        ),
+      ),
+      onOpenReports: () => _push(
+        context,
+        const GtmFinancialReportsPage(),
+      ),
+      onOpenProfitLoss: () => _push(
+        context,
+        const GtmProfitLossPage(),
       ),
     );
   }
