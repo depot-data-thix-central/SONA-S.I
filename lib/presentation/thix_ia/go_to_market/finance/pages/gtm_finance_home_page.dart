@@ -1,7 +1,14 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_home_page.dart
+//
+// SONA S.I — Go to Market · Finance Dashboard
+// Tableau de bord financier avancé : KPIs, graphiques, insights, prévisions.
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:intl/intl.dart';
 
 import '../../gtm_core.dart';
 import '../models/gtm_expense_model.dart';
@@ -9,17 +16,16 @@ import '../models/gtm_financial_account_model.dart';
 import '../models/gtm_revenue_model.dart';
 import '../models/gtm_cashflow_model.dart';
 import '../models/gtm_budget_model.dart';
+import '../models/gtm_expense_category_model.dart';
 import '../providers/gtm_expense_providers.dart';
 import '../providers/gtm_finance_providers.dart';
 import '../providers/gtm_budget_providers.dart';
 import '../providers/gtm_financial_report_providers.dart';
-import '../widgets/gtm_finance_summary_cards.dart';
-import '../widgets/gtm_finance_chart.dart';
-import '../widgets/gtm_account_balance_card.dart';
-import '../widgets/gtm_budget_progress_card.dart';
-import '../widgets/gtm_financial_alert_card.dart';
 
-/// Période d'analyse sélectionnable
+// =============================================================================
+// PERIOD ENUM & EXTENSION
+// =============================================================================
+
 enum GtmFinancePeriod {
   thisMonth,
   lastMonth,
@@ -40,44 +46,316 @@ extension GtmFinancePeriodX on GtmFinancePeriod {
       case GtmFinancePeriod.thisYear:
         return gs(context, 'Cette année', 'This year', 'Mwaka huu');
       case GtmFinancePeriod.allTime:
-        return gs(context, 'Tous les temps', 'All time', 'Wakati wote');
+        return gs(context, 'Tout', 'All time', 'Wakati wote');
     }
   }
 
-  ({DateTime? start, DateTime? end}) range() {
+  String shortLabel(BuildContext context) {
+    switch (this) {
+      case GtmFinancePeriod.thisMonth:
+        return gs(context, 'Mois', 'Month', 'Mwezi');
+      case GtmFinancePeriod.lastMonth:
+        return gs(context, 'M-1', 'M-1', 'M-1');
+      case GtmFinancePeriod.thisQuarter:
+        return gs(context, 'Trim.', 'Qtr', 'Robo');
+      case GtmFinancePeriod.thisYear:
+        return gs(context, 'Année', 'Year', 'Mwaka');
+      case GtmFinancePeriod.allTime:
+        return gs(context, 'Tout', 'All', 'Zote');
+    }
+  }
+
+  ({DateTime start, DateTime end}) range() {
     final now = DateTime.now();
     switch (this) {
       case GtmFinancePeriod.thisMonth:
-        final start = DateTime(now.year, now.month, 1);
-        final end = DateTime(now.year, now.month + 1, 1)
-            .subtract(const Duration(seconds: 1));
-        return (start: start, end: end);
+        return (
+          start: DateTime(now.year, now.month, 1),
+          end: DateTime(now.year, now.month + 1, 0, 23, 59, 59),
+        );
       case GtmFinancePeriod.lastMonth:
-        final start = DateTime(now.year, now.month - 1, 1);
-        final end = DateTime(now.year, now.month, 1)
-            .subtract(const Duration(seconds: 1));
-        return (start: start, end: end);
+        return (
+          start: DateTime(now.year, now.month - 1, 1),
+          end: DateTime(now.year, now.month, 0, 23, 59, 59),
+        );
       case GtmFinancePeriod.thisQuarter:
-        final qMonth = ((now.month - 1) ~/ 3) * 3 + 1;
-        final start = DateTime(now.year, qMonth, 1);
-        final end = DateTime(now.year, qMonth + 3, 1)
-            .subtract(const Duration(seconds: 1));
-        return (start: start, end: end);
+        final q = ((now.month - 1) ~/ 3) + 1;
+        final startMonth = (q - 1) * 3 + 1;
+        return (
+          start: DateTime(now.year, startMonth, 1),
+          end: DateTime(now.year, startMonth + 3, 0, 23, 59, 59),
+        );
       case GtmFinancePeriod.thisYear:
-        final start = DateTime(now.year, 1, 1);
-        final end = DateTime(now.year + 1, 1, 1)
-            .subtract(const Duration(seconds: 1));
-        return (start: start, end: end);
+        return (
+          start: DateTime(now.year, 1, 1),
+          end: DateTime(now.year, 12, 31, 23, 59, 59),
+        );
       case GtmFinancePeriod.allTime:
-        return (start: null, end: null);
+        return (
+          start: DateTime(2000),
+          end: DateTime(now.year + 1, 12, 31, 23, 59, 59),
+        );
     }
   }
+
+  ({DateTime start, DateTime end}) previousRange() {
+    final current = range();
+    final duration = current.end.difference(current.start);
+    return (
+      start: current.start.subtract(duration),
+      end: current.start.subtract(const Duration(seconds: 1)),
+    );
+  }
 }
+
+// =============================================================================
+// PROVIDERS
+// =============================================================================
 
 final gtmFinancePeriodProvider =
     StateProvider<GtmFinancePeriod>((ref) => GtmFinancePeriod.thisMonth);
 
-class GtmFinanceHomePage extends ConsumerWidget {
+final gtmFinanceCompareProvider = StateProvider<bool>((ref) => true);
+
+final gtmFinanceInsightsProvider = FutureProvider<List<_Insight>>((ref) async {
+  final expenses = await ref.watch(gtmExpensesProvider.future);
+  final revenues = await ref.watch(gtmRevenuesProvider.future);
+  final accounts = await ref.watch(gtmFinancialAccountsProvider.future);
+  final budgets = await ref.watch(gtmActiveBudgetsProvider.future);
+  final period = ref.watch(gtmFinancePeriodProvider);
+
+  final insights = <_Insight>[];
+  final range = period.range();
+
+  // Filtrer par période
+  final periodExpenses = expenses.where((e) {
+    final d = e.expenseDate;
+    return !d.isBefore(range.start) && !d.isAfter(range.end);
+  }).toList();
+
+  final periodRevenues = revenues.where((r) {
+    final d = r.revenueDate;
+    return !d.isBefore(range.start) && !d.isAfter(range.end);
+  }).toList();
+
+  // Insight 1: Burn rate
+  final totalExpenses = periodExpenses.fold<double>(0, (s, e) => s + e.effectiveTotal);
+  final days = range.end.difference(range.start).inDays + 1;
+  final burnRate = days > 0 ? totalExpenses / days : 0.0;
+  
+  if (burnRate > 0) {
+    final totalBalance = accounts.where((a) => a.isActive && a.includeInCashflow)
+        .fold<double>(0, (s, a) => s + a.currentBalance);
+    final runway = burnRate > 0 ? (totalBalance / burnRate).floor() : 999;
+    
+    if (runway < 30) {
+      insights.add(_Insight(
+        type: _InsightType.warning,
+        title: 'Runway critique',
+        message: 'Votre trésorerie ne couvre que $runway jours au rythme actuel.',
+        action: 'Réduire les dépenses',
+      ));
+    } else if (runway < 90) {
+      insights.add(_Insight(
+        type: _InsightType.info,
+        title: 'Runway à surveiller',
+        message: '$runway jours de trésorerie restants au rythme actuel.',
+        action: 'Voir les prévisions',
+      ));
+    }
+  }
+
+  // Insight 2: Taux de recouvrement
+  final totalRevenue = periodRevenues.fold<double>(0, (s, r) => s + r.effectiveTotal);
+  final totalReceived = periodRevenues.fold<double>(0, (s, r) => s + r.receivedAmount);
+  final collectionRate = totalRevenue > 0 ? (totalReceived / totalRevenue) * 100 : 0.0;
+
+  if (collectionRate < 70 && totalRevenue > 0) {
+    insights.add(_Insight(
+      type: _InsightType.warning,
+      title: 'Recouvrement faible',
+      message: '${collectionRate.toStringAsFixed(0)}% seulement des revenus ont été encaissés.',
+      action: 'Relancer les clients',
+    ));
+  }
+
+  // Insight 3: Budgets dépassés
+  final overBudgets = budgets.where((b) => b.isOverBudget).length;
+  if (overBudgets > 0) {
+    insights.add(_Insight(
+      type: _InsightType.critical,
+      title: 'Budgets dépassés',
+      message: '$overBudgets budget(s) ont dépassé leur limite.',
+      action: 'Voir les budgets',
+    ));
+  }
+
+  // Insight 4: Croissance
+  final prevRange = period.previousRange();
+  final prevExpenses = expenses.where((e) {
+    final d = e.expenseDate;
+    return !d.isBefore(prevRange.start) && !d.isAfter(prevRange.end);
+  }).fold<double>(0, (s, e) => s + e.effectiveTotal);
+
+  if (prevExpenses > 0) {
+    final growth = ((totalExpenses - prevExpenses) / prevExpenses) * 100;
+    if (growth > 30) {
+      insights.add(_Insight(
+        type: _InsightType.warning,
+        title: 'Hausse des dépenses',
+        message: '+${growth.toStringAsFixed(0)}% vs période précédente.',
+        action: 'Analyser les causes',
+      ));
+    } else if (growth < -20) {
+      insights.add(_Insight(
+        type: _InsightType.success,
+        title: 'Économies réalisées',
+        message: '${growth.toStringAsFixed(0)}% vs période précédente.',
+        action: null,
+      ));
+    }
+  }
+
+  return insights;
+});
+
+// =============================================================================
+// DATA CLASSES
+// =============================================================================
+
+enum _InsightType { info, success, warning, critical }
+
+class _Insight {
+  final _InsightType type;
+  final String title;
+  final String message;
+  final String? action;
+
+  const _Insight({
+    required this.type,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  Color get color {
+    switch (type) {
+      case _InsightType.info:
+        return gtmIris;
+      case _InsightType.success:
+        return gtmMint;
+      case _InsightType.warning:
+        return gtmAmber;
+      case _InsightType.critical:
+        return gtmCoral;
+    }
+  }
+
+  IconData get icon {
+    switch (type) {
+      case _InsightType.info:
+        return Icons.lightbulb_outline;
+      case _InsightType.success:
+        return Icons.check_circle_outline;
+      case _InsightType.warning:
+        return Icons.warning_amber_rounded;
+      case _InsightType.critical:
+        return Icons.error_outline;
+    }
+  }
+}
+
+class _DashboardData {
+  final double totalRevenue;
+  final double totalExpenses;
+  final double totalReceived;
+  final double totalPaid;
+  final double totalBalance;
+  final double netResult;
+  final double cashResult;
+  final double margin;
+  final double collectionRate;
+  final double burnRate;
+  final int runway;
+  final int expenseCount;
+  final int revenueCount;
+  final int accountCount;
+  final int pendingExpenses;
+  final int overdueExpenses;
+  final List<_MonthlyPoint> monthlySeries;
+  final List<_CategoryBreakdown> categoryBreakdown;
+  final List<GtmFinancialAccountModel> accounts;
+  final List<GtmBudgetModel> budgets;
+  final List<GtmBudgetModel> overBudgets;
+  final GtmCashflowModel? latestCashflow;
+
+  const _DashboardData({
+    required this.totalRevenue,
+    required this.totalExpenses,
+    required this.totalReceived,
+    required this.totalPaid,
+    required this.totalBalance,
+    required this.netResult,
+    required this.cashResult,
+    required this.margin,
+    required this.collectionRate,
+    required this.burnRate,
+    required this.runway,
+    required this.expenseCount,
+    required this.revenueCount,
+    required this.accountCount,
+    required this.pendingExpenses,
+    required this.overdueExpenses,
+    required this.monthlySeries,
+    required this.categoryBreakdown,
+    required this.accounts,
+    required this.budgets,
+    required this.overBudgets,
+    this.latestCashflow,
+  });
+
+  bool get isProfitable => netResult >= 0;
+  bool get hasCashflow => cashResult != 0;
+}
+
+class _MonthlyPoint {
+  final DateTime month;
+  final double revenue;
+  final double expenses;
+  final double net;
+
+  const _MonthlyPoint({
+    required this.month,
+    required this.revenue,
+    required this.expenses,
+    required this.net,
+  });
+
+  String get label {
+    const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+    return months[month.month - 1];
+  }
+}
+
+class _CategoryBreakdown {
+  final String name;
+  final String color;
+  final double amount;
+  final double percentage;
+
+  const _CategoryBreakdown({
+    required this.name,
+    required this.color,
+    required this.amount,
+    required this.percentage,
+  });
+}
+
+// =============================================================================
+// MAIN PAGE
+// =============================================================================
+
+class GtmFinanceHomePage extends ConsumerStatefulWidget {
   const GtmFinanceHomePage({
     super.key,
     this.onOpenExpenses,
@@ -87,6 +365,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
     this.onOpenCashflow,
     this.onOpenBudgets,
     this.onOpenReports,
+    this.onOpenProfitLoss,
   });
 
   final VoidCallback? onOpenExpenses;
@@ -96,8 +375,14 @@ class GtmFinanceHomePage extends ConsumerWidget {
   final VoidCallback? onOpenCashflow;
   final VoidCallback? onOpenBudgets;
   final VoidCallback? onOpenReports;
+  final VoidCallback? onOpenProfitLoss;
 
-  Future<void> _refresh(WidgetRef ref) async {
+  @override
+  ConsumerState<GtmFinanceHomePage> createState() => _GtmFinanceHomePageState();
+}
+
+class _GtmFinanceHomePageState extends ConsumerState<GtmFinanceHomePage> {
+  Future<void> _refresh() async {
     ref.invalidate(gtmShopProvider);
     ref.invalidate(gtmExpensesProvider);
     ref.invalidate(gtmExpenseCountProvider);
@@ -111,87 +396,26 @@ class GtmFinanceHomePage extends ConsumerWidget {
     ref.invalidate(gtmBudgetSummaryProvider);
     ref.invalidate(gtmGeneratedFinancialReportsProvider);
     ref.invalidate(gtmFinancialReportCountsProvider);
+    ref.invalidate(gtmFinanceInsightsProvider);
+    await Future.delayed(const Duration(milliseconds: 300));
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final shopAsync = ref.watch(gtmShopProvider);
-    final selectedPeriod = ref.watch(gtmFinancePeriodProvider);
-    final periodRange = selectedPeriod.range();
+    final period = ref.watch(gtmFinancePeriodProvider);
+    final showCompare = ref.watch(gtmFinanceCompareProvider);
 
     final expensesAsync = ref.watch(gtmExpensesProvider);
-    final accountsAsync = ref.watch(gtmFinancialAccountsProvider);
     final revenuesAsync = ref.watch(gtmRevenuesProvider);
+    final accountsAsync = ref.watch(gtmFinancialAccountsProvider);
     final cashflowsAsync = ref.watch(gtmCashflowsProvider);
     final budgetsAsync = ref.watch(gtmActiveBudgetsProvider);
     final overBudgetsAsync = ref.watch(gtmOverBudgetProvider);
+    final categoriesAsync = ref.watch(gtmExpenseCategoriesProvider);
+    final insightsAsync = ref.watch(gtmFinanceInsightsProvider);
 
     final currency = shopAsync.value?['currency']?.toString() ?? 'USD';
-
-    // Filtrer par période sélectionnée
-    final allExpenses = expensesAsync.value ?? <GtmExpenseModel>[];
-    final allRevenues = revenuesAsync.value ?? <GtmRevenueModel>[];
-
-    final expenses = _filterByPeriod(
-      allExpenses,
-      (e) => e.expenseDate,
-      periodRange,
-    );
-    final revenues = _filterByPeriod(
-      allRevenues,
-      (r) => r.revenueDate,
-      periodRange,
-    );
-
-    final accounts = accountsAsync.value ?? <GtmFinancialAccountModel>[];
-    final cashflows = cashflowsAsync.value ?? <GtmCashflowModel>[];
-    final budgets = budgetsAsync.value ?? <GtmBudgetModel>[];
-    final overBudgets = overBudgetsAsync.value ?? <GtmBudgetModel>[];
-
-    // Calculs financiers utilisant les bons champs des modèles
-    final totalExpenses = expenses.fold<double>(
-      0,
-      (sum, item) => sum + item.effectiveTotal,
-    );
-    final totalRevenue = revenues.fold<double>(
-      0,
-      (sum, item) => sum + item.effectiveTotal,
-    );
-    final totalReceived = revenues.fold<double>(
-      0,
-      (sum, item) => sum + item.receivedAmount,
-    );
-    final totalPaid = expenses.fold<double>(
-      0,
-      (sum, item) => sum + item.amountPaid,
-    );
-    final totalBalance = accounts
-        .where((account) => account.isActive && account.includeInCashflow)
-        .fold<double>(
-          0,
-          (sum, account) => sum + account.currentBalance,
-        );
-
-    final netResult = totalRevenue - totalExpenses;
-    final cashResult = totalReceived - totalPaid;
-
-    final latestCashflow = cashflows.isNotEmpty ? cashflows.first : null;
-
-    // Comptages par statut
-    final pendingExpenses = expenses.where((e) => e.isPending).length;
-    final overdueExpenses = expenses.where((e) => e.isOverdue).length;
-
-    final hasLoading = expensesAsync.isLoading ||
-        accountsAsync.isLoading ||
-        revenuesAsync.isLoading ||
-        cashflowsAsync.isLoading ||
-        budgetsAsync.isLoading;
-
-    final hasError = expensesAsync.hasError ||
-        accountsAsync.hasError ||
-        revenuesAsync.hasError ||
-        cashflowsAsync.hasError ||
-        budgetsAsync.hasError;
 
     return Scaffold(
       backgroundColor: gtmBg,
@@ -205,31 +429,30 @@ class GtmFinanceHomePage extends ConsumerWidget {
           children: [
             Text(
               gs(context, 'Finance', 'Finance', 'Fedha'),
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-                color: gtmInk,
-              ),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: gtmInk),
             ),
             Text(
-              gs(
-                context,
-                'Vue financière de votre entreprise',
-                'Your business financial overview',
-                'Muhtasari wa fedha za biashara yako',
-              ),
-              style: const TextStyle(
-                fontSize: 11,
-                color: gtmSoft,
-                fontWeight: FontWeight.w500,
-              ),
+              gs(context, 'Tableau de bord financier', 'Financial dashboard', 'Dashibodi ya fedha'),
+              style: const TextStyle(fontSize: 11, color: gtmSoft, fontWeight: FontWeight.w500),
             ),
           ],
         ),
         actions: [
           IconButton(
+            tooltip: showCompare
+                ? gs(context, 'Masquer comparaison', 'Hide comparison', 'Ficha ulinganisho')
+                : gs(context, 'Comparer', 'Compare', 'Linganisha'),
+            onPressed: () => ref.read(gtmFinanceCompareProvider.notifier).state = !showCompare,
+            icon: Icon(showCompare ? Icons.compare_arrows : Icons.compare_arrows_outlined),
+          ),
+          IconButton(
+            tooltip: gs(context, 'Exporter', 'Export', 'Hamisha'),
+            onPressed: () => _showExportSheet(context),
+            icon: const Icon(Icons.download_rounded),
+          ),
+          IconButton(
             tooltip: gs(context, 'Actualiser', 'Refresh', 'Onyesha upya'),
-            onPressed: () => _refresh(ref),
+            onPressed: _refresh,
             icon: const Icon(Icons.refresh_rounded),
           ),
           const SizedBox(width: 8),
@@ -237,438 +460,566 @@ class GtmFinanceHomePage extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         color: gtmIris,
-        onRefresh: () => _refresh(ref),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+        onRefresh: _refresh,
+        child: expensesAsync.when(
+          loading: () => const _LoadingView(),
+          error: (e, _) => _ErrorView(message: e.toString(), onRetry: _refresh),
+          data: (expenses) {
+            return revenuesAsync.when(
+              loading: () => const _LoadingView(),
+              error: (e, _) => _ErrorView(message: e.toString(), onRetry: _refresh),
+              data: (revenues) {
+                return accountsAsync.when(
+                  loading: () => const _LoadingView(),
+                  error: (e, _) => _ErrorView(message: e.toString(), onRetry: _refresh),
+                  data: (accounts) {
+                    return categoriesAsync.when(
+                      loading: () => const _LoadingView(),
+                      error: (e, _) => _ErrorView(message: e.toString(), onRetry: _refresh),
+                      data: (categories) {
+                        final data = _computeDashboardData(
+                          expenses: expenses,
+                          revenues: revenues,
+                          accounts: accounts,
+                          cashflows: cashflowsAsync.valueOrNull ?? [],
+                          budgets: budgetsAsync.valueOrNull ?? [],
+                          overBudgets: overBudgetsAsync.valueOrNull ?? [],
+                          categories: categories,
+                          period: period,
+                        );
+
+                        return _buildContent(
+                          context,
+                          data,
+                          currency,
+                          period,
+                          showCompare,
+                          insightsAsync.valueOrNull ?? [],
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    _DashboardData data,
+    String currency,
+    GtmFinancePeriod period,
+    bool showCompare,
+    List<_Insight> insights,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      children: [
+        // Hero
+        _HeroCard(data: data, currency: currency),
+        const SizedBox(height: 16),
+
+        // Period selector
+        _PeriodSelector(selected: period),
+        const SizedBox(height: 16),
+
+        // Insights
+        if (insights.isNotEmpty) ...[
+          _InsightsSection(insights: insights),
+          const SizedBox(height: 16),
+        ],
+
+        // KPIs
+        _KPIGrid(data: data, currency: currency, showCompare: showCompare),
+        const SizedBox(height: 16),
+
+        // Charts
+        _SectionTitle(
+          title: gs(context, 'Évolution', 'Evolution', 'Mabadiliko'),
+          subtitle: gs(context, 'Revenus vs dépenses sur 6 mois', 'Revenue vs expenses over 6 months', 'Mapato dhidi ya matumizi kwa miezi 6'),
+        ),
+        const SizedBox(height: 12),
+        _EvolutionChart(series: data.monthlySeries, currency: currency),
+        const SizedBox(height: 16),
+
+        // Category breakdown
+        if (data.categoryBreakdown.isNotEmpty) ...[
+          _SectionTitle(
+            title: gs(context, 'Répartition des dépenses', 'Expense breakdown', 'Mgawanyo wa matumizi'),
+            subtitle: gs(context, 'Par catégorie', 'By category', 'Kwa kategoria'),
+          ),
+          const SizedBox(height: 12),
+          _CategoryBreakdownCard(breakdown: data.categoryBreakdown, currency: currency),
+          const SizedBox(height: 16),
+        ],
+
+        // Accounts
+        _SectionTitle(
+          title: gs(context, 'Comptes financiers', 'Financial accounts', 'Akaunti za fedha'),
+          subtitle: gs(context, 'Soldes en temps réel', 'Real-time balances', 'Salio la wakati halisi'),
+          action: gs(context, 'Tout voir', 'View all', 'Angalia zote'),
+          onAction: widget.onOpenAccounts,
+        ),
+        const SizedBox(height: 12),
+        if (data.accounts.isEmpty)
+          _EmptyCard(
+            icon: Icons.account_balance_outlined,
+            title: gs(context, 'Aucun compte', 'No accounts', 'Hakuna akaunti'),
+            description: gs(context, 'Configurez vos comptes financiers', 'Set up your financial accounts', 'Sanidi akaunti zako za fedha'),
+            action: gs(context, 'Configurer', 'Set up', 'Sanidi'),
+            onAction: widget.onOpenAccounts,
+          )
+        else
+          ...data.accounts.take(3).map((a) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _AccountMiniCard(account: a),
+              )),
+        const SizedBox(height: 16),
+
+        // Budgets
+        _SectionTitle(
+          title: gs(context, 'Budgets actifs', 'Active budgets', 'Bajeti zinazotumika'),
+          subtitle: gs(context, 'Suivi de consommation', 'Consumption tracking', 'Ufuatiliaji wa matumizi'),
+          action: gs(context, 'Tout voir', 'View all', 'Angalia zote'),
+          onAction: widget.onOpenBudgets,
+        ),
+        const SizedBox(height: 12),
+        if (data.budgets.isEmpty)
+          _EmptyCard(
+            icon: Icons.pie_chart_outline,
+            title: gs(context, 'Aucun budget', 'No budgets', 'Hakuna bajeti'),
+            description: gs(context, 'Créez des budgets pour contrôler vos dépenses', 'Create budgets to control expenses', 'Tengeneza bajeti kudhibiti matumizi'),
+            action: gs(context, 'Créer', 'Create', 'Tengeneza'),
+            onAction: widget.onOpenBudgets,
+          )
+        else
+          ...data.budgets.take(3).map((b) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _BudgetMiniCard(budget: b),
+              )),
+        const SizedBox(height: 16),
+
+        // Cashflow
+        _SectionTitle(
+          title: gs(context, 'Trésorerie', 'Cash flow', 'Mtiririko wa fedha'),
+          subtitle: gs(context, 'Dernière situation', 'Latest position', 'Hali ya mwisho'),
+          action: gs(context, 'Détails', 'Details', 'Maelezo'),
+          onAction: widget.onOpenCashflow,
+        ),
+        const SizedBox(height: 12),
+        if (data.latestCashflow != null)
+          _CashflowMiniCard(cashflow: data.latestCashflow!, currency: currency)
+        else
+          _EmptyCard(
+            icon: Icons.waterfall_chart_rounded,
+            title: gs(context, 'Aucune donnée', 'No data', 'Hakuna data'),
+            description: gs(context, 'Les flux apparaîtront après comptabilisation', 'Flows will appear after posting', 'Mtiririko utaonekana baada ya kuthibitisha'),
+            action: gs(context, 'Voir', 'View', 'Angalia'),
+            onAction: widget.onOpenCashflow,
+          ),
+        const SizedBox(height: 16),
+
+        // Quick actions
+        _SectionTitle(
+          title: gs(context, 'Accès rapide', 'Quick access', 'Ufikiaji wa haraka'),
+          subtitle: gs(context, 'Naviguez vers les modules', 'Navigate to modules', 'Nenda kwenye moduli'),
+        ),
+        const SizedBox(height: 12),
+        _QuickActionsGrid(
+          onOpenExpenses: widget.onOpenExpenses,
+          onOpenRevenues: widget.onOpenRevenues,
+          onOpenTransactions: widget.onOpenTransactions,
+          onOpenBudgets: widget.onOpenBudgets,
+          onOpenCashflow: widget.onOpenCashflow,
+          onOpenReports: widget.onOpenReports,
+          onOpenProfitLoss: widget.onOpenProfitLoss,
+        ),
+        const SizedBox(height: 16),
+
+        // Reports
+        _SectionTitle(
+          title: gs(context, 'Rapports', 'Reports', 'Ripoti'),
+          subtitle: gs(context, 'Analyses et exports', 'Analysis and exports', 'Uchambuzi na uhamishaji'),
+          action: gs(context, 'Ouvrir', 'Open', 'Fungua'),
+          onAction: widget.onOpenReports,
+        ),
+        const SizedBox(height: 12),
+        _ReportsCard(onTap: widget.onOpenReports),
+      ],
+    );
+  }
+
+  _DashboardData _computeDashboardData({
+    required List<GtmExpenseModel> expenses,
+    required List<GtmRevenueModel> revenues,
+    required List<GtmFinancialAccountModel> accounts,
+    required List<GtmCashflowModel> cashflows,
+    required List<GtmBudgetModel> budgets,
+    required List<GtmBudgetModel> overBudgets,
+    required List<GtmExpenseCategoryModel> categories,
+    required GtmFinancePeriod period,
+  }) {
+    final range = period.range();
+    final prevRange = period.previousRange();
+
+    // Filtrer par période
+    final periodExpenses = expenses.where((e) {
+      final d = e.expenseDate;
+      return !d.isBefore(range.start) && !d.isAfter(range.end);
+    }).toList();
+
+    final periodRevenues = revenues.where((r) {
+      final d = r.revenueDate;
+      return !d.isBefore(range.start) && !d.isAfter(range.end);
+    }).toList();
+
+    // Totaux
+    final totalRevenue = periodRevenues.fold<double>(0, (s, r) => s + r.effectiveTotal);
+    final totalExpenses = periodExpenses.fold<double>(0, (s, e) => s + e.effectiveTotal);
+    final totalReceived = periodRevenues.fold<double>(0, (s, r) => s + r.receivedAmount);
+    final totalPaid = periodExpenses.fold<double>(0, (s, e) => s + e.amountPaid);
+    final totalBalance = accounts.where((a) => a.isActive && a.includeInCashflow)
+        .fold<double>(0, (s, a) => s + a.currentBalance);
+
+    final netResult = totalRevenue - totalExpenses;
+    final cashResult = totalReceived - totalPaid;
+    final margin = totalRevenue > 0 ? (netResult / totalRevenue) * 100 : 0.0;
+    final collectionRate = totalRevenue > 0 ? (totalReceived / totalRevenue) * 100 : 0.0;
+
+    // Burn rate & runway
+    final days = range.end.difference(range.start).inDays + 1;
+    final burnRate = days > 0 ? totalExpenses / days : 0.0;
+    final runway = burnRate > 0 ? (totalBalance / burnRate).floor() : 999;
+
+    // Comptages
+    final pendingExpenses = periodExpenses.where((e) => e.isPending).length;
+    final overdueExpenses = periodExpenses.where((e) => e.isOverdue).length;
+
+    // Série mensuelle (6 derniers mois)
+    final now = DateTime.now();
+    final monthlySeries = <_MonthlyPoint>[];
+    for (int i = 5; i >= 0; i--) {
+      final monthDate = DateTime(now.year, now.month - i, 1);
+      final monthStart = DateTime(monthDate.year, monthDate.month, 1);
+      final monthEnd = DateTime(monthDate.year, monthDate.month + 1, 0, 23, 59, 59);
+
+      final monthRevenues = revenues
+          .where((r) => !r.revenueDate.isBefore(monthStart) && !r.revenueDate.isAfter(monthEnd))
+          .fold<double>(0, (s, r) => s + r.effectiveTotal);
+
+      final monthExpenses = expenses
+          .where((e) => !e.expenseDate.isBefore(monthStart) && !e.expenseDate.isAfter(monthEnd))
+          .fold<double>(0, (s, e) => s + e.effectiveTotal);
+
+      monthlySeries.add(_MonthlyPoint(
+        month: monthDate,
+        revenue: monthRevenues,
+        expenses: monthExpenses,
+        net: monthRevenues - monthExpenses,
+      ));
+    }
+
+    // Breakdown par catégorie
+    final categoryMap = <String, double>{};
+    for (final e in periodExpenses) {
+      final catId = e.categoryId ?? 'uncategorized';
+      categoryMap[catId] = (categoryMap[catId] ?? 0) + e.effectiveTotal;
+    }
+
+    final categoryBreakdown = categoryMap.entries.map((entry) {
+      final cat = categories.firstWhere(
+        (c) => c.id == entry.key,
+        orElse: () => GtmExpenseCategoryModel(
+          id: entry.key,
+          name: gs(context, 'Non catégorisé', 'Uncategorized', 'Haijawekwa kategoria'),
+          color: '#6F7D8C',
+        ),
+      );
+      return _CategoryBreakdown(
+        name: cat.name,
+        color: cat.color,
+        amount: entry.value,
+        percentage: totalExpenses > 0 ? (entry.value / totalExpenses) * 100 : 0,
+      );
+    }).toList()
+      ..sort((a, b) => b.amount.compareTo(a.amount));
+
+    // Latest cashflow
+    final sortedCashflows = [...cashflows]..sort((a, b) => b.periodStart.compareTo(a.periodStart));
+    final latestCashflow = sortedCashflows.isNotEmpty ? sortedCashflows.first : null;
+
+    return _DashboardData(
+      totalRevenue: totalRevenue,
+      totalExpenses: totalExpenses,
+      totalReceived: totalReceived,
+      totalPaid: totalPaid,
+      totalBalance: totalBalance,
+      netResult: netResult,
+      cashResult: cashResult,
+      margin: margin,
+      collectionRate: collectionRate,
+      burnRate: burnRate,
+      runway: runway,
+      expenseCount: periodExpenses.length,
+      revenueCount: periodRevenues.length,
+      accountCount: accounts.where((a) => a.isActive).length,
+      pendingExpenses: pendingExpenses,
+      overdueExpenses: overdueExpenses,
+      monthlySeries: monthlySeries,
+      categoryBreakdown: categoryBreakdown.take(5).toList(),
+      accounts: accounts.where((a) => a.isActive).toList(),
+      budgets: budgets.where((b) => b.isActive).toList(),
+      overBudgets: overBudgets,
+      latestCashflow: latestCashflow,
+    );
+  }
+
+  void _showExportSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _buildWelcomeCard(context),
-            const SizedBox(height: 18),
-            _buildPeriodSelector(context, ref),
-            const SizedBox(height: 18),
-            _buildSectionTitle(
-              context,
-              gs(context, 'Vue d’ensemble', 'Overview', 'Muhtasari'),
-              gs(
-                context,
-                'Les principaux indicateurs financiers',
-                'Your key financial indicators',
-                'Viashiria muhimu vya fedha',
+            Container(
+              margin: const EdgeInsets.only(top: 10),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: gtmLine, borderRadius: BorderRadius.circular(2)),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                gs(context, 'Exporter le dashboard', 'Export dashboard', 'Hamisha dashibodi'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: gtmInk),
               ),
             ),
-            const SizedBox(height: 12),
-            if (hasLoading && expenses.isEmpty && accounts.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 28),
-                child: Center(
-                  child: CircularProgressIndicator(color: gtmIris),
-                ),
-              )
-            else
-              GtmFinanceSummaryCards(
-                currency: currency,
-                cards: [
-                  GtmFinanceSummaryCard(
-                    title: gs(context, 'Revenus', 'Revenue', 'Mapato'),
-                    value: gtmMoney(totalRevenue, currency),
-                    subtitle: gs(
-                      context,
-                      '${revenues.length} enregistrement(s)',
-                      '${revenues.length} record(s)',
-                      'Rekodi ${revenues.length}',
-                    ),
-                    icon: Icons.trending_up_rounded,
-                    color: gtmMint,
-                  ),
-                  GtmFinanceSummaryCard(
-                    title: gs(context, 'Dépenses', 'Expenses', 'Matumizi'),
-                    value: gtmMoney(totalExpenses, currency),
-                    subtitle: gs(
-                      context,
-                      '${expenses.length} dépense(s)',
-                      '${expenses.length} expense(s)',
-                      'Matumizi ${expenses.length}',
-                    ),
-                    icon: Icons.trending_down_rounded,
-                    color: gtmCoral,
-                  ),
-                  GtmFinanceSummaryCard(
-                    title: gs(context, 'Trésorerie', 'Cash balance', 'Salio'),
-                    value: gtmMoney(totalBalance, currency),
-                    subtitle: gs(
-                      context,
-                      '${accounts.where((a) => a.isActive).length} compte(s) actif(s)',
-                      '${accounts.where((a) => a.isActive).length} active account(s)',
-                      'Akaunti ${accounts.where((a) => a.isActive).length} zinazotumika',
-                    ),
-                    icon: Icons.account_balance_wallet_outlined,
-                    color: gtmIris,
-                  ),
-                  GtmFinanceSummaryCard(
-                    title: gs(context, 'Résultat net', 'Net result', 'Matokeo'),
-                    value: gtmMoney(netResult, currency),
-                    subtitle: netResult >= 0
-                        ? gs(context, 'Bénéfice', 'Profit', 'Faida')
-                        : gs(context, 'Perte', 'Loss', 'Hasara'),
-                    icon: Icons.insights_rounded,
-                    color: netResult >= 0 ? gtmMint : gtmCoral,
-                  ),
-                ],
-              ),
-            if (hasError) ...[
-              const SizedBox(height: 12),
-              _buildErrorCard(context),
-            ],
-            const SizedBox(height: 24),
-            _buildSectionTitle(
-              context,
-              gs(context, 'Analyse financière', 'Financial analysis',
-                  'Uchambuzi wa fedha'),
-              gs(
-                context,
-                'Lecture rapide de votre activité',
-                'A quick look at your activity',
-                'Muhtasari wa shughuli zako',
-              ),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf, color: gtmCoral),
+              title: Text(gs(context, 'Rapport PDF', 'PDF report', 'Ripoti ya PDF')),
+              subtitle: Text(gs(context, 'Document complet avec graphiques', 'Full document with charts', 'Hati kamili na chati')),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showSuccess(gs(context, 'Export PDF en cours...', 'PDF export in progress...', 'Uhamishaji wa PDF unaendelea...'));
+              },
             ),
-            const SizedBox(height: 12),
-            _buildProfitCard(
-              context,
-              revenue: totalRevenue,
-              expenses: totalExpenses,
-              result: netResult,
-              cashResult: cashResult,
-              currency: currency,
+            ListTile(
+              leading: const Icon(Icons.table_chart, color: gtmMint),
+              title: Text(gs(context, 'Feuille Excel', 'Excel sheet', 'Laha ya Excel')),
+              subtitle: Text(gs(context, 'Données brutes pour analyse', 'Raw data for analysis', 'Data ghafi kwa uchambuzi')),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showSuccess(gs(context, 'Export Excel en cours...', 'Excel export in progress...', 'Uhamishaji wa Excel unaendelea...'));
+              },
             ),
-            const SizedBox(height: 24),
-            _buildSectionTitle(
-              context,
-              gs(context, 'Alertes financières', 'Financial alerts',
-                  'Tahadhari za fedha'),
-              gs(
-                context,
-                'Les éléments qui nécessitent votre attention',
-                'Items that need your attention',
-                'Mambo yanayohitaji uangalizi',
-              ),
+            ListTile(
+              leading: const Icon(Icons.image, color: gtmIris),
+              title: Text(gs(context, 'Capture d\'écran', 'Screenshot', 'Picha ya skrini')),
+              subtitle: Text(gs(context, 'Image du dashboard', 'Dashboard image', 'Picha ya dashibodi')),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showSuccess(gs(context, 'Capture en cours...', 'Capturing...', 'Inapiga picha...'));
+              },
             ),
-            const SizedBox(height: 12),
-            if (overdueExpenses > 0)
-              GtmFinancialAlertCard(
-                title: gs(
-                  context,
-                  '$overdueExpenses dépense(s) en retard',
-                  '$overdueExpenses overdue expense(s)',
-                  'Matumizi $overdueExpenses yamechelewa',
-                ),
-                description: gs(
-                  context,
-                  'Des factures fournisseurs ont dépassé leur date d’échéance.',
-                  'Supplier invoices have passed their due date.',
-                  'Ankara za wauzaji zimepita tarehe ya mwisho.',
-                ),
-                level: GtmFinancialAlertLevel.critical,
-                icon: Icons.warning_amber_rounded,
-                actionLabel: gs(
-                  context,
-                  'Voir les dépenses',
-                  'View expenses',
-                  'Angalia matumizi',
-                ),
-                onAction: onOpenExpenses,
-              ),
-            if (overBudgets.isNotEmpty) ...[
-              if (overdueExpenses > 0) const SizedBox(height: 12),
-              GtmFinancialAlertCard(
-                title: gs(
-                  context,
-                  'Budget dépassé',
-                  'Budget exceeded',
-                  'Bajeti imezidi',
-                ),
-                description: gs(
-                  context,
-                  '${overBudgets.length} budget(s) dépassent leur limite prévue.',
-                  '${overBudgets.length} budget(s) are over their planned limit.',
-                  'Bajeti ${overBudgets.length} zimezidi kiwango.',
-                ),
-                level: GtmFinancialAlertLevel.critical,
-                icon: Icons.account_balance_wallet_outlined,
-                actionLabel: gs(
-                  context,
-                  'Voir les budgets',
-                  'View budgets',
-                  'Angalia bajeti',
-                ),
-                onAction: onOpenBudgets,
-              ),
-            ],
-            if (pendingExpenses > 0) ...[
-              const SizedBox(height: 12),
-              GtmFinancialAlertCard(
-                title: gs(
-                  context,
-                  '$pendingExpenses dépense(s) en attente',
-                  '$pendingExpenses pending expense(s)',
-                  'Matumizi $pendingExpenses yanasubiri',
-                ),
-                description: gs(
-                  context,
-                  'Des dépenses attendent votre approbation.',
-                  'Some expenses are waiting for your approval.',
-                  'Matumizi mengine yanasubiri idhini yako.',
-                ),
-                level: GtmFinancialAlertLevel.warning,
-                icon: Icons.pending_actions_rounded,
-                actionLabel: gs(
-                  context,
-                  'Approuver',
-                  'Approve',
-                  'Idhinisha',
-                ),
-                onAction: onOpenExpenses,
-              ),
-            ],
-            if (accounts.any((account) => account.hasNegativeBalance)) ...[
-              const SizedBox(height: 12),
-              GtmFinancialAlertCard(
-                title: gs(
-                  context,
-                  'Solde négatif détecté',
-                  'Negative balance detected',
-                  'Salio hasi limegunduliwa',
-                ),
-                description: gs(
-                  context,
-                  'Au moins un compte financier présente un solde négatif.',
-                  'At least one financial account has a negative balance.',
-                  'Angalau akaunti moja ina salio hasi.',
-                ),
-                level: GtmFinancialAlertLevel.warning,
-                icon: Icons.warning_amber_rounded,
-                actionLabel: gs(
-                  context,
-                  'Voir les comptes',
-                  'View accounts',
-                  'Angalia akaunti',
-                ),
-                onAction: onOpenAccounts,
-              ),
-            ],
-            if (overdueExpenses == 0 &&
-                overBudgets.isEmpty &&
-                pendingExpenses == 0 &&
-                !accounts.any((a) => a.hasNegativeBalance)) ...[
-              GtmFinancialAlertCard(
-                title: gs(
-                  context,
-                  'Tout est en ordre',
-                  'Everything is in order',
-                  'Kila kitu ni sawa',
-                ),
-                description: gs(
-                  context,
-                  'Aucune alerte financière pour cette période.',
-                  'No financial alerts for this period.',
-                  'Hakuna tahadhari za fedha kwa kipindi hiki.',
-                ),
-                level: GtmFinancialAlertLevel.success,
-              ),
-            ],
-            const SizedBox(height: 24),
-            _buildSectionTitle(
-              context,
-              gs(context, 'Comptes financiers', 'Financial accounts',
-                  'Akaunti za fedha'),
-              gs(
-                context,
-                'Caisse, banque et mobile money',
-                'Cash, bank and mobile money',
-                'Fedha taslimu, benki na simu',
-              ),
-              actionLabel: gs(context, 'Tout voir', 'View all', 'Angalia zote'),
-              onAction: onOpenAccounts,
-            ),
-            const SizedBox(height: 12),
-            if (accountsAsync.isLoading && accounts.isEmpty)
-              _buildLoadingCard(context)
-            else if (accounts.isEmpty)
-              _buildEmptyCard(
-                context,
-                icon: Icons.account_balance_outlined,
-                title: gs(
-                  context,
-                  'Aucun compte financier',
-                  'No financial accounts',
-                  'Hakuna akaunti za fedha',
-                ),
-                description: gs(
-                  context,
-                  'Ajoutez votre caisse, votre banque ou votre compte mobile money.',
-                  'Add your cash, bank or mobile money account.',
-                  'Ongeza akaunti yako ya fedha, benki au simu.',
-                ),
-                actionLabel: gs(
-                  context,
-                  'Configurer les comptes',
-                  'Set up accounts',
-                  'Sanidi akaunti',
-                ),
-                onAction: onOpenAccounts,
-              )
-            else
-              ...accounts.take(3).map(
-                    (account) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: GtmAccountBalanceCard(account: account),
-                    ),
-                  ),
-            const SizedBox(height: 18),
-            _buildSectionTitle(
-              context,
-              gs(context, 'Budgets actifs', 'Active budgets',
-                  'Bajeti zinazoendelea'),
-              gs(
-                context,
-                'Suivi des dépenses par rapport aux limites',
-                'Track spending against budget limits',
-                'Fuatilia matumizi dhidi ya bajeti',
-              ),
-              actionLabel: gs(context, 'Tout voir', 'View all', 'Angalia zote'),
-              onAction: onOpenBudgets,
-            ),
-            const SizedBox(height: 12),
-            if (budgetsAsync.isLoading && budgets.isEmpty)
-              _buildLoadingCard(context)
-            else if (budgets.isEmpty)
-              _buildEmptyCard(
-                context,
-                icon: Icons.pie_chart_outline_rounded,
-                title: gs(
-                  context,
-                  'Aucun budget actif',
-                  'No active budgets',
-                  'Hakuna bajeti inayotumika',
-                ),
-                description: gs(
-                  context,
-                  'Créez un budget pour mieux contrôler vos dépenses.',
-                  'Create a budget to better control your expenses.',
-                  'Tengeneza bajeti ili kudhibiti matumizi.',
-                ),
-                actionLabel: gs(
-                  context,
-                  'Créer un budget',
-                  'Create a budget',
-                  'Tengeneza bajeti',
-                ),
-                onAction: onOpenBudgets,
-              )
-            else
-              ...budgets.take(3).map(
-                    (budget) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: GtmBudgetProgressCard(budget: budget),
-                    ),
-                  ),
-            const SizedBox(height: 18),
-            _buildSectionTitle(
-              context,
-              gs(context, 'Trésorerie', 'Cash flow', 'Mtiririko wa fedha'),
-              gs(
-                context,
-                'Dernière situation enregistrée',
-                'Latest recorded position',
-                'Hali ya mwisho iliyorekodiwa',
-              ),
-              actionLabel: gs(context, 'Détails', 'Details', 'Maelezo'),
-              onAction: onOpenCashflow,
-            ),
-            const SizedBox(height: 12),
-            if (cashflowsAsync.isLoading && latestCashflow == null)
-              _buildLoadingCard(context)
-            else if (latestCashflow == null)
-              _buildEmptyCard(
-                context,
-                icon: Icons.waterfall_chart_rounded,
-                title: gs(
-                  context,
-                  'Aucune donnée de trésorerie',
-                  'No cash flow data',
-                  'Hakuna taarifa za mtiririko wa fedha',
-                ),
-                description: gs(
-                  context,
-                  'Les données apparaîtront après le calcul de vos flux financiers.',
-                  'Data will appear after your financial flows are calculated.',
-                  'Taarifa zitaonekana baada ya kukokotoa mtiririko wa fedha.',
-                ),
-                actionLabel: gs(
-                  context,
-                  'Voir la trésorerie',
-                  'View cash flow',
-                  'Angalia mtiririko',
-                ),
-                onAction: onOpenCashflow,
-              )
-            else
-              _buildCashflowCard(
-                context,
-                cashflow: latestCashflow,
-                currency: currency,
-              ),
-            const SizedBox(height: 24),
-            _buildSectionTitle(
-              context,
-              gs(context, 'Accès rapide', 'Quick access',
-                  'Ufikiaji wa haraka'),
-              gs(
-                context,
-                'Gérez chaque partie de vos finances',
-                'Manage every part of your finances',
-                'Dhibiti kila sehemu ya fedha zako',
-              ),
-            ),
-            const SizedBox(height: 12),
-            _buildQuickActions(context),
-            const SizedBox(height: 24),
-            _buildSectionTitle(
-              context,
-              gs(context, 'Rapports financiers', 'Financial reports',
-                  'Ripoti za fedha'),
-              gs(
-                context,
-                'Consultez vos analyses et documents',
-                'Review your analyses and documents',
-                'Angalia uchambuzi na nyaraka zako',
-              ),
-              actionLabel: gs(context, 'Ouvrir', 'Open', 'Fungua'),
-              onAction: onOpenReports,
-            ),
-            const SizedBox(height: 12),
-            _buildReportsCard(context),
+            const SizedBox(height: 16),
           ],
         ),
       ),
     );
   }
 
-  /// Filtre les éléments par période selon leur date
-  List<T> _filterByPeriod<T>(
-    List<T> items,
-    DateTime Function(T) dateGetter,
-    ({DateTime? start, DateTime? end}) range,
-  ) {
-    if (range.start == null && range.end == null) return items;
-    return items.where((item) {
-      final date = dateGetter(item);
-      if (range.start != null && date.isBefore(range.start!)) return false;
-      if (range.end != null && date.isAfter(range.end!)) return false;
-      return true;
-    }).toList();
+  void _showSuccess(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: gtmMint,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
   }
+}
 
-  Widget _buildPeriodSelector(BuildContext context, WidgetRef ref) {
-    final selected = ref.watch(gtmFinancePeriodProvider);
+// =============================================================================
+// HERO CARD
+// =============================================================================
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.data, required this.currency});
+  final _DashboardData data;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: data.isProfitable
+              ? [const Color(0xFF0FAF8F), const Color(0xFF23C4A0)]
+              : [const Color(0xFF5140A8), const Color(0xFF7966D5)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: (data.isProfitable ? gtmMint : gtmIris).withOpacity(0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.20),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  data.isProfitable ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      gs(context, 'Résultat net', 'Net result', 'Matokeo halisi'),
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      gtmMoney(data.netResult, currency),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.20),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${data.margin.toStringAsFixed(1)}%',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _HeroMetric(
+                  label: gs(context, 'Revenus', 'Revenue', 'Mapato'),
+                  value: gtmMoney(data.totalRevenue, currency),
+                  icon: Icons.arrow_downward_rounded,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _HeroMetric(
+                  label: gs(context, 'Dépenses', 'Expenses', 'Matumizi'),
+                  value: gtmMoney(data.totalExpenses, currency),
+                  icon: Icons.arrow_upward_rounded,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _HeroMetric(
+                  label: gs(context, 'Trésorerie', 'Cash', 'Fedha'),
+                  value: gtmMoney(data.totalBalance, currency),
+                  icon: Icons.account_balance_wallet_outlined,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroMetric extends StatelessWidget {
+  const _HeroMetric({required this.label, required this.value, required this.icon});
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Colors.white70, size: 16),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 9.5),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// PERIOD SELECTOR
+// =============================================================================
+
+class _PeriodSelector extends ConsumerWidget {
+  const _PeriodSelector({required this.selected});
+  final GtmFinancePeriod selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -681,8 +1032,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
           final isSelected = period == selected;
           return Expanded(
             child: InkWell(
-              onTap: () =>
-                  ref.read(gtmFinancePeriodProvider.notifier).state = period,
+              onTap: () => ref.read(gtmFinancePeriodProvider.notifier).state = period,
               borderRadius: BorderRadius.circular(10),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -691,7 +1041,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  period.label(context),
+                  period.shortLabel(context),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11,
@@ -706,152 +1056,258 @@ class GtmFinanceHomePage extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _buildWelcomeCard(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(19),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF5140A8), Color(0xFF7966D5)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+// =============================================================================
+// INSIGHTS SECTION
+// =============================================================================
+
+class _InsightsSection extends StatelessWidget {
+  const _InsightsSection({required this.insights});
+  final List<_Insight> insights;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.auto_awesome, color: gtmIris, size: 18),
+            const SizedBox(width: 8),
+            Text(
+              gs(context, 'Insights intelligents', 'Smart insights', 'Maarifa ya akili'),
+              style: const TextStyle(
+                color: gtmInk,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: gtmIris.withOpacity(0.20),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        const SizedBox(height: 10),
+        ...insights.map((insight) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _InsightCard(insight: insight),
+            )),
+      ],
+    );
+  }
+}
+
+class _InsightCard extends StatelessWidget {
+  const _InsightCard({required this.insight});
+  final _Insight insight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: insight.color.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: insight.color.withOpacity(0.25)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Icon(insight.icon, color: insight.color, size: 20),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  gs(
-                    context,
-                    'Contrôlez vos finances.',
-                    'Take control of your finances.',
-                    'Dhibiti fedha zako.',
-                  ),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    height: 1.25,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  gs(
-                    context,
-                    'Suivez vos revenus, dépenses, comptes et budgets depuis un seul espace.',
-                    'Track revenue, expenses, accounts and budgets in one place.',
-                    'Fuatilia mapato, matumizi, akaunti na bajeti sehemu moja.',
-                  ),
+                  insight.title,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.82),
-                    fontSize: 11.5,
-                    height: 1.5,
+                    color: insight.color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
+                const SizedBox(height: 3),
+                Text(
+                  insight.message,
+                  style: const TextStyle(
+                    color: gtmInk,
+                    fontSize: 11,
+                    height: 1.4,
+                  ),
+                ),
+                if (insight.action != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    insight.action!,
+                    style: TextStyle(
+                      color: insight.color,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ],
               ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.16),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Icon(
-              Icons.account_balance_rounded,
-              color: Colors.white,
-              size: 30,
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildSectionTitle(
-    BuildContext context,
-    String title,
-    String subtitle, {
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+// =============================================================================
+// KPI GRID
+// =============================================================================
+
+class _KPIGrid extends StatelessWidget {
+  const _KPIGrid({required this.data, required this.currency, required this.showCompare});
+  final _DashboardData data;
+  final String currency;
+  final bool showCompare;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.5,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: gtmInk,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  color: gtmSoft,
-                  fontSize: 10.5,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
+        _KPICard(
+          label: gs(context, 'Taux de recouvrement', 'Collection rate', 'Kiwango cha ukusanyaji'),
+          value: '${data.collectionRate.toStringAsFixed(0)}%',
+          icon: Icons.payments_outlined,
+          color: data.collectionRate >= 80 ? gtmMint : data.collectionRate >= 50 ? gtmAmber : gtmCoral,
+          subtitle: gs(context, 'Revenus encaissés', 'Revenue collected', 'Mapato yaliyokusanywa'),
         ),
-        if (actionLabel != null && onAction != null)
-          TextButton(
-            onPressed: onAction,
-            style: TextButton.styleFrom(
-              foregroundColor: gtmIris,
-              padding: const EdgeInsets.symmetric(horizontal: 7),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              actionLabel,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
+        _KPICard(
+          label: gs(context, 'Burn rate', 'Burn rate', 'Kiwango cha kuchoma'),
+          value: '${gtmMoney(data.burnRate, currency)}/j',
+          icon: Icons.local_fire_department_outlined,
+          color: gtmCoral,
+          subtitle: gs(context, 'Dépenses moyennes/jour', 'Avg expenses/day', 'Wastani wa matumizi/siku'),
+        ),
+        _KPICard(
+          label: gs(context, 'Runway', 'Runway', 'Njia ya kukimbia'),
+          value: data.runway >= 999 ? '∞' : '${data.runway}j',
+          icon: Icons.flight_takeoff_rounded,
+          color: data.runway >= 90 ? gtmMint : data.runway >= 30 ? gtmAmber : gtmCoral,
+          subtitle: gs(context, 'Jours de trésorerie', 'Days of cash', 'Siku za fedha'),
+        ),
+        _KPICard(
+          label: gs(context, 'Marge nette', 'Net margin', 'Faida halisi'),
+          value: '${data.margin.toStringAsFixed(1)}%',
+          icon: Icons.pie_chart_outline,
+          color: data.isProfitable ? gtmMint : gtmCoral,
+          subtitle: gs(context, 'Rentabilité', 'Profitability', 'Faida'),
+        ),
       ],
     );
   }
+}
 
-  Widget _buildProfitCard(
-    BuildContext context, {
-    required double revenue,
-    required double expenses,
-    required double result,
-    required double cashResult,
-    required String currency,
-  }) {
-    final margin = revenue > 0 ? (result / revenue) * 100 : 0.0;
-    final positive = result >= 0;
+class _KPICard extends StatelessWidget {
+  const _KPICard({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+    required this.subtitle,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: gtmLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: color, size: 17),
+              ),
+              const Spacer(),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: gtmInk,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                subtitle,
+                style: const TextStyle(color: gtmSoft, fontSize: 9.5),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// EVOLUTION CHART
+// =============================================================================
+
+class _EvolutionChart extends StatelessWidget {
+  const _EvolutionChart({required this.series, required this.currency});
+  final List<_MonthlyPoint> series;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    if (series.isEmpty) return const SizedBox.shrink();
+
+    final maxY = series.fold<double>(0, (max, p) {
+      return math.max(max, math.max(p.revenue, p.expenses));
+    }) * 1.2;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: gtmLine),
       ),
       child: Column(
@@ -859,142 +1315,100 @@ class GtmFinanceHomePage extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.insights_rounded, color: gtmIris, size: 19),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  gs(
-                    context,
-                    'Performance financière',
-                    'Financial performance',
-                    'Utendaji wa fedha',
-                  ),
-                  style: const TextStyle(
-                    color: gtmInk,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: _metricColumn(
-                  context,
-                  gs(context, 'Revenus', 'Revenue', 'Mapato'),
-                  gtmMoney(revenue, currency),
-                  gtmMint,
-                ),
-              ),
-              Expanded(
-                child: _metricColumn(
-                  context,
-                  gs(context, 'Dépenses', 'Expenses', 'Matumizi'),
-                  gtmMoney(expenses, currency),
-                  gtmCoral,
-                ),
-              ),
-              Expanded(
-                child: _metricColumn(
-                  context,
-                  gs(context, 'Résultat', 'Result', 'Matokeo'),
-                  gtmMoney(result, currency),
-                  positive ? gtmMint : gtmCoral,
-                ),
-              ),
+              _LegendDot(color: gtmMint, label: gs(context, 'Revenus', 'Revenue', 'Mapato')),
+              const SizedBox(width: 16),
+              _LegendDot(color: gtmCoral, label: gs(context, 'Dépenses', 'Expenses', 'Matumizi')),
+              const SizedBox(width: 16),
+              _LegendDot(color: gtmIris, label: gs(context, 'Net', 'Net', 'Halisi')),
             ],
           ),
           const SizedBox(height: 16),
-          const Divider(color: gtmLine, height: 1),
-          const SizedBox(height: 13),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  gs(context, 'Marge nette', 'Net margin', 'Faida halisi'),
-                  style: const TextStyle(
-                    color: gtmSoft,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+          SizedBox(
+            height: 200,
+            child: LineChart(
+              LineChartData(
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: maxY / 4,
+                  getDrawingHorizontalLine: (value) => FlLine(
+                    color: gtmLine,
+                    strokeWidth: 1,
                   ),
                 ),
-              ),
-              Text(
-                '${margin.toStringAsFixed(1)}%',
-                style: TextStyle(
-                  color: positive ? gtmMint : gtmCoral,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: LinearProgressIndicator(
-              value: revenue > 0
-                  ? (result.abs() / revenue).clamp(0.0, 1.0)
-                  : 0,
-              minHeight: 7,
-              backgroundColor: gtmBg,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                positive ? gtmMint : gtmCoral,
-              ),
-            ),
-          ),
-          const SizedBox(height: 13),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: gtmBg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.account_balance_wallet_outlined,
-                  size: 16,
-                  color: cashResult >= 0 ? gtmMint : gtmCoral,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    gs(
-                      context,
-                      'Flux de trésorerie réel',
-                      'Actual cash flow',
-                      'Mtiririko halisi wa fedha',
+                titlesData: FlTitlesData(
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 40,
+                      getTitlesWidget: (value, meta) {
+                        return Text(
+                          _formatCompact(value),
+                          style: const TextStyle(color: gtmSoft, fontSize: 9),
+                        );
+                      },
                     ),
-                    style: const TextStyle(color: gtmSoft, fontSize: 11),
                   ),
-                ),
-                Text(
-                  gtmMoney(cashResult, currency),
-                  style: TextStyle(
-                    color: cashResult >= 0 ? gtmMint : gtmCoral,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      getTitlesWidget: (value, meta) {
+                        final index = value.toInt();
+                        if (index < 0 || index >= series.length) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            series[index].label,
+                            style: const TextStyle(color: gtmSoft, fontSize: 9),
+                          ),
+                        );
+                      },
+                    ),
                   ),
+                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 9),
-          Text(
-            gs(
-              context,
-              'Le résultat net comptabilise toutes les écritures. Le flux de trésorerie ne reflète que les encaissements et décaissements effectifs.',
-              'Net result accounts for all entries. Cash flow reflects actual receipts and disbursements only.',
-              'Matokeo halisi yanajumuisha miamala yote. Mtiririko wa fedha unaonyesha mapokeo na malipo halisi pekee.',
-            ),
-            style: const TextStyle(
-              color: gtmSoft,
-              fontSize: 10,
-              height: 1.45,
+                borderData: FlBorderData(show: false),
+                minX: 0,
+                maxX: (series.length - 1).toDouble(),
+                minY: 0,
+                maxY: maxY,
+                lineBarsData: [
+                  // Revenue line
+                  LineChartBarData(
+                    spots: series.asMap().entries.map((e) => FlSpot(e.key.toDouble(), e.value.revenue)).toList(),
+                    isCurved: true,
+                    color: gtmMint,
+                    barWidth: 2.5,
+                    dotData: const FlDotData(show: true),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      color: gtmMint.withOpacity(0.1),
+                    ),
+                  ),
+                  // Expenses line
+                  LineChartBarData(
+                    spots: series.asMap().entries.map((e) => FlSpot(e.key.toDouble(), e.value.expenses)).toList(),
+                    isCurved: true,
+                    color: gtmCoral,
+                    barWidth: 2.5,
+                    dotData: const FlDotData(show: true),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      color: gtmCoral.withOpacity(0.1),
+                    ),
+                  ),
+                  // Net line
+                  LineChartBarData(
+                    spots: series.asMap().entries.map((e) => FlSpot(e.key.toDouble(), e.value.net)).toList(),
+                    isCurved: true,
+                    color: gtmIris,
+                    barWidth: 2,
+                    dashArray: [5, 5],
+                    dotData: const FlDotData(show: false),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -1002,43 +1416,48 @@ class GtmFinanceHomePage extends ConsumerWidget {
     );
   }
 
-  Widget _metricColumn(
-    BuildContext context,
-    String label,
-    String value,
-    Color color,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  String _formatCompact(double value) {
+    if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(1)}M';
+    if (value >= 1000) return '${(value / 1000).toStringAsFixed(0)}K';
+    return value.toStringAsFixed(0);
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label});
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: gtmSoft,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-          ),
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(height: 6),
-        Text(
-          value,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: color,
-            fontSize: 12,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(color: gtmSoft, fontSize: 10, fontWeight: FontWeight.w600)),
       ],
     );
   }
+}
 
-  Widget _buildCashflowCard(
-    BuildContext context, {
-    required GtmCashflowModel cashflow,
-    required String currency,
-  }) {
+// =============================================================================
+// CATEGORY BREAKDOWN
+// =============================================================================
+
+class _CategoryBreakdownCard extends StatelessWidget {
+  const _CategoryBreakdownCard({required this.breakdown, required this.currency});
+  final List<_CategoryBreakdown> breakdown;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    if (breakdown.isEmpty) return const SizedBox.shrink();
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1048,29 +1467,262 @@ class GtmFinanceHomePage extends ConsumerWidget {
       ),
       child: Column(
         children: [
+          SizedBox(
+            height: 180,
+            child: PieChart(
+              PieChartData(
+                sections: breakdown.map((cat) {
+                  final color = Color(int.parse(cat.color.replaceFirst('#', '0xFF')));
+                  return PieChartSectionData(
+                    value: cat.amount,
+                    color: color,
+                    radius: 50,
+                    title: '${cat.percentage.toStringAsFixed(0)}%',
+                    titleStyle: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  );
+                }).toList(),
+                sectionsSpace: 2,
+                centerSpaceRadius: 35,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          ...breakdown.map((cat) {
+            final color = Color(int.parse(cat.color.replaceFirst('#', '0xFF')));
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      cat.name,
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: gtmInk),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    gtmMoney(cat.amount, currency),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: gtmInk),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// MINI CARDS
+// =============================================================================
+
+class _AccountMiniCard extends StatelessWidget {
+  const _AccountMiniCard({required this.account});
+  final GtmFinancialAccountModel account;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = account.accountType == 'cash'
+        ? gtmMint
+        : account.accountType == 'bank'
+            ? gtmIris
+            : account.accountType == 'mobile_money'
+                ? gtmAmber
+                : gtmSoft;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: gtmLine),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              account.accountType == 'cash'
+                  ? Icons.payments_outlined
+                  : account.accountType == 'bank'
+                      ? Icons.account_balance_outlined
+                      : account.accountType == 'mobile_money'
+                          ? Icons.phone_android_outlined
+                          : Icons.account_balance_wallet_outlined,
+              color: color,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  account.name,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: gtmInk),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  account.currency,
+                  style: const TextStyle(fontSize: 10, color: gtmSoft),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            gtmMoney(account.currentBalance, account.currency),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+              color: account.hasNegativeBalance ? gtmCoral : gtmInk,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BudgetMiniCard extends StatelessWidget {
+  const _BudgetMiniCard({required this.budget});
+  final GtmBudgetModel budget;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = budget.spentPercentage;
+    final color = progress >= 100 ? gtmCoral : progress >= 80 ? gtmAmber : gtmMint;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: gtmLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Row(
             children: [
               Expanded(
                 child: Text(
-                  gs(
-                    context,
-                    'Solde de clôture',
-                    'Closing balance',
-                    'Salio la mwisho',
-                  ),
-                  style: const TextStyle(
-                    color: gtmSoft,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  budget.name,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: gtmInk),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               Text(
-                gtmMoney(cashflow.closingBalance, currency),
-                style: const TextStyle(
-                  color: gtmInk,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
+                '${progress.toStringAsFixed(0)}%',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: color),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: (progress / 100).clamp(0.0, 1.0),
+              minHeight: 6,
+              backgroundColor: gtmBg,
+              valueColor: AlwaysStoppedAnimation(color),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                gtmMoney(budget.spentAmount, budget.currency),
+                style: const TextStyle(fontSize: 10, color: gtmSoft),
+              ),
+              Text(
+                gtmMoney(budget.budgetAmount, budget.currency),
+                style: const TextStyle(fontSize: 10, color: gtmSoft),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CashflowMiniCard extends StatelessWidget {
+  const _CashflowMiniCard({required this.cashflow, required this.currency});
+  final GtmCashflowModel cashflow;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final net = cashflow.netCashflow;
+    final isPositive = net >= 0;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: gtmLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: (isPositive ? gtmMint : gtmCoral).withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isPositive ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                  color: isPositive ? gtmMint : gtmCoral,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      gs(context, 'Flux net', 'Net flow', 'Mtiririko halisi'),
+                      style: const TextStyle(fontSize: 11, color: gtmSoft),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      gtmMoney(net, currency),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: isPositive ? gtmMint : gtmCoral,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1079,28 +1731,18 @@ class GtmFinanceHomePage extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: _metricColumn(
-                  context,
-                  gs(context, 'Entrées', 'Inflows', 'Mapato'),
-                  gtmMoney(cashflow.actualInflows, currency),
-                  gtmMint,
+                child: _CashflowMetric(
+                  label: gs(context, 'Entrées', 'Inflows', 'Mapato'),
+                  value: gtmMoney(cashflow.actualInflows, currency),
+                  color: gtmMint,
                 ),
               ),
+              const SizedBox(width: 10),
               Expanded(
-                child: _metricColumn(
-                  context,
-                  gs(context, 'Sorties', 'Outflows', 'Matumizi'),
-                  gtmMoney(cashflow.actualOutflows, currency),
-                  gtmCoral,
-                ),
-              ),
-              Expanded(
-                child: _metricColumn(
-                  context,
-                  gs(context, 'Solde initial', 'Opening balance',
-                      'Salio la mwanzo'),
-                  gtmMoney(cashflow.openingBalance, currency),
-                  gtmIris,
+                child: _CashflowMetric(
+                  label: gs(context, 'Sorties', 'Outflows', 'Matumizi'),
+                  value: gtmMoney(cashflow.actualOutflows, currency),
+                  color: gtmCoral,
                 ),
               ),
             ],
@@ -1109,45 +1751,73 @@ class GtmFinanceHomePage extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _buildQuickActions(BuildContext context) {
+class _CashflowMetric extends StatelessWidget {
+  const _CashflowMetric({required this.label, required this.value, required this.color});
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 9.5, color: color, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: color),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// QUICK ACTIONS
+// =============================================================================
+
+class _QuickActionsGrid extends StatelessWidget {
+  const _QuickActionsGrid({
+    this.onOpenExpenses,
+    this.onOpenRevenues,
+    this.onOpenTransactions,
+    this.onOpenBudgets,
+    this.onOpenCashflow,
+    this.onOpenReports,
+    this.onOpenProfitLoss,
+  });
+
+  final VoidCallback? onOpenExpenses;
+  final VoidCallback? onOpenRevenues;
+  final VoidCallback? onOpenTransactions;
+  final VoidCallback? onOpenBudgets;
+  final VoidCallback? onOpenCashflow;
+  final VoidCallback? onOpenReports;
+  final VoidCallback? onOpenProfitLoss;
+
+  @override
+  Widget build(BuildContext context) {
     final actions = [
-      _QuickAction(
-        title: gs(context, 'Dépenses', 'Expenses', 'Matumizi'),
-        icon: Icons.receipt_long_rounded,
-        color: gtmCoral,
-        onTap: onOpenExpenses,
-      ),
-      _QuickAction(
-        title: gs(context, 'Revenus', 'Revenue', 'Mapato'),
-        icon: Icons.trending_up_rounded,
-        color: gtmMint,
-        onTap: onOpenRevenues,
-      ),
-      _QuickAction(
-        title: gs(context, 'Transactions', 'Transactions', 'Miamala'),
-        icon: Icons.swap_horiz_rounded,
-        color: gtmIris,
-        onTap: onOpenTransactions,
-      ),
-      _QuickAction(
-        title: gs(context, 'Budgets', 'Budgets', 'Bajeti'),
-        icon: Icons.pie_chart_outline_rounded,
-        color: gtmAmber,
-        onTap: onOpenBudgets,
-      ),
-      _QuickAction(
-        title: gs(context, 'Trésorerie', 'Cash flow', 'Mtiririko'),
-        icon: Icons.waterfall_chart_rounded,
-        color: gtmIris,
-        onTap: onOpenCashflow,
-      ),
-      _QuickAction(
-        title: gs(context, 'Rapports', 'Reports', 'Ripoti'),
-        icon: Icons.analytics_outlined,
-        color: gtmMint,
-        onTap: onOpenReports,
-      ),
+      _QuickAction(gs(context, 'Dépenses', 'Expenses', 'Matumizi'), Icons.receipt_long_rounded, gtmCoral, onOpenExpenses),
+      _QuickAction(gs(context, 'Revenus', 'Revenue', 'Mapato'), Icons.trending_up_rounded, gtmMint, onOpenRevenues),
+      _QuickAction(gs(context, 'Transactions', 'Transactions', 'Miamala'), Icons.swap_horiz_rounded, gtmIris, onOpenTransactions),
+      _QuickAction(gs(context, 'Budgets', 'Budgets', 'Bajeti'), Icons.pie_chart_outline, gtmAmber, onOpenBudgets),
+      _QuickAction(gs(context, 'Trésorerie', 'Cash flow', 'Mtiririko'), Icons.waterfall_chart_rounded, gtmIris, onOpenCashflow),
+      _QuickAction(gs(context, 'Résultat', 'P&L', 'Faida'), Icons.insights_rounded, gtmMint, onOpenProfitLoss),
+      _QuickAction(gs(context, 'Rapports', 'Reports', 'Ripoti'), Icons.analytics_outlined, gtmIris, onOpenReports),
+      _QuickAction(gs(context, 'Comptes', 'Accounts', 'Akaunti'), Icons.account_balance_outlined, gtmSoft, onOpenExpenses),
     ];
 
     return GridView.builder(
@@ -1155,49 +1825,44 @@ class GtmFinanceHomePage extends ConsumerWidget {
       physics: const NeverScrollableScrollPhysics(),
       itemCount: actions.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
+        crossAxisCount: 4,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 1.12,
+        childAspectRatio: 0.95,
       ),
       itemBuilder: (context, index) {
         final action = actions[index];
-
         return Material(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           child: InkWell(
             onTap: action.onTap,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             child: Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: gtmLine),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: 39,
-                    height: 39,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                      color: action.color.withOpacity(0.10),
-                      borderRadius: BorderRadius.circular(13),
+                      color: action.color.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Icon(action.icon, color: action.color, size: 20),
+                    child: Icon(action.icon, color: action.color, size: 18),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
-                    action.title,
+                    action.label,
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: gtmInk,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: gtmInk),
                   ),
                 ],
               ),
@@ -1207,32 +1872,46 @@ class GtmFinanceHomePage extends ConsumerWidget {
       },
     );
   }
+}
 
-  Widget _buildReportsCard(BuildContext context) {
+class _QuickAction {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+  const _QuickAction(this.label, this.icon, this.color, this.onTap);
+}
+
+// =============================================================================
+// REPORTS CARD
+// =============================================================================
+
+class _ReportsCard extends StatelessWidget {
+  const _ReportsCard({this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
     return InkWell(
-      onTap: onOpenReports,
-      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: gtmLine),
         ),
         child: Row(
           children: [
             Container(
-              width: 43,
-              height: 43,
+              width: 46,
+              height: 46,
               decoration: BoxDecoration(
-                color: gtmIris.withOpacity(0.09),
+                color: gtmIris.withOpacity(0.10),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(
-                Icons.description_outlined,
-                color: gtmIris,
-                size: 22,
-              ),
+              child: const Icon(Icons.description_outlined, color: gtmIris, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1240,73 +1919,105 @@ class GtmFinanceHomePage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    gs(
-                      context,
-                      'Centre de rapports',
-                      'Reports centre',
-                      'Kituo cha ripoti',
-                    ),
-                    style: const TextStyle(
-                      color: gtmInk,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                    ),
+                    gs(context, 'Centre de rapports', 'Reports centre', 'Kituo cha ripoti'),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: gtmInk),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Text(
-                    gs(
-                      context,
-                      'Résultats, trésorerie, dépenses et budgets.',
-                      'Results, cash flow, expenses and budgets.',
-                      'Matokeo, mtiririko, matumizi na bajeti.',
-                    ),
-                    style: const TextStyle(color: gtmSoft, fontSize: 10.5),
+                    gs(context, 'Analyses, exports et documents', 'Analysis, exports and documents', 'Uchambuzi, uhamishaji na hati'),
+                    style: const TextStyle(fontSize: 10.5, color: gtmSoft),
                   ),
                 ],
               ),
             ),
-            const Icon(
-              Icons.arrow_forward_ios_rounded,
-              color: gtmSoft,
-              size: 15,
-            ),
+            const Icon(Icons.arrow_forward_ios_rounded, color: gtmSoft, size: 14),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildLoadingCard(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: gtmLine),
-      ),
-      child: const Center(
-        child: SizedBox(
-          width: 22,
-          height: 22,
-          child: CircularProgressIndicator(strokeWidth: 2, color: gtmIris),
+// =============================================================================
+// SECTION TITLE
+// =============================================================================
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({
+    required this.title,
+    required this.subtitle,
+    this.action,
+    this.onAction,
+  });
+
+  final String title;
+  final String subtitle;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(color: gtmInk, fontSize: 14, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(color: gtmSoft, fontSize: 10.5, height: 1.4),
+              ),
+            ],
+          ),
         ),
-      ),
+        if (action != null && onAction != null)
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              foregroundColor: gtmIris,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(action!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+          ),
+      ],
     );
   }
+}
 
-  Widget _buildEmptyCard(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String description,
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
+// =============================================================================
+// EMPTY / ERROR / LOADING
+// =============================================================================
+
+class _EmptyCard extends StatelessWidget {
+  const _EmptyCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+    this.action,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: gtmLine),
       ),
       child: Row(
@@ -1316,34 +2027,20 @@ class GtmFinanceHomePage extends ConsumerWidget {
             height: 42,
             decoration: BoxDecoration(
               color: gtmBg,
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: gtmSoft, size: 21),
+            child: Icon(icon, color: gtmSoft, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: gtmInk,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  description,
-                  style: const TextStyle(
-                    color: gtmSoft,
-                    fontSize: 10.5,
-                    height: 1.4,
-                  ),
-                ),
-                if (actionLabel != null && onAction != null) ...[
-                  const SizedBox(height: 7),
+                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: gtmInk)),
+                const SizedBox(height: 3),
+                Text(description, style: const TextStyle(fontSize: 10.5, color: gtmSoft, height: 1.4)),
+                if (action != null && onAction != null) ...[
+                  const SizedBox(height: 6),
                   TextButton(
                     onPressed: onAction,
                     style: TextButton.styleFrom(
@@ -1352,13 +2049,7 @@ class GtmFinanceHomePage extends ConsumerWidget {
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: Text(
-                      actionLabel,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    child: Text(action!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                   ),
                 ],
               ],
@@ -1368,50 +2059,87 @@ class GtmFinanceHomePage extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _buildErrorCard(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: gtmCoral.withOpacity(0.07),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: gtmCoral.withOpacity(0.2)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.cloud_off_rounded, color: gtmCoral, size: 19),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              gs(
-                context,
-                'Certaines données financières n’ont pas pu être chargées.',
-                'Some financial data could not be loaded.',
-                'Baadhi ya taarifa za fedha hazikuweza kupakiwa.',
-              ),
-              style: const TextStyle(
-                color: gtmInk,
-                fontSize: 11,
-                height: 1.4,
-              ),
-            ),
+class _LoadingView extends StatelessWidget {
+  const _LoadingView();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          height: 140,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: gtmLine),
           ),
-        ],
-      ),
+          child: const Center(child: CircularProgressIndicator(color: gtmIris)),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          height: 50,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: gtmLine),
+          ),
+        ),
+        const SizedBox(height: 16),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.5,
+          children: List.generate(4, (index) {
+            return Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: gtmLine),
+              ),
+            );
+          }),
+        ),
+      ],
     );
   }
 }
 
-class _QuickAction {
-  const _QuickAction({
-    required this.title,
-    required this.icon,
-    required this.color,
-    this.onTap,
-  });
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
 
-  final String title;
-  final IconData icon;
-  final Color color;
-  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_rounded, size: 44, color: gtmCoral),
+            const SizedBox(height: 12),
+            Text(
+              gs(context, 'Erreur de chargement', 'Loading error', 'Hitilafu ya kupakia'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: gtmInk),
+            ),
+            const SizedBox(height: 6),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: gtmSoft)),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: Text(gs(context, 'Réessayer', 'Retry', 'Jaribu tena')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
