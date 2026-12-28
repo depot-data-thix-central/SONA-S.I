@@ -1,20 +1,6 @@
 // ============================================================================
 // SONA TEST LAB — Noyau partagé · Édition Ultra Avancée
 // Fichier : test_lab_core.dart  (remplacement direct)
-//
-// Contient :
-//  • La palette SONA (navy, or, mint, violet, amber, coral…) centralisée.
-//  • Les référentiels : catégories, types de test, statuts, critères d’évaluation,
-//    catégories sensibles (sécurité renforcée), devises africaines, canaux à
-//    distance, langues, genres, visibilités.
-//  • Les icônes par catégorie et par type, utilisables partout.
-//  • Le modèle TlCampaign avec getters typés (dates, lieu, audience, A/B,
-//    récompense, deadline…) et helpers d’affichage.
-//  • Les widgets communs tlCard et tlTitle.
-//
-// API strictement rétrocompatible : tout le code existant (tlCategories,
-// tlTypes, tlStatuses, tlSensitive, tlCriteria, TlCampaign, tlCard, tlTitle)
-// fonctionne à l’identique.
 // ============================================================================
 
 import 'package:flutter/material.dart';
@@ -24,7 +10,6 @@ import 'package:flutter/material.dart';
 // ============================================================================
 
 abstract final class TlUi {
-  // Couleurs de base (historiques, conservées pour compatibilité)
   static const bg = Color(0xFFFBFAFF);
   static const ink = Color(0xFF221B35);
   static const soft = Color(0xFF766F8A);
@@ -33,7 +18,6 @@ abstract final class TlUi {
   static const coral = Color(0xFFFF6B6B);
   static const mint = Color(0xFF0FAF8F);
 
-  // Palette étendue — SONA TEST LAB
   static const navy = Color(0xFF173B69);
   static const navyDeep = Color(0xFF15365F);
   static const steel = Color(0xFF315E8C);
@@ -77,14 +61,31 @@ const Map<String, String> tlTypes = <String, String>{
   'concept_price': 'Concept et prix',
 };
 
+/// Statuts officiels — **paused** et **closed** ajoutés pour la gestion
+/// propriétaire (pause, réactivation, clôture).
 const Map<String, String> tlStatuses = <String, String>{
   'draft': 'Brouillon',
   'pending_review': 'En modération',
   'rejected': 'Refusée',
   'recruiting': 'Recrutement ouvert',
   'testing': 'Test en cours',
+  'paused': 'En pause',
   'completed': 'Terminée',
+  'closed': 'Clôturée',
   'suspended': 'Suspendue',
+};
+
+/// Descriptions courtes pour la légende / tooltips.
+const Map<String, String> tlStatusDescriptions = {
+  'draft': 'Brouillon : visible uniquement par vous.',
+  'pending_review': 'En attente de validation par l’équipe SONA.',
+  'rejected': 'Non conforme aux règles SONA.',
+  'recruiting': 'Recrute des testeurs : participez maintenant.',
+  'testing': 'Test en cours : les participants donnent leurs retours.',
+  'paused': 'Mise en pause par le propriétaire : reprise possible.',
+  'completed': 'Test terminé : résultats disponibles.',
+  'closed': 'Campagne clôturée.',
+  'suspended': 'Suspendue par la modération SONA.',
 };
 
 const Map<String, String> tlCriteria = {
@@ -94,11 +95,7 @@ const Map<String, String> tlCriteria = {
   'buy_intent': 'Intention d’achat',
 };
 
-/// Catégories dont les informations de sécurité sont obligatoires
-/// (produits ingérés, appliqués ou agricoles).
 const Set<String> tlSensitive = {'food', 'drink', 'cosmetic', 'agri'};
-
-// ── Enrichissements : devises, canaux, langues, genres, visibilités ────────
 
 const Map<String, String> tlCurrencies = {
   'USD': 'Dollar US (\$)',
@@ -122,14 +119,8 @@ const Map<String, String> tlChannels = {
 };
 
 const List<String> tlLanguages = [
-  'Français',
-  'Anglais',
-  'Swahili',
-  'Lingala',
-  'Arabe',
-  'Portugais',
-  'Haoussa',
-  'Amharique',
+  'Français', 'Anglais', 'Swahili', 'Lingala',
+  'Arabe', 'Portugais', 'Haoussa', 'Amharique',
 ];
 
 const Map<String, String> tlGenders = {
@@ -151,8 +142,6 @@ const Map<String, String> tlRewardTypes = {
   'product': 'Produit offert',
   'other': 'Autre',
 };
-
-// ── Icônes officielles par catégorie et par type ───────────────────────────
 
 const Map<String, IconData> tlCategoryIcons = {
   'food': Icons.restaurant_outlined,
@@ -183,7 +172,9 @@ const Map<String, IconData> tlStatusIcons = {
   'rejected': Icons.block_rounded,
   'recruiting': Icons.person_search_rounded,
   'testing': Icons.science_outlined,
+  'paused': Icons.pause_circle_outline_rounded,
   'completed': Icons.verified_rounded,
+  'closed': Icons.lock_outline_rounded,
   'suspended': Icons.gpp_bad_outlined,
 };
 
@@ -193,7 +184,9 @@ const Map<String, Color> tlStatusColors = {
   'rejected': Color(0xFFFF6B6B),
   'recruiting': Color(0xFF0E8A7B),
   'testing': Color(0xFF2E6FB7),
+  'paused': Color(0xFFB97F1F),
   'completed': Color(0xFF173B69),
+  'closed': Color(0xFF766F8A),
   'suspended': Color(0xFFFF6B6B),
 };
 
@@ -201,46 +194,28 @@ const Map<String, Color> tlStatusColors = {
 // MODÈLE CAMPAGNE — TlCampaign
 // ============================================================================
 
-/// Représente une campagne TEST LAB.
-///
-/// Le constructeur accepte une Map brute provenant du backend (Supabase).
-/// Toutes les propriétés sont typées et sécurisées (valeurs par défaut
-/// vides). L’API historique reste inchangée pour compatibilité descendante.
 class TlCampaign {
   TlCampaign(this.m);
-
-  /// Données brutes de la campagne.
   final Map<String, dynamic> m;
-
-  // ── Identifiants ──
 
   String get id => m['id'] as String? ?? '';
   String get ownerId => m['owner_id'] as String? ?? '';
-
-  // ── Identité ──
-
   String get name => m['name'] as String? ?? '';
   String get status => m['status'] as String? ?? 'draft';
   String get category => m['category'] as String? ?? 'other';
   int get seats => (m['seats'] as num?)?.toInt() ?? 0;
 
-  /// Texte brut d’un champ quelconque — API historique.
   String text(String key) => m[key]?.toString() ?? '';
-
-  // ── Dates ──
 
   DateTime? get startsOn => DateTime.tryParse(text('starts_on'));
   DateTime? get endsOn => DateTime.tryParse(text('ends_on'));
 
-  /// Durée du test en jours (null si dates manquantes).
   int? get durationInDays {
-    final s = startsOn;
-    final e = endsOn;
+    final s = startsOn, e = endsOn;
     if (s == null || e == null) return null;
     return e.difference(s).inDays;
   }
 
-  /// Délai avant la fin du test, en jours (négatif si terminé).
   int? get daysUntilEnd {
     final e = endsOn;
     if (e == null) return null;
@@ -250,9 +225,11 @@ class TlCampaign {
         .inDays;
   }
 
-  /// Badge de délai (« J-x », « Dernier jour », « Terminé ») avec couleur.
+  /// Badge de délai. Inclus **paused** pour la gestion propriétaire.
   ({String label, Color color})? get deadline {
-    if (status != 'recruiting' && status != 'testing') return null;
+    if (!const {'recruiting', 'testing', 'paused'}.contains(status)) {
+      return null;
+    }
     final d = daysUntilEnd;
     if (d == null) return null;
     if (d < 0) return (label: 'Terminé', color: TlUi.coral);
@@ -261,17 +238,11 @@ class TlCampaign {
     return (label: 'J-$d', color: TlUi.goldDeep);
   }
 
-  // ── Lieu ──
-
   String get country => text('country');
   String get city => text('city');
   String get venue => text('venue');
-
-  /// Lieu d’affichage concaténé : « ville, pays ».
   String get displayLocation =>
       [city, country].where((e) => e.isNotEmpty).join(', ');
-
-  // ── Audience ──
 
   int? get ageMin => int.tryParse(text('age_min'));
   int? get ageMax => int.tryParse(text('age_max'));
@@ -289,8 +260,6 @@ class TlCampaign {
     return t.isEmpty ? const [] : t.split(',').map((e) => e.trim()).toList();
   }
 
-  // ── Test & organisation ──
-
   String get testType => text('test_type');
   String get testTypeLabel => tlTypes[testType] ?? testType;
   IconData get testTypeIcon =>
@@ -299,8 +268,6 @@ class TlCampaign {
   IconData get categoryIcon =>
       tlCategoryIcons[category] ?? Icons.category_outlined;
   bool get isSensitive => tlSensitive.contains(category);
-
-  // ── Récompense ──
 
   String get reward => text('reward');
   String get rewardType => text('reward_type');
@@ -318,42 +285,35 @@ class TlCampaign {
     return reward;
   }
 
-  // ── A/B ──
-
   String get variantA => text('variant_a');
   String get variantB => text('variant_b');
   String get variantADesc => text('variant_a_desc');
   String get variantBDesc => text('variant_b_desc');
   int? get variantSplit => int.tryParse(text('variant_split'));
-
-  /// Vrai si un test A/B est configuré (deux versions non vides).
   bool get isAb => variantA.isNotEmpty && variantB.isNotEmpty;
-
-  // ── Sécurité ──
 
   String get safetyInfo => text('safety_info');
   String get moderationNote => text('moderation_note');
 
-  // ── Helpers d’état ──
+  /// **Éditable** tant que la campagne n'est pas finalisée (clôturée,
+  /// terminée ou suspendue). Le propriétaire peut modifier même pendant
+  /// `recruiting`, `testing` ou `paused`.
+  bool get isEditable => const {
+        'draft', 'pending_review', 'rejected',
+        'recruiting', 'testing', 'paused',
+      }.contains(status);
 
-  bool get isEditable =>
-      const {'draft', 'pending_review', 'rejected'}.contains(status);
-
-  bool get isOpen =>
-      status == 'recruiting' || status == 'testing';
-
+  bool get isOpen => status == 'recruiting' || status == 'testing';
+  bool get isPaused => status == 'paused';
   bool get isFinalized =>
-      status == 'completed' || status == 'suspended';
-
-  // ── Formatage ──
+      const {'completed', 'suspended', 'closed'}.contains(status);
 
   String formatDate(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/'
       '${d.month.toString().padLeft(2, '0')}/${d.year}';
 
   String? get displayCalendar {
-    final s = startsOn;
-    final e = endsOn;
+    final s = startsOn, e = endsOn;
     if (s == null && e == null) return null;
     final sText = s != null ? formatDate(s) : '…';
     final eText = e != null ? formatDate(e) : '…';
@@ -361,13 +321,11 @@ class TlCampaign {
     return '$sText → $eText${d != null ? ' ($d jours)' : ''}';
   }
 
-  // ── Conversion Map (utile pour ré-injection côté repo) ──
-
   Map<String, dynamic> toMap() => Map<String, dynamic>.from(m);
 }
 
 // ============================================================================
-// WIDGETS COMMUNS — API historique inchangée
+// WIDGETS COMMUNS
 // ============================================================================
 
 Widget tlCard(Widget child) => Container(
@@ -379,33 +337,21 @@ Widget tlCard(Widget child) => Container(
           side: const BorderSide(color: TlUi.line),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: child,
-        ),
+        child: Padding(padding: const EdgeInsets.all(14), child: child),
       ),
     );
 
 Widget tlTitle(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(2, 10, 0, 8),
-      child: Text(
-        t,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: TlUi.ink,
-        ),
-      ),
+      child: Text(t,
+          style: const TextStyle(
+              fontSize: 15, fontWeight: FontWeight.w700, color: TlUi.ink)),
     );
 
-// ── Helpers d’affichage supplémentaires (non intrusifs) ─────────────────────
-
-/// Carte de statut avec icône et couleur officielles.
 Widget tlStatusChip(String status, {bool compact = false}) {
   final label = tlStatuses[status] ?? status;
   final icon = tlStatusIcons[status] ?? Icons.help_outline_rounded;
   final color = tlStatusColors[status] ?? TlUi.soft;
-
   if (compact) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -414,39 +360,27 @@ Widget tlStatusChip(String status, {bool compact = false}) {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: color.withOpacity(0.35)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 11, color: color),
-          const SizedBox(width: 4),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w800,
-                  color: color)),
-        ],
-      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 11, color: color),
+        const SizedBox(width: 4),
+        Text(label,
+            style: TextStyle(
+                fontSize: 9.5, fontWeight: FontWeight.w800, color: color)),
+      ]),
     );
   }
-
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
       color: color.withOpacity(0.1),
       borderRadius: BorderRadius.circular(20),
     ),
-    child: Text(
-      label,
-      style: TextStyle(
-        color: color,
-        fontSize: 10,
-        fontWeight: FontWeight.w800,
-      ),
-    ),
+    child: Text(label,
+        style: TextStyle(
+            color: color, fontSize: 10, fontWeight: FontWeight.w800)),
   );
 }
 
-/// Pastille de catégorie avec icône officielle.
 Widget tlCategoryChip(String category) {
   final label = tlCategories[category] ?? category;
   final icon = tlCategoryIcons[category] ?? Icons.category_outlined;
@@ -457,17 +391,12 @@ Widget tlCategoryChip(String category) {
       borderRadius: BorderRadius.circular(10),
       border: Border.all(color: TlUi.line),
     ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: TlUi.steel),
-        const SizedBox(width: 5),
-        Text(label,
-            style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: TlUi.ink)),
-      ],
-    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 13, color: TlUi.steel),
+      const SizedBox(width: 5),
+      Text(label,
+          style: const TextStyle(
+              fontSize: 10, fontWeight: FontWeight.w700, color: TlUi.ink)),
+    ]),
   );
 }
