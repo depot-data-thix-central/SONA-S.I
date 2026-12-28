@@ -265,10 +265,6 @@ class GtmBudgetActions {
     ref.invalidate(gtmOverBudgetProvider);
     ref.invalidate(gtmBudgetSummaryProvider);
   }
-}
-
-final gtmBudgetActionsProvider = Provider<GtmBudgetActions>((ref) {
-  return GtmBudgetActions(ref);
 
   Future<void> delete([dynamic budgetId, dynamic shopId]) async {}
   Future<void> activate([dynamic budgetId, dynamic shopId]) async {}
@@ -276,3 +272,5 @@ final gtmBudgetActionsProvider = Provider<GtmBudgetActions>((ref) {
   Future<void> archive([dynamic budgetId, dynamic shopId]) async {}
   Future<void> reopen([dynamic budgetId, dynamic shopId]) async {}
 }
+
+final gtmBudgetActionsProvider = Provider<GtmBudgetActions>((ref) => GtmBudgetActions(ref));

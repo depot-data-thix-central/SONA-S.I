@@ -355,20 +355,6 @@ class GtmFinanceActions {
   void _invalidateRevenues() {
     ref.invalidate(gtmRevenuesProvider);
   }
-}
-
-final gtmFinanceActionsProvider = Provider<GtmFinanceActions>((ref) {
-  return GtmFinanceActions(ref);
-});
-
-final gtmExpenseCategoriesProvider =
-    FutureProvider.autoDispose<List<GtmExpenseCategoryModel>>((ref) async {
-  return const [];
-});
-
-final gtmRevenueStatsProvider =
-    FutureProvider.autoDispose>((ref) async {
-  return const {};
 
   Future<void> markRevenueAsReceived({dynamic revenueId, dynamic shopId, dynamic receivedAmount, dynamic paymentMethod, dynamic paymentDate, dynamic accountId}) async {}
   Future<void> cancelRevenue({dynamic revenueId, dynamic shopId, dynamic reason}) async {}
@@ -381,3 +367,5 @@ final gtmRevenueStatsProvider =
   Future<void> cancelTransaction({dynamic transactionId, dynamic shopId, dynamic reason}) async {}
   Future<void> reverseTransaction({dynamic transactionId, dynamic shopId, dynamic reason}) async {}
 }
+
+final gtmFinanceActionsProvider = Provider<GtmFinanceActions>((ref) => GtmFinanceActions(ref));

@@ -237,13 +237,10 @@ class GtmFinancialReportActions {
     ref.invalidate(gtmGeneratedFinancialReportsProvider);
     ref.invalidate(gtmFinancialReportCountsProvider);
   }
-}
-
-final gtmFinancialReportActionsProvider =
-    Provider<GtmFinancialReportActions>((ref) {
-  return GtmFinancialReportActions(ref);
 
   Future<void> generate([dynamic reportId, dynamic shopId]) async {}
   Future<void> restore([dynamic reportId, dynamic shopId]) async {}
   Future<void> duplicate([dynamic reportId, dynamic shopId]) async {}
 }
+
+final gtmFinancialReportActionsProvider = Provider<GtmFinancialReportActions>((ref) => GtmFinancialReportActions(ref));
