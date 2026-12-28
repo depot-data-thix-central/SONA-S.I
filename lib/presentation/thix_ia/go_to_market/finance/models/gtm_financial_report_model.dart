@@ -65,12 +65,14 @@ class GtmFinancialReportModel {
   final DateTime? updatedAt;
 
   final String? description;
+  final String? createdBy;
   final List<String> categoryIds;
   final List<String> accountIds;
   final List<String> departmentIds;
 
   const GtmFinancialReportModel({
     this.description,
+    this.createdBy,
     this.categoryIds = const [],
     this.accountIds = const [],
     this.departmentIds = const [],

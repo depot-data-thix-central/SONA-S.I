@@ -448,6 +448,7 @@ extension _PeriodFilterX on _PeriodFilter {
 // =============================================================================
 
 class _PeriodSelector extends StatelessWidget {
+  BuildContext get context => throw UnimplementedError();
   const _PeriodSelector({required this.selected, required this.onChanged});
   final _PeriodFilter selected;
   final ValueChanged<_PeriodFilter> onChanged;

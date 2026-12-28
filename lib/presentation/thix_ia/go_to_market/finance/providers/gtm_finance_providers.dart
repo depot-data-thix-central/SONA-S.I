@@ -369,3 +369,13 @@ class GtmFinanceActions {
 }
 
 final gtmFinanceActionsProvider = Provider<GtmFinanceActions>((ref) => GtmFinanceActions(ref));
+
+final gtmExpenseCategoriesProvider =
+    FutureProvider.autoDispose<List<dynamic>>((ref) async {
+  return const [];
+});
+
+final gtmRevenueStatsProvider =
+    FutureProvider.autoDispose>((ref) async {
+  return const {};
+});

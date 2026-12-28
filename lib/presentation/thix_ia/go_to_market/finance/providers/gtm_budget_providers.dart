@@ -243,7 +243,7 @@ class GtmBudgetActions {
     return updated;
   }
 
-  Future<void> deleteDraft(String budgetId) async {
+  Future<void> deleteDraft([dynamic budgetId, dynamic shopId]) async {
     final shop = await ref.read(gtmShopProvider.future);
 
     if (shop == null || shop['id'] == null) {
@@ -266,11 +266,11 @@ class GtmBudgetActions {
     ref.invalidate(gtmBudgetSummaryProvider);
   }
 
-  Future<void> delete([dynamic budgetId, dynamic shopId]) async {}
-  Future<void> activate([dynamic budgetId, dynamic shopId]) async {}
-  Future<void> complete([dynamic budgetId, dynamic shopId]) async {}
-  Future<void> archive([dynamic budgetId, dynamic shopId]) async {}
-  Future<void> reopen([dynamic budgetId, dynamic shopId]) async {}
+  Future<void> delete({dynamic budgetId, dynamic shopId}) async {}
+  Future<void> activate({dynamic budgetId, dynamic shopId}) async {}
+  Future<void> complete({dynamic budgetId, dynamic shopId}) async {}
+  Future<void> archive({dynamic budgetId, dynamic shopId}) async {}
+  Future<void> reopen({dynamic budgetId, dynamic shopId}) async {}
 }
 
 final gtmBudgetActionsProvider = Provider<GtmBudgetActions>((ref) => GtmBudgetActions(ref));

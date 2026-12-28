@@ -628,7 +628,7 @@ class _GtmExpensesPageState extends ConsumerState<GtmExpensesPage>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           children: [
-            _buildStatsCard(statsAsync, currency),
+            _buildStatsCard(statsAsync.whenData((v) => v ?? const <String, dynamic>{}), currency),
             const SizedBox(height: 14),
             _buildSearchAndFilters(),
             const SizedBox(height: 14),

@@ -216,7 +216,7 @@ class GtmFinancialReportActions {
     return archived;
   }
 
-  Future<void> deleteDraft(String reportId) async {
+  Future<void> deleteDraft([dynamic reportId, dynamic shopId]) async {
     final shop = await ref.read(gtmShopProvider.future);
 
     if (shop == null || shop['id'] == null) {
@@ -238,9 +238,9 @@ class GtmFinancialReportActions {
     ref.invalidate(gtmFinancialReportCountsProvider);
   }
 
-  Future<void> generate([dynamic reportId, dynamic shopId]) async {}
-  Future<void> restore([dynamic reportId, dynamic shopId]) async {}
-  Future<void> duplicate([dynamic reportId, dynamic shopId]) async {}
+  Future<void> generate({dynamic reportId, dynamic shopId}) async {}
+  Future<void> restore({dynamic reportId, dynamic shopId}) async {}
+  Future<void> duplicate({dynamic reportId, dynamic shopId}) async {}
 }
 
 final gtmFinancialReportActionsProvider = Provider<GtmFinancialReportActions>((ref) => GtmFinancialReportActions(ref));
