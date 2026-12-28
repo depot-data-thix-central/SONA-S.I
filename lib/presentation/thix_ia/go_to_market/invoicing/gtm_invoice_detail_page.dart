@@ -1,12 +1,10 @@
-//lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_detail_page.dart
-
+// lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_detail_page.dart
+// SONA S.I — Go to Market · Détail document (PDF pro branché sur les paramètres)
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,6 +12,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../gtm_core.dart';
 import 'gtm_invoice_form_page.dart';
 import 'gtm_invoice_models.dart';
+import 'gtm_invoice_pdf.dart';
+import 'gtm_invoice_pdf_preview_page.dart';
 import 'gtm_invoice_providers.dart';
 
 class GtmInvoiceDetailPage extends ConsumerStatefulWidget {
@@ -87,6 +87,20 @@ class _GtmInvoiceDetailPageState
         GtmDocumentType.receipt => 'Reçu',
       };
 
+  /// ✅ Retard par JOUR calendaire (corrige « En retard de 0 jour »).
+  bool _isLate(GtmInvoice inv) {
+    if (inv.dueDate == null ||
+        inv.isFullyPaid ||
+        inv.status == GtmInvoiceStatus.cancelled) {
+      return false;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due =
+        DateTime(inv.dueDate!.year, inv.dueDate!.month, inv.dueDate!.day);
+    return due.isBefore(today);
+  }
+
   void _toast(String msg, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -103,6 +117,9 @@ class _GtmInvoiceDetailPageState
     ref.invalidate(gtmDocumentsProvider(widget.shopId));
     ref.invalidate(gtmInvoicesProvider(widget.shopId));
     ref.invalidate(gtmQuotesProvider(widget.shopId));
+    ref.invalidate(gtmReceiptsProvider(widget.shopId));
+    ref.invalidate(gtmInvoiceStatsProvider(widget.shopId));
+    ref.invalidate(gtmOverdueInvoicesProvider(widget.shopId));
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -273,7 +290,6 @@ class _GtmInvoiceDetailPageState
     await _run(() async {
       final repo = ref.read(gtmInvoiceRepositoryProvider);
       final created = await repo.createDocument(invoice);
-      // Annuler le devis original
       await gtmDb
           .from('gtm_invoices')
           .update({'status': GtmInvoiceStatus.cancelled.name}).eq('id', quote.id);
@@ -293,29 +309,8 @@ class _GtmInvoiceDetailPageState
   }
 
   Future<String> _nextNumber(GtmDocumentType type) async {
-    final prefix = switch (type) {
-      GtmDocumentType.invoice => 'FAC',
-      GtmDocumentType.quote => 'DEV',
-      GtmDocumentType.receipt => 'REC',
-    };
-    final now = DateTime.now();
-    final yymm = '${now.year % 100}${now.month.toString().padLeft(2, '0')}';
-    try {
-      final r = await gtmDb
-          .from('gtm_invoices')
-          .select('number')
-          .eq('shop_id', widget.shopId)
-          .eq('type', type.name)
-          .like('number', '$prefix-$yymm-%')
-          .order('number', ascending: false)
-          .limit(1);
-      if (r.isEmpty) return '$prefix-$yymm-0001';
-      final last = r.first['number'].toString().split('-').last;
-      final seq = int.tryParse(last) ?? 0;
-      return '$prefix-$yymm-${(seq + 1).toString().padLeft(4, '0')}';
-    } catch (_) {
-      return '$prefix-$yymm-${DateTime.now().millisecondsSinceEpoch % 10000}';
-    }
+    final repo = ref.read(gtmInvoiceRepositoryProvider);
+    return repo.nextNumber(widget.shopId, type);
   }
 
   Future<void> _deleteDraft(GtmInvoice inv) async {
@@ -341,7 +336,8 @@ class _GtmInvoiceDetailPageState
     if (ok != true || !mounted) return;
 
     await _run(() async {
-      await gtmDb.from('gtm_invoices').delete().eq('id', inv.id);
+      final repo = ref.read(gtmInvoiceRepositoryProvider);
+      await repo.deleteDraft(invoiceId: inv.id, shopId: widget.shopId);
       if (mounted) {
         Navigator.of(context).pop();
         _toast('Brouillon supprimé');
@@ -437,196 +433,55 @@ class _GtmInvoiceDetailPageState
     } catch (_) {}
   }
 
+  // ═════════════════════════════════════════════════════════════
+  // ✅ PDF PRO · entreprise + logo + fiscalité + paiements
+  // ═════════════════════════════════════════════════════════════
+  Future<GtmInvoicePdfData> _pdfBusiness(GtmInvoice inv) async {
+    final params = (shopId: widget.shopId, invoiceId: inv.id);
+    ref.invalidate(gtmInvoicePdfDataProvider(params));
+    final business = await ref.read(gtmInvoicePdfDataProvider(params).future);
+    if (business.businessName.trim().isEmpty) {
+      _toast(
+        'Infos entreprise non configurées (Paramètres des documents). PDF avec valeurs par défaut.',
+        error: true,
+      );
+    }
+    return business;
+  }
+
   Future<void> _exportPdf(GtmInvoice inv) async {
     await _run(() async {
-      final doc = pw.Document();
-      doc.addPage(pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
-        build: (ctx) => [
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(_typeLabel(inv.type),
-                      style: pw.TextStyle(
-                          fontSize: 28, fontWeight: pw.FontWeight.bold)),
-                  pw.SizedBox(height: 4),
-                  pw.Text(inv.number,
-                      style: const pw.TextStyle(
-                          fontSize: 14, color: PdfColors.grey700)),
-                ],
-              ),
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Text('SONA S.I',
-                      style: pw.TextStyle(
-                          fontSize: 16, fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Go to Market',
-                      style: const pw.TextStyle(
-                          fontSize: 10, color: PdfColors.grey600)),
-                ],
-              ),
-            ],
-          ),
-          pw.SizedBox(height: 28),
-          pw.Row(
-            children: [
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text('CLIENT',
-                        style: pw.TextStyle(
-                            fontSize: 9,
-                            color: PdfColors.grey600,
-                            fontWeight: pw.FontWeight.bold)),
-                    pw.SizedBox(height: 6),
-                    pw.Text(inv.customerName.isEmpty ? '—' : inv.customerName,
-                        style: pw.TextStyle(
-                            fontSize: 13, fontWeight: pw.FontWeight.bold)),
-                    if (inv.customerPhone.isNotEmpty)
-                      pw.Text(inv.customerPhone,
-                          style: const pw.TextStyle(fontSize: 11)),
-                    if (inv.customerEmail.isNotEmpty)
-                      pw.Text(inv.customerEmail,
-                          style: const pw.TextStyle(fontSize: 11)),
-                  ],
-                ),
-              ),
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  _pdfDate('Date', inv.issueDate),
-                  if (inv.dueDate != null) ...[
-                    pw.SizedBox(height: 6),
-                    _pdfDate('Échéance', inv.dueDate),
-                  ],
-                ],
-              ),
-            ],
-          ),
-          pw.SizedBox(height: 28),
-          pw.Table.fromTextArray(
-            headers: ['Description', 'Qté', 'P.U.', 'Total'],
-            headerStyle: pw.TextStyle(
-                fontSize: 10,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.white),
-            headerDecoration:
-                const pw.BoxDecoration(color: PdfColor.fromInt(0xFF5140A8)),
-            cellStyle: const pw.TextStyle(fontSize: 10),
-            cellAlignment: pw.Alignment.centerLeft,
-            cellAlignments: {
-              1: pw.Alignment.center,
-              2: pw.Alignment.centerRight,
-              3: pw.Alignment.centerRight,
-            },
-            data: inv.items
-                .map((it) => [
-                      it.description,
-                      it.quantity.toStringAsFixed(0),
-                      it.unitPrice.toStringAsFixed(2),
-                      it.total.toStringAsFixed(2),
-                    ])
-                .toList(),
-          ),
-          pw.SizedBox(height: 20),
-          pw.Align(
-            alignment: pw.Alignment.centerRight,
-            child: pw.Container(
-              width: 250,
-              child: pw.Column(
-                children: [
-                  _pdfTotal('Sous-total', inv.subtotal, inv.currency),
-                  if (inv.discountAmount > 0)
-                    _pdfTotal('Remise', -inv.discountAmount, inv.currency),
-                  if (inv.taxAmount > 0)
-                    _pdfTotal('Taxes', inv.taxAmount, inv.currency),
-                  pw.Divider(),
-                  _pdfTotal('TOTAL', inv.total, inv.currency, bold: true),
-                  if (inv.amountPaid > 0) ...[
-                    pw.SizedBox(height: 6),
-                    _pdfTotal('Payé', inv.amountPaid, inv.currency,
-                        color: PdfColors.green700),
-                    _pdfTotal('Solde', inv.balanceDue, inv.currency,
-                        color: PdfColors.red700),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          if ((inv.notes ?? '').isNotEmpty) ...[
-            pw.SizedBox(height: 28),
-            pw.Text('NOTES',
-                style: pw.TextStyle(
-                    fontSize: 9,
-                    color: PdfColors.grey600,
-                    fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 6),
-            pw.Text(inv.notes!,
-                style: const pw.TextStyle(fontSize: 11)),
-          ],
-          if ((inv.terms ?? '').isNotEmpty) ...[
-            pw.SizedBox(height: 14),
-            pw.Text('CONDITIONS',
-                style: pw.TextStyle(
-                    fontSize: 9,
-                    color: PdfColors.grey600,
-                    fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 6),
-            pw.Text(inv.terms!,
-                style: const pw.TextStyle(fontSize: 11)),
-          ],
-        ],
-      ));
-
-      final bytes = await doc.save();
-      await Printing.sharePdf(
-        bytes: bytes,
-        filename: '${inv.number}.pdf',
-      );
+      final business = await _pdfBusiness(inv);
+      await GtmInvoicePdf.shareDocument(invoice: inv, business: business);
     });
   }
 
-  pw.Widget _pdfDate(String label, DateTime? d) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.end,
-        children: [
-          pw.Text(label.toUpperCase(),
-              style: pw.TextStyle(
-                  fontSize: 9,
-                  color: PdfColors.grey600,
-                  fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 2),
-          pw.Text(_date(d), style: const pw.TextStyle(fontSize: 12)),
-        ],
-      );
+  Future<void> _printPdf(GtmInvoice inv) async {
+    await _run(() async {
+      final business = await _pdfBusiness(inv);
+      await GtmInvoicePdf.printDocument(invoice: inv, business: business);
+    });
+  }
 
-  pw.Widget _pdfTotal(String label, double value, String currency,
-      {bool bold = false, PdfColor? color}) =>
-      pw.Padding(
-        padding: const pw.EdgeInsets.symmetric(vertical: 3),
-        child: pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          children: [
-            pw.Text(label,
-                style: pw.TextStyle(
-                    fontSize: bold ? 12 : 10,
-                    fontWeight:
-                        bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
-            pw.Text('${value.toStringAsFixed(2)} $currency',
-                style: pw.TextStyle(
-                    fontSize: bold ? 13 : 10,
-                    fontWeight:
-                        bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-                    color: color)),
-          ],
+  Future<void> _openPreview(GtmInvoice inv) async {
+    try {
+      final business = await _pdfBusiness(inv);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => GtmInvoicePdfPreviewPage(
+            invoiceId: inv.id,
+            shopId: widget.shopId,
+            currency: inv.currency,
+            business: business,
+          ),
         ),
       );
+      if (mounted) _refresh();
+    } catch (e) {
+      _toast('Erreur : $e', error: true);
+    }
+  }
 
   // ═════════════════════════════════════════════════════════════
   // PAYMENT DIALOG
@@ -661,7 +516,7 @@ class _GtmInvoiceDetailPageState
                     height: 4,
                     decoration: BoxDecoration(
                         color: _line,
-                        borderRadius: BorderRadius.circular(2)),
+                        borderRadius: BorderRadius.circular(4)),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -944,8 +799,12 @@ class _GtmInvoiceDetailPageState
                   if (inv.customerEmail.isNotEmpty)
                     _menuItem('email', Icons.mail_outline_rounded,
                         'Email', _blue),
+                  _menuItem('preview', Icons.visibility_outlined,
+                      'Aperçu PDF', _primary),
                   _menuItem('pdf', Icons.picture_as_pdf_outlined,
                       'Exporter PDF', _coral),
+                  _menuItem('print', Icons.print_outlined,
+                      'Imprimer', _primary),
                   if (canCancel) ...[
                     const PopupMenuDivider(),
                     _menuItem('cancel', Icons.block_rounded,
@@ -979,7 +838,7 @@ class _GtmInvoiceDetailPageState
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
               children: [
-                if (inv.isOverdue) _overdueBanner(inv),
+                if (_isLate(inv)) _overdueBanner(inv),
                 _header(inv),
                 const SizedBox(height: 14),
                 _financialSummary(inv),
@@ -1019,7 +878,7 @@ class _GtmInvoiceDetailPageState
   }
 
   PopupMenuEntry<String> _menuItem(
-      String value, IconData icon, String label, Color color) =>
+          String value, IconData icon, String label, Color color) =>
       PopupMenuItem<String>(
         value: value,
         child: Row(
@@ -1055,8 +914,14 @@ class _GtmInvoiceDetailPageState
       case 'email':
         _shareEmail(inv);
         break;
+      case 'preview':
+        _openPreview(inv);
+        break;
       case 'pdf':
         _exportPdf(inv);
+        break;
+      case 'print':
+        _printPdf(inv);
         break;
       case 'cancel':
         _cancel(inv);
@@ -1139,11 +1004,10 @@ class _GtmInvoiceDetailPageState
                   children: [
                     Text(_typeLabel(inv.type),
                         style: const TextStyle(
-                          color: _muted,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
-                        )),
+                            color: _muted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.2)),
                     const SizedBox(height: 4),
                     Text(inv.number,
                         style: const TextStyle(
@@ -1162,9 +1026,7 @@ class _GtmInvoiceDetailPageState
                 ? 'Client non renseigné'
                 : inv.customerName,
             style: const TextStyle(
-                color: _ink,
-                fontWeight: FontWeight.w800,
-                fontSize: 16),
+                color: _ink, fontWeight: FontWeight.w800, fontSize: 16),
           ),
           const SizedBox(height: 4),
           Text('Créé le ${_date(inv.createdAt)}',
@@ -1185,10 +1047,11 @@ class _GtmInvoiceDetailPageState
     late IconData icon;
     late String text;
 
-    if (days < 0) {
+    if (_isLate(inv)) {
+      final d = _dueDays(inv);
       color = _coral;
       icon = Icons.warning_amber_rounded;
-      text = 'En retard de ${-days} jour${-days > 1 ? 's' : ''}';
+      text = 'En retard de $d jour${d > 1 ? 's' : ''}';
     } else if (days == 0) {
       color = _amber;
       icon = Icons.schedule_rounded;
@@ -1505,7 +1368,7 @@ class _GtmInvoiceDetailPageState
   (IconData, Color) _methodInfo(String method) => switch (method) {
         'cash' => (Icons.payments_outlined, _mint),
         'mobile_money' => (Icons.phone_android_rounded, _blue),
-        'bank_transfer' => (Icons.account_balance_outlined, _primary),
+        'bank' || 'bank_transfer' => (Icons.account_balance_outlined, _primary),
         'card' => (Icons.credit_card_rounded, _amber),
         _ => (Icons.more_horiz_rounded, _muted),
       };
@@ -1513,7 +1376,7 @@ class _GtmInvoiceDetailPageState
   String _methodLabel(String m) => switch (m) {
         'cash' => 'Espèces',
         'mobile_money' => 'Mobile Money',
-        'bank_transfer' => 'Virement',
+        'bank' || 'bank_transfer' => 'Virement',
         'card' => 'Carte',
         _ => 'Autre',
       };
@@ -1543,7 +1406,6 @@ class _GtmInvoiceDetailPageState
       );
     }
 
-    // Draft : Modifier + Envoyer
     if (isDraft) {
       return SafeArea(
         child: Container(
@@ -1589,7 +1451,6 @@ class _GtmInvoiceDetailPageState
       );
     }
 
-    // Sent/Partial avec solde : Enregistrer paiement
     if (isInvoice && hasBalance) {
       return SafeArea(
         child: Container(
@@ -1615,7 +1476,6 @@ class _GtmInvoiceDetailPageState
       );
     }
 
-    // Paid : partager
     if (isPaid || (isInvoice && !hasBalance)) {
       return SafeArea(
         child: Container(
@@ -1625,7 +1485,7 @@ class _GtmInvoiceDetailPageState
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _exportPdf(inv),
+                  onPressed: _busy ? null : () => _openPreview(inv),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _coral,
                     side: const BorderSide(color: _coral),
@@ -1661,7 +1521,6 @@ class _GtmInvoiceDetailPageState
       );
     }
 
-    // Quote sans paiement → juste partager
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.all(14),
@@ -1693,7 +1552,7 @@ class _GtmInvoiceDetailPageState
       };
 
   (String, Color) _status(GtmInvoice inv) {
-    if (inv.isOverdue) return ('En retard', _coral);
+    if (_isLate(inv)) return ('En retard', _coral);
     return switch (inv.status) {
       GtmInvoiceStatus.draft => ('Brouillon', _muted),
       GtmInvoiceStatus.sent => ('Envoyée', _blue),
