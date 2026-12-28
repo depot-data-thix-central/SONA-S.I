@@ -1,4 +1,4 @@
-
+//lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_models.dart
 enum GtmInvoiceStatus {
   draft,
   sent,
@@ -121,11 +121,17 @@ class GtmInvoice {
 
   bool get isPartiallyPaid => amountPaid > 0 && balanceDue > 0;
 
-  bool get isOverdue =>
-      dueDate != null &&
-      dueDate!.isBefore(DateTime.now()) &&
-      !isFullyPaid &&
-      status != GtmInvoiceStatus.cancelled;
+  /// ✅ Retard par jour calendaire : une échéance fixée à aujourd'hui
+  /// n'est PAS en retard (elle le devient demain).
+  bool get isOverdue {
+    if (dueDate == null || isFullyPaid || status == GtmInvoiceStatus.cancelled) {
+      return false;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime(dueDate!.year, dueDate!.month, dueDate!.day);
+    return due.isBefore(today);
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -261,7 +267,3 @@ T _enumValue<T extends Enum>(
     orElse: () => fallback,
   );
 }
-
-
-
-
