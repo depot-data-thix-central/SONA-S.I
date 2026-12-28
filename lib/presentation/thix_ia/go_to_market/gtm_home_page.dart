@@ -21,9 +21,29 @@ class GtmHomePage extends ConsumerStatefulWidget {
   ConsumerState<GtmHomePage> createState() => _GtmState();
 }
 
-class _GtmState extends ConsumerState<GtmHomePage> {
+class _GtmState extends ConsumerState<GtmHomePage>
+    with SingleTickerProviderStateMixin {
   bool _busy = false;
   String? _selectedShopId;
+
+  late final TabController _tab;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = TabController(length: 5, vsync: this);
+    _tab.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  bool get _onInvoicingTab => _tab.index == 4;
 
   void _say(String message, {bool error = false}) =>
       gtmToast(context, message, error: error);
@@ -42,12 +62,10 @@ class _GtmState extends ConsumerState<GtmHomePage> {
     ref.invalidate(gtmPostsProvider(shopId));
     ref.invalidate(gtmStatsProvider(shopId));
 
-    // Optionnels (ne plantent pas si les colonnes n'existent pas encore)
     ref.invalidate(gtmLowStockProvider(shopId));
     ref.invalidate(gtmAbandonedCartsProvider(shopId));
     ref.invalidate(gtmRevenueSeriesProvider((shopId, 30)));
 
-    // Facturation
     ref.invalidate(gtmDocumentsProvider(shopId));
     ref.invalidate(gtmInvoicesProvider(shopId));
     ref.invalidate(gtmQuotesProvider(shopId));
@@ -294,7 +312,7 @@ class _GtmState extends ConsumerState<GtmHomePage> {
       context,
       customer == null
           ? gs(context, 'Nouveau client', 'New customer', 'Mteja mpya')
-          : gs(context, 'Modifier le client', 'Edit customer', 'Hariri mteja'),
+          : gs(context, 'Modifier le client', 'Edit customer', 'Hariri duka'),
       [
         GtmField('name', gs(context, 'Nom', 'Name', 'Jina'),
             initial: '${customer?['name'] ?? ''}'),
@@ -311,8 +329,7 @@ class _GtmState extends ConsumerState<GtmHomePage> {
             required: false),
         GtmField(
           'marketing_consent',
-          gs(context, 'Accepte les offres', 'Accepts offers',
-              'Anakubali ofa'),
+          gs(context, 'Accepte les offres', 'Accepts offers', 'Anakubali ofa'),
           initial: '${customer?['marketing_consent'] ?? false}',
           options: {
             'false': gs(context, 'Non', 'No', 'Hapana'),
@@ -352,7 +369,6 @@ class _GtmState extends ConsumerState<GtmHomePage> {
     }, shopId: shop);
   }
 
-  /// Fiche client complète (historique commandes)
   Future<void> _customerDetail(String shop, Row_ customer) async {
     showModalBottomSheet<void>(
       context: context,
@@ -524,8 +540,7 @@ class _GtmState extends ConsumerState<GtmHomePage> {
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   children: [
-                    const Icon(Icons.inbox_outlined,
-                        size: 34, color: gtmSoft),
+                    const Icon(Icons.inbox_outlined, size: 34, color: gtmSoft),
                     const SizedBox(height: 8),
                     Text(
                       gs(context, 'Rien pour le moment', 'Nothing yet',
@@ -673,23 +688,25 @@ class _GtmState extends ConsumerState<GtmHomePage> {
                   Text(
                     'Code : $trackCode',
                     style: const TextStyle(
-                        fontSize: 11,
-                        color: gtmSoft,
-                        fontWeight: FontWeight.w600),
+                      fontSize: 11,
+                      color: gtmSoft,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const Spacer(),
                   InkWell(
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: trackCode));
                       _say(gs(context, 'Code copié', 'Code copied',
-                          'Msimbo umenakiliwa'));
+                          'Msimbo kimenakiliwa'));
                     },
                     child: Text(
                       gs(context, 'Copier', 'Copy', 'Nakili'),
                       style: const TextStyle(
-                          fontSize: 11,
-                          color: gtmIris,
-                          fontWeight: FontWeight.w700),
+                        fontSize: 11,
+                        color: gtmIris,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -910,17 +927,19 @@ class _GtmState extends ConsumerState<GtmHomePage> {
                       gs(context, 'CA · 30 jours', 'Revenue · 30 days',
                           'Mapato · siku 30'),
                       style: const TextStyle(
-                          fontSize: 11,
-                          color: gtmSoft,
-                          fontWeight: FontWeight.w600),
+                        fontSize: 11,
+                        color: gtmSoft,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       gtmMoney(total, currency),
                       style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: gtmInk),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: gtmInk,
+                      ),
                     ),
                   ],
                 ),
@@ -1022,13 +1041,13 @@ class _GtmState extends ConsumerState<GtmHomePage> {
                     const SizedBox(height: 14),
                     Text(
                       gs(context, 'Créez votre boutique en ligne',
-                          'Create your online shop',
-                          'Unda duka lako la mtandaoni'),
+                          'Create your online shop', 'Unda duka lako la mtandaoni'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: gtmInk),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: gtmInk,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -1043,10 +1062,11 @@ class _GtmState extends ConsumerState<GtmHomePage> {
                     const SizedBox(height: 20),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                          backgroundColor: gtmIris,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 18, vertical: 14)),
+                        backgroundColor: gtmIris,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 14),
+                      ),
                       onPressed: _busy ? null : () => _shop(null),
                       icon: const Icon(Icons.add_rounded, size: 18),
                       label: Text(gs(context, 'Créer ma boutique',
@@ -1059,7 +1079,6 @@ class _GtmState extends ConsumerState<GtmHomePage> {
           );
         }
 
-        // Sélection de la boutique active
         final shop = _selectedShopId != null
             ? shops.firstWhere(
                 (s) => s['id']?.toString() == _selectedShopId,
@@ -1071,7 +1090,6 @@ class _GtmState extends ConsumerState<GtmHomePage> {
         final currency = '${shop['currency'] ?? 'USD'}';
         final slug = '${shop['slug'] ?? ''}';
 
-        // Synchronise _selectedShopId avec la boutique affichée
         if (_selectedShopId != id && mounted) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) setState(() => _selectedShopId = id);
@@ -1090,167 +1108,162 @@ class _GtmState extends ConsumerState<GtmHomePage> {
                 .valueOrNull ??
             const <(DateTime, double)>[];
 
-        return DefaultTabController(
-          length: 5,
-          child: Scaffold(
-            backgroundColor: gtmBg,
-            appBar: AppBar(
-              backgroundColor: Colors.white,
-              title: shops.length > 1
-                  ? PopupMenuButton<String>(
-                      tooltip: gs(context, 'Changer de boutique',
-                          'Switch shop', 'Badilisha duka'),
-                      onSelected: (value) {
-                        if (value == '__new__') {
-                          _shop(null);
-                        } else {
-                          setState(() => _selectedShopId = value);
-                        }
-                      },
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              '${shop['name'] ?? 'Go to Market'}',
-                              style: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.w800),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+        return Scaffold(
+          backgroundColor: gtmBg,
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            title: shops.length > 1
+                ? PopupMenuButton<String>(
+                    tooltip: gs(context, 'Changer de boutique', 'Switch shop',
+                        'Badilisha duka'),
+                    onSelected: (value) {
+                      if (value == '__new__') {
+                        _shop(null);
+                      } else {
+                        setState(() => _selectedShopId = value);
+                      }
+                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${shop['name'] ?? 'Go to Market'}',
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w800),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const Icon(Icons.arrow_drop_down_rounded, size: 20),
-                        ],
-                      ),
-                      itemBuilder: (_) => [
-                        for (final s in shops)
-                          PopupMenuItem(
-                            value: '${s['id']}',
-                            child: Row(
-                              children: [
-                                Expanded(child: Text('${s['name'] ?? '—'}')),
-                                if ('${s['id']}' == id)
-                                  const Icon(Icons.check_rounded,
-                                      size: 16, color: gtmIris),
-                              ],
-                            ),
-                          ),
-                        const PopupMenuDivider(),
+                        ),
+                        const Icon(Icons.arrow_drop_down_rounded, size: 20),
+                      ],
+                    ),
+                    itemBuilder: (_) => [
+                      for (final s in shops)
                         PopupMenuItem(
-                          value: '__new__',
+                          value: '${s['id']}',
                           child: Row(
                             children: [
-                              const Icon(Icons.add_rounded,
-                                  size: 16, color: gtmIris),
-                              const SizedBox(width: 8),
-                              Text(
-                                  gs(context, 'Nouvelle boutique', 'New shop',
-                                      'Duka jipya'),
-                                  style: const TextStyle(
-                                      color: gtmIris,
-                                      fontWeight: FontWeight.w700)),
+                              Expanded(child: Text('${s['name'] ?? '—'}')),
+                              if ('${s['id']}' == id)
+                                const Icon(Icons.check_rounded,
+                                    size: 16, color: gtmIris),
                             ],
                           ),
                         ),
-                      ],
-                    )
-                  : Text('${shop['name'] ?? 'Go to Market'}',
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w800)),
-              actions: [
-                PopupMenuButton<String>(
-                  tooltip: gs(context, 'Partager la boutique', 'Share shop',
-                      'Shiriki duka'),
-                  icon: const Icon(Icons.share_outlined, size: 20),
-                  onSelected: (source) => _shareShop(slug, source),
-                  itemBuilder: (_) => [
-                    for (final source in [
-                      'direct',
-                      'whatsapp',
-                      'facebook',
-                      'instagram',
-                      'tiktok'
-                    ])
-                      PopupMenuItem(value: source, child: Text(source)),
-                  ],
-                ),
-                PopupMenuButton<String>(
-                  tooltip:
-                      gs(context, 'Paramètres', 'Settings', 'Mipangilio'),
-                  icon: const Icon(Icons.settings_outlined, size: 20),
-                  onSelected: (value) async {
-                    if (value == 'shop') {
-                      await _shop(shop);
-                    } else if (value == 'documents') {
-                      await _openInvoiceSettings();
-                    } else if (value == 'tax') {
-                      await _openTaxSettings();
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'shop',
-                      child: Row(
-                        children: [
-                          const Icon(Icons.storefront_outlined,
-                              size: 18, color: gtmIris),
-                          const SizedBox(width: 8),
-                          Text(gs(context, 'Modifier la boutique', 'Edit shop',
-                              'Hariri duka')),
-                        ],
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: '__new__',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.add_rounded,
+                                size: 16, color: gtmIris),
+                            const SizedBox(width: 8),
+                            Text(gs(context, 'Nouvelle boutique', 'New shop',
+                                'Duka jipya')),
+                          ],
+                        ),
                       ),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: 'documents',
-                      child: Row(
-                        children: [
-                          const Icon(Icons.receipt_long_outlined,
-                              size: 18, color: gtmIris),
-                          const SizedBox(width: 8),
-                          Text(gs(
-                              context,
-                              'Paramètres des documents',
-                              'Document settings',
-                              'Mipangilio ya nyaraka')),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'tax',
-                      child: Row(
-                        children: [
-                          const Icon(Icons.account_balance_outlined,
-                              size: 18, color: gtmIris),
-                          const SizedBox(width: 8),
-                          Text(gs(context, 'Configuration fiscale',
-                              'Tax settings', 'Mipangilio ya kodi')),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              bottom: TabBar(
-                isScrollable: true,
-                labelColor: gtmIris,
-                unselectedLabelColor: gtmSoft,
-                indicatorColor: gtmIris,
-                tabs: [
-                  Tab(text: gs(context, 'Commandes', 'Orders', 'Maagizo')),
-                  Tab(text: gs(context, 'Produits', 'Products', 'Bidhaa')),
-                  Tab(text: gs(context, 'Clients', 'Customers', 'Wateja')),
-                  Tab(text: gs(context, 'Contenus', 'Content', 'Maudhui')),
-                  Tab(text: gs(context, 'Factures', 'Invoices', 'Ankara')),
+                    ],
+                  )
+                : Text('${shop['name'] ?? 'Go to Market'}',
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w800)),
+            actions: [
+              PopupMenuButton<String>(
+                tooltip: gs(context, 'Partager la boutique', 'Share shop',
+                    'Shiriki duka'),
+                icon: const Icon(Icons.share_outlined, size: 20),
+                onSelected: (source) => _shareShop(slug, source),
+                itemBuilder: (_) => [
+                  for (final source in [
+                    'direct',
+                    'whatsapp',
+                    'facebook',
+                    'instagram',
+                    'tiktok'
+                  ])
+                    PopupMenuItem(value: source, child: Text(source)),
                 ],
               ),
+              PopupMenuButton<String>(
+                tooltip: gs(context, 'Paramètres', 'Settings', 'Mipangilio'),
+                icon: const Icon(Icons.settings_outlined, size: 20),
+                onSelected: (value) async {
+                  if (value == 'shop') {
+                    await _shop(shop);
+                  } else if (value == 'documents') {
+                    await _openInvoiceSettings();
+                  } else if (value == 'tax') {
+                    await _openTaxSettings();
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'shop',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.storefront_outlined,
+                            size: 18, color: gtmIris),
+                        const SizedBox(width: 8),
+                        Text(gs(context, 'Modifier la boutique', 'Edit shop',
+                            'Hariri duka')),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'documents',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.receipt_long_outlined,
+                            size: 18, color: gtmIris),
+                        const SizedBox(width: 8),
+                        Text(gs(
+                            context,
+                            'Paramètres des documents',
+                            'Document settings',
+                            'Mipangilio ya nyaraka')),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'tax',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.account_balance_outlined,
+                            size: 18, color: gtmIris),
+                        const SizedBox(width: 8),
+                        Text(gs(context, 'Configuration fiscale', 'Tax settings',
+                            'Mipangilio ya kodi')),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            bottom: TabBar(
+              controller: _tab,
+              isScrollable: true,
+              labelColor: gtmIris,
+              unselectedLabelColor: gtmSoft,
+              indicatorColor: gtmIris,
+              tabs: [
+                Tab(text: gs(context, 'Commandes', 'Orders', 'Maagizo')),
+                Tab(text: gs(context, 'Produits', 'Products', 'Bidhaa')),
+                Tab(text: gs(context, 'Clients', 'Customers', 'Wateja')),
+                Tab(text: gs(context, 'Contenus', 'Content', 'Maudhui')),
+                Tab(text: gs(context, 'Factures', 'Invoices', 'Ankara')),
+              ],
             ),
-            body: Column(
-              children: [
-                if (_busy)
-                  const LinearProgressIndicator(
-                      minHeight: 2, color: gtmIris),
+          ),
+          body: Column(
+            children: [
+              if (_busy)
+                const LinearProgressIndicator(minHeight: 2, color: gtmIris),
 
-                // KPI + alertes
+              // ✅ Bloc « commandes » masqué sur l'onglet Factures (redondant
+              // avec la situation financière du panneau facturation).
+              if (!_onInvoicingTab) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
                   child: _card(
@@ -1259,42 +1272,30 @@ class _GtmState extends ConsumerState<GtmHomePage> {
                           vertical: 12, horizontal: 6),
                       child: Row(
                         children: [
-                          _kpi(
-                              gtmMoney(stats['revenue'], currency),
-                              gs(context, 'Encaissé', 'Collected',
-                                  'Mapato')),
-                          _kpi(
-                              '${stats['orders'] ?? 0}',
-                              gs(context, 'Commandes', 'Orders',
-                                  'Maagizo')),
-                          _kpi(
-                              '${stats['pending'] ?? 0}',
-                              gs(context, 'À traiter', 'Pending',
-                                  'Zinasubiri')),
-                          _kpi(
-                              '${stats['customers'] ?? 0}',
-                              gs(context, 'Clients', 'Customers',
-                                  'Wateja')),
+                          _kpi(gtmMoney(stats['revenue'], currency),
+                              gs(context, 'Encaissé', 'Collected', 'Mapato')),
+                          _kpi('${stats['orders'] ?? 0}',
+                              gs(context, 'Commandes', 'Orders', 'Maagizo')),
+                          _kpi('${stats['pending'] ?? 0}',
+                              gs(context, 'À traiter', 'Pending', 'Zinasubiri')),
+                          _kpi('${stats['customers'] ?? 0}',
+                              gs(context, 'Clients', 'Customers', 'Wateja')),
                         ],
                       ),
                     ),
                   ),
-                ),
-
+                  ),
                 if (statsAsync.isLoading)
-                  const LinearProgressIndicator(
-                      minHeight: 2, color: gtmIris),
+                  const LinearProgressIndicator(minHeight: 2, color: gtmIris),
                 if (statsAsync.hasError)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
                       gs(context, 'Statistiques indisponibles.',
-                          'Statistics unavailable.',
-                          'Takwimu hazipatikani.'),
+                          'Statistics unavailable.', 'Takwimu hazipatikani.'),
                       style: const TextStyle(fontSize: 11, color: gtmSoft),
                     ),
                   ),
-
                 if (sources.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -1305,118 +1306,113 @@ class _GtmState extends ConsumerState<GtmHomePage> {
                             .map((e) =>
                                 '${e.key} : ${gtmMoney(e.value, currency)}')
                             .join('  ·  '),
-                        style:
-                            const TextStyle(fontSize: 11, color: gtmSoft),
+                        style: const TextStyle(fontSize: 11, color: gtmSoft),
                       ),
                     ),
                   ),
-
-                // Alertes stock + paniers abandonnés
                 _alertsBanner(id),
-
-                // Sparkline CA 30 jours
                 _sparkline(revenue, currency),
+              ],
 
-                // Onglets
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _list(
-                        ref.watch(gtmOrdersProvider(id)),
-                        _order,
-                        onRefresh: () => _reload(shopId: id),
-                      ),
-                      _list(
-                        ref.watch(gtmProductsProvider(id)),
-                        (p) => _productTile(id, p, currency),
-                        add: gs(context, 'Ajouter un produit', 'Add product',
-                            'Ongeza bidhaa'),
-                        onAdd: () => _product(id, null),
-                        onRefresh: () => _reload(shopId: id),
-                      ),
-                      _list(
-                        ref.watch(gtmCustomersProvider(id)),
-                        (c) => _customerTile(id, c),
-                        add: gs(context, 'Ajouter un client', 'Add customer',
-                            'Ongeza mteja'),
-                        onAdd: () => _customer(id, null),
-                        onRefresh: () => _reload(shopId: id),
-                      ),
-                      _list(
-                        ref.watch(gtmPostsProvider(id)),
-                        (post) => _card(
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      '${post['platform'] ?? '—'} · ${post['kind'] ?? '—'}',
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: gtmIris,
-                                          fontWeight: FontWeight.w700),
-                                    ),
-                                    if (post['scheduled_at'] != null) ...[
-                                      const SizedBox(width: 8),
-                                      const Icon(Icons.schedule_rounded,
-                                          size: 12, color: gtmSoft),
-                                      Text(
-                                          ' ${post['scheduled_at'].toString().substring(0, 16)}',
-                                          style: const TextStyle(
-                                              fontSize: 10,
-                                              color: gtmSoft)),
-                                    ],
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                SelectableText('${post['content'] ?? ''}',
+              Expanded(
+                child: TabBarView(
+                  controller: _tab,
+                  children: [
+                    _list(
+                      ref.watch(gtmOrdersProvider(id)),
+                      _order,
+                      onRefresh: () => _reload(shopId: id),
+                    ),
+                    _list(
+                      ref.watch(gtmProductsProvider(id)),
+                      (p) => _productTile(id, p, currency),
+                      add: gs(context, 'Ajouter un produit', 'Add product',
+                          'Ongeza bidhaa'),
+                      onAdd: () => _product(id, null),
+                      onRefresh: () => _reload(shopId: id),
+                    ),
+                    _list(
+                      ref.watch(gtmCustomersProvider(id)),
+                      (c) => _customerTile(id, c),
+                      add: gs(context, 'Ajouter un client', 'Add customer',
+                          'Ongeza mteja'),
+                      onAdd: () => _customer(id, null),
+                      onRefresh: () => _reload(shopId: id),
+                    ),
+                    _list(
+                      ref.watch(gtmPostsProvider(id)),
+                      (post) => _card(
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    '${post['platform'] ?? '—'} · ${post['kind'] ?? '—'}',
                                     style: const TextStyle(
-                                        fontSize: 13, height: 1.45)),
-                                Row(
-                                  children: [
-                                    IconButton(
-                                      tooltip: gs(context, 'Partager',
-                                          'Share', 'Shiriki'),
-                                      icon: const Icon(Icons.share_outlined,
-                                          size: 18),
-                                      onPressed: () => Share.share(
-                                          '${post['content'] ?? ''}\n\n${gtmShopShareUrl(slug)}'),
+                                      fontSize: 11,
+                                      color: gtmIris,
+                                      fontWeight: FontWeight.w700,
                                     ),
-                                    IconButton(
-                                      tooltip: gs(context, 'Supprimer',
-                                          'Delete', 'Futa'),
-                                      icon: const Icon(Icons.delete_outline,
-                                          size: 18),
-                                      onPressed: _busy
-                                          ? null
-                                          : () => _run(() async {
-                                                await gtmDb
-                                                    .from('gtm_posts')
-                                                    .delete()
-                                                    .eq('id', post['id']);
-                                              }, shopId: id),
-                                    ),
+                                  ),
+                                  if (post['scheduled_at'] != null) ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(Icons.schedule_rounded,
+                                        size: 12, color: gtmSoft),
+                                    Text(
+                                        ' ${post['scheduled_at'].toString().substring(0, 16)}',
+                                        style: const TextStyle(
+                                            fontSize: 10, color: gtmSoft)),
                                   ],
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              SelectableText('${post['content'] ?? ''}',
+                                  style: const TextStyle(
+                                      fontSize: 13, height: 1.45)),
+                              Row(
+                                children: [
+                                  IconButton(
+                                    tooltip:
+                                        gs(context, 'Partager', 'Share', 'Shiriki'),
+                                    icon: const Icon(Icons.share_outlined,
+                                        size: 18),
+                                    onPressed: () => Share.share(
+                                        '${post['content'] ?? ''}\n\n${gtmShopShareUrl(slug)}'),
+                                  ),
+                                  IconButton(
+                                    tooltip: gs(
+                                        context, 'Supprimer', 'Delete', 'Futa'),
+                                    icon: const Icon(Icons.delete_outline,
+                                        size: 18),
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _run(() async {
+                                              await gtmDb
+                                                  .from('gtm_posts')
+                                                  .delete()
+                                                  .eq('id', post['id']);
+                                            }, shopId: id),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        add: gs(context, 'Générer avec SONA IA',
-                            'Generate with SONA AI', 'Tengeneza na SONA AI'),
-                        onAdd: () => _generate(id),
-                        onRefresh: () => _reload(shopId: id),
                       ),
-                      // ── NOUVEAU : onglet Facturation
-                      GtmInvoicePage(shopId: id, currency: currency),
-                    ],
-                  ),
+                      add: gs(context, 'Générer avec SONA IA',
+                          'Generate with SONA AI', 'Tengeneza na SONA AI'),
+                      onAdd: () => _generate(id),
+                      onRefresh: () => _reload(shopId: id),
+                    ),
+                    // ✅ Panneau facturation intégré (sans Scaffold/FAB superposé).
+                    GtmInvoicePage(shopId: id, currency: currency),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -1429,8 +1425,11 @@ class _GtmState extends ConsumerState<GtmHomePage> {
 // ═══════════════════════════════════════════════════════════════
 
 class _AlertRow extends StatelessWidget {
-  const _AlertRow(
-      {required this.color, required this.icon, required this.text});
+  const _AlertRow({
+    required this.color,
+    required this.icon,
+    required this.text,
+  });
   final Color color;
   final IconData icon;
   final String text;
@@ -1441,7 +1440,7 @@ class _AlertRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
@@ -1449,9 +1448,11 @@ class _AlertRow extends StatelessWidget {
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text,
-                style: TextStyle(
-                    fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+            child: Text(
+              text,
+              style: TextStyle(
+                  fontSize: 12, color: color, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -1562,7 +1563,7 @@ class _CustomerDetailSheet extends ConsumerWidget {
               Text('${customer['phone'] ?? ''}',
                   style: const TextStyle(fontSize: 13, color: gtmSoft)),
               if ((customer['notes'] ?? '').toString().isNotEmpty) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text('${customer['notes']}',
                     style: const TextStyle(fontSize: 12.5, height: 1.5)),
               ],
@@ -1571,7 +1572,9 @@ class _CustomerDetailSheet extends ConsumerWidget {
                 gs(context, 'Historique (${orders.length})',
                     'History (${orders.length})', 'Historia (${orders.length})'),
                 style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w800, color: gtmInk),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: gtmInk),
               ),
               const SizedBox(height: 8),
               if (orders.isEmpty)
@@ -1593,7 +1596,9 @@ class _CustomerDetailSheet extends ConsumerWidget {
                     title: Text(
                       gtmMoney(o['total'], '${o['currency'] ?? 'USD'}'),
                       style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: gtmInk),
                     ),
                     subtitle: Text(
                       '${o['status'] ?? '—'} · ${(o['created_at']?.toString() ?? '').substring(0, 10)}',
