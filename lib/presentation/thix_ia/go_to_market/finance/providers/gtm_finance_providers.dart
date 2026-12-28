@@ -1,10 +1,9 @@
-import '../models/gtm_expense_category_model.dart';
-
 // lib/presentation/thix_ia/go_to_market/finance/providers/gtm_finance_providers.dart
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../gtm_core.dart';
+import '../models/gtm_expense_category_model.dart';
 import '../models/gtm_financial_account_model.dart';
 import '../models/gtm_financial_transaction_model.dart';
 import '../models/gtm_revenue_model.dart';
@@ -18,7 +17,7 @@ import '../repositories/gtm_finance_repository.dart';
 final gtmFinanceRepositoryProvider =
     Provider<GtmFinanceRepository>((ref) {
   return GtmFinanceRepository(gtmDb);
-  );
+});
 
 // ============================================================================
 // FINANCE FILTERS
@@ -47,6 +46,7 @@ class GtmFinanceFilters {
     this.endDate,
     this.limit = 50,
     this.offset = 0,
+  });
 
   GtmFinanceFilters copyWith({
     String? accountId,
@@ -94,6 +94,7 @@ class GtmFinanceFilters {
 final gtmFinanceFiltersProvider =
     StateProvider<GtmFinanceFilters>((ref) {
   return const GtmFinanceFilters();
+});
 
 // ============================================================================
 // FINANCIAL ACCOUNTS
@@ -108,6 +109,7 @@ final gtmFinancialAccountsProvider =
   return ref.watch(gtmFinanceRepositoryProvider).getAccounts(
         shopId: shop['id'].toString(),
       );
+});
 
 final gtmAllFinancialAccountsProvider =
     FutureProvider.autoDispose<List<GtmFinancialAccountModel>>((ref) async {
@@ -119,6 +121,7 @@ final gtmAllFinancialAccountsProvider =
         shopId: shop['id'].toString(),
         activeOnly: false,
       );
+});
 
 final gtmFinancialAccountDetailProvider = FutureProvider.autoDispose
     .family<GtmFinancialAccountModel?, String>((ref, accountId) async {
@@ -132,6 +135,7 @@ final gtmFinancialAccountDetailProvider = FutureProvider.autoDispose
         shopId: shop['id'].toString(),
         accountId: accountId,
       );
+});
 
 // ============================================================================
 // TRANSACTIONS
@@ -156,6 +160,7 @@ final gtmFinancialTransactionsProvider =
         limit: filters.limit,
         // offset: filters.offset,
       );
+});
 
 final gtmFinancialTransactionDetailProvider = FutureProvider.autoDispose
     .family<GtmFinancialTransactionModel?, String>(
@@ -170,6 +175,7 @@ final gtmFinancialTransactionDetailProvider = FutureProvider.autoDispose
         shopId: shop['id'].toString(),
         transactionId: transactionId,
       );
+});
 
 // ============================================================================
 // REVENUES
@@ -187,12 +193,11 @@ final gtmRevenuesProvider =
         shopId: shop['id'].toString(),
         revenueType: filters.revenueType,
         status: filters.revenueStatus,
-        // accountId: filters.accountId,
         startDate: filters.startDate,
         endDate: filters.endDate,
         limit: filters.limit,
-        // offset: filters.offset,
       );
+});
 
 final gtmRevenueDetailProvider = FutureProvider.autoDispose
     .family<GtmRevenueModel?, String>((ref, revenueId) async {
@@ -206,6 +211,7 @@ final gtmRevenueDetailProvider = FutureProvider.autoDispose
         shopId: shop['id'].toString(),
         revenueId: revenueId,
       );
+});
 
 // ============================================================================
 // CASH FLOW
@@ -226,6 +232,7 @@ final gtmCashflowsProvider =
         endDate: filters.endDate,
         limit: filters.limit,
       );
+});
 
 final gtmCashflowDetailProvider = FutureProvider.autoDispose
     .family<GtmCashflowModel?, String>((ref, cashflowId) async {
@@ -239,6 +246,7 @@ final gtmCashflowDetailProvider = FutureProvider.autoDispose
         shopId: shop['id'].toString(),
         cashflowId: cashflowId,
       );
+});
 
 // ============================================================================
 // FINANCE ACTIONS
@@ -346,22 +354,93 @@ class GtmFinanceActions {
     ref.invalidate(gtmRevenuesProvider);
   }
 
-  Future<void> markRevenueAsReceived({dynamic revenueId, dynamic shopId, dynamic receivedAmount, dynamic paymentMethod, dynamic paymentDate, dynamic accountId}) async {}
-  Future<void> cancelRevenue({dynamic revenueId, dynamic shopId, dynamic reason}) async {}
-  Future<void> recordRevenuePayment({dynamic revenueId, dynamic shopId, dynamic amount, dynamic accountId, dynamic paymentMethod, dynamic reference, dynamic paymentDate}) async {}
-  Future<void> deleteRevenue({dynamic revenueId, dynamic shopId}) async {}
-  Future<void> reactivateAccount({dynamic accountId, dynamic shopId}) async {}
-  Future<void> setAsDefault({dynamic accountId, dynamic shopId}) async {}
-  Future<void> markReconciled({dynamic accountId, dynamic shopId, dynamic reconciledBalance}) async {}
-  Future<void> postTransaction({dynamic transactionId, dynamic shopId}) async {}
-  Future<void> cancelTransaction({dynamic transactionId, dynamic shopId, dynamic reason}) async {}
-  Future<void> reverseTransaction({dynamic transactionId, dynamic shopId, dynamic reason}) async {}
+  // --------------------------------------------------------------------------
+  // EXTENDED ACTIONS
+  // Implementations to be connected to repository methods.
+  // --------------------------------------------------------------------------
+
+  Future<void> markRevenueAsReceived({
+    dynamic revenueId,
+    dynamic shopId,
+    dynamic receivedAmount,
+    dynamic paymentMethod,
+    dynamic paymentDate,
+    dynamic accountId,
+  }) async {}
+
+  Future<void> cancelRevenue({
+    dynamic revenueId,
+    dynamic shopId,
+    dynamic reason,
+  }) async {}
+
+  Future<void> recordRevenuePayment({
+    dynamic revenueId,
+    dynamic shopId,
+    dynamic amount,
+    dynamic accountId,
+    dynamic paymentMethod,
+    dynamic reference,
+    dynamic paymentDate,
+  }) async {}
+
+  Future<void> deleteRevenue({
+    dynamic revenueId,
+    dynamic shopId,
+  }) async {}
+
+  Future<void> reactivateAccount({
+    dynamic accountId,
+    dynamic shopId,
+  }) async {}
+
+  Future<void> setAsDefault({
+    dynamic accountId,
+    dynamic shopId,
+  }) async {}
+
+  Future<void> markReconciled({
+    dynamic accountId,
+    dynamic shopId,
+    dynamic reconciledBalance,
+  }) async {}
+
+  Future<void> postTransaction({
+    dynamic transactionId,
+    dynamic shopId,
+  }) async {}
+
+  Future<void> cancelTransaction({
+    dynamic transactionId,
+    dynamic shopId,
+    dynamic reason,
+  }) async {}
+
+  Future<void> reverseTransaction({
+    dynamic transactionId,
+    dynamic shopId,
+    dynamic reason,
+  }) async {}
 }
 
-final gtmFinanceActionsProvider = Provider<GtmFinanceActions>((ref) => GtmFinanceActions(ref));
+final gtmFinanceActionsProvider =
+    Provider<GtmFinanceActions>((ref) => GtmFinanceActions(ref));
 
-final gtmExpenseCategoriesProvider = FutureProvider.autoDispose<List<GtmExpenseCategoryModel>>((ref) async => const []);
+// ============================================================================
+// EXPENSE CATEGORIES
+// ============================================================================
+
+final gtmExpenseCategoriesProvider =
+    FutureProvider.autoDispose<List<GtmExpenseCategoryModel>>(
+        (ref) async {
+  return const [];
+});
+
+// ============================================================================
+// REVENUE STATISTICS
+// ============================================================================
 
 final gtmRevenueStatsProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
   return const {};
+});
