@@ -1,3 +1,5 @@
+//lib/presentation/thix_ia/go_to_market/invoicing/gtm_tax_settings_provider.dart
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -15,14 +17,22 @@ class GtmTaxSettingsNotifier
           .select()
           .eq('shop_id', arg)
           .maybeSingle();
-      if (row == null) return GtmTaxSettings(shopId: arg);
+      if (row == null) return _unconfigured(arg);
       return _fromJson(Map<String, dynamic>.from(row), arg);
     } on PostgrestException catch (e) {
-      // Table pas encore migrée : défauts propres, sans bloquer l'UI.
-      if (e.code == '42P01') return GtmTaxSettings(shopId: arg);
+      if (e.code == '42P01') return _unconfigured(arg);
       rethrow;
     }
   }
+
+  /// ✅ Aucune configuration enregistrée : taxes OFF, preset RDC prêt à activer.
+  GtmTaxSettings _unconfigured(String shopId) => GtmTaxSettings(
+        shopId: shopId,
+        enabled: false,
+        countryCode: 'CD',
+        taxName: 'TVA',
+        taxRate: 16,
+      );
 
   Future<void> save(GtmTaxSettings settings) async {
     final payload = _toJson(settings);
