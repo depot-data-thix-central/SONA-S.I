@@ -1,5 +1,4 @@
-
-///presentation/thix_ia/go_to_market/invoicing/gtm_invoice_repository.dart
+//lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_repository.dart
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'gtm_invoice_models.dart';
@@ -17,7 +16,9 @@ class GtmInvoiceRepository {
     'cash', 'mobile_money', 'card', 'bank', 'bank_transfer', 'other',
   };
 
-  // ── DOCUMENTS ────────────────────────────────────────────────
+  static const allowedQuoteOutcomes = {'accepted', 'refused', 'converted'};
+
+  // ── DOCUMENTS ───────────────────────────────────────────────
 
   Future<List<GtmInvoice>> getDocuments({
     required String shopId,
@@ -148,6 +149,71 @@ class GtmInvoiceRepository {
         invoiceId: invoiceId, shopId: shopId, status: GtmInvoiceStatus.cancelled);
   }
 
+  // ── DEVIS : acceptation / refus / conversion ─────────────────
+
+  Future<GtmInvoice> setQuoteOutcome({
+    required String quoteId,
+    required String shopId,
+    required String outcome,
+  }) async {
+    if (!allowedQuoteOutcomes.contains(outcome)) {
+      throw ArgumentError('Décision de devis invalide : $outcome');
+    }
+    final payload = <String, dynamic>{
+      'quote_outcome': outcome,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    if (outcome == 'refused') {
+      payload['status'] = GtmInvoiceStatus.cancelled.name;
+    }
+    final row = await _db
+        .from(invoicesTable)
+        .update(payload)
+        .eq('id', quoteId)
+        .eq('shop_id', shopId)
+        .eq('type', GtmDocumentType.quote.name)
+        .select()
+        .single();
+    return GtmInvoice.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  /// ✅ Conversion atomique via RPC (crée la facture + clôture le devis + lien).
+  Future<GtmInvoice> convertQuote(String quoteId, {int dueDays = 15}) async {
+    try {
+      final r = await _db.rpc('gtm_convert_quote', params: {
+        'p_quote_id': quoteId,
+        'p_due_days': dueDays,
+      });
+      return GtmInvoice.fromJson(Map<String, dynamic>.from(r as Map));
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202') {
+        throw StateError(
+          'Migration lot 4 manquante : exécutez 20261228000002_gtm_invoicing_lot4.sql.',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  // ── REÇUS liés à un paiement ─────────────────────────────────
+
+  /// ✅ Reçu atomique + idempotent via RPC (un seul reçu par paiement).
+  Future<GtmInvoice> createReceiptForPayment(String paymentId) async {
+    try {
+      final r = await _db.rpc('gtm_create_receipt_for_payment', params: {
+        'p_payment_id': paymentId,
+      });
+      return GtmInvoice.fromJson(Map<String, dynamic>.from(r as Map));
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202') {
+        throw StateError(
+          'Migration lot 4 manquante : exécutez 20261228000002_gtm_invoicing_lot4.sql.',
+        );
+      }
+      rethrow;
+    }
+  }
+
   Map<String, dynamic> _documentPayload(GtmInvoice invoice) => {
         'shop_id': invoice.shopId,
         'number': invoice.number,
@@ -169,9 +235,6 @@ class GtmInvoiceRepository {
         'total': invoice.total,
       };
 
-  /// Numérotation séquentielle via RPC (verrou consultatif + unicité SQL).
-  /// [prefix] : préfixe personnalisé des paramètres boutique (facultatif).
-  /// Fallback client uniquement si la RPC n'existe pas encore (PGRST202).
   Future<String> nextNumber(String shopId, GtmDocumentType type,
       {String? prefix}) async {
     try {
@@ -273,7 +336,7 @@ class GtmInvoiceRepository {
     }
   }
 
-  // ── RECHERCHE / FILTRES / STATS (factures uniquement) ────────
+  // ── RECHERCHE / FILTRES / STATS ──────────────────────────────
 
   Future<List<GtmInvoice>> searchDocuments({
     required String shopId,
@@ -295,15 +358,18 @@ class GtmInvoiceRepository {
         .toList();
   }
 
+  /// ✅ Retard aligné sur le jour calendaire (échéance < aujourd'hui 00:00).
   Future<List<GtmInvoice>> getOverdue(String shopId) async {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now();
+    final todayStart =
+        DateTime(now.year, now.month, now.day).toIso8601String();
     final rows = await _db
         .from(invoicesTable)
         .select()
         .eq('shop_id', shopId)
         .eq('type', GtmDocumentType.invoice.name)
         .not('status', 'in', '("paid","cancelled","draft")')
-        .lt('due_date', now)
+        .lt('due_date', todayStart)
         .order('due_date', ascending: true);
     return rows
         .map<GtmInvoice>((r) => GtmInvoice.fromJson(Map<String, dynamic>.from(r)))
@@ -321,6 +387,7 @@ class GtmInvoiceRepository {
     double total = 0, paid = 0, pending = 0;
     int count = 0, overdue = 0;
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     for (final row in rows) {
       count++;
       final t = (row['total'] as num?)?.toDouble() ?? 0;
@@ -331,7 +398,11 @@ class GtmInvoiceRepository {
       final due = row['due_date'] != null
           ? DateTime.tryParse(row['due_date'].toString())
           : null;
-      if (due != null && due.isBefore(now) && row['status'] != 'paid') overdue++;
+      if (due != null &&
+          DateTime(due.year, due.month, due.day).isBefore(today) &&
+          row['status'] != 'paid') {
+        overdue++;
+      }
     }
     return {
       'count': count,
