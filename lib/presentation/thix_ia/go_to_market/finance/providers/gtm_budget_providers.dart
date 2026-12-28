@@ -212,7 +212,7 @@ class GtmBudgetActions {
     final updated = await _repository.updateBudget(budget);
 
     _invalidateLists();
-    ref.invalidate(gtmBudgetDetailProvider(budget.id));
+    if (budget.id != null) { ref.invalidate(gtmBudgetDetailProvider(budget.id!)); }
 
     return updated;
   }

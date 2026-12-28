@@ -254,7 +254,7 @@ final gtmExpensePaymentsProvider = FutureProvider.autoDispose
 
   return ref
       .watch(gtmExpenseRepositoryProvider)
-      .getExpensePayments(expenseId: expenseId);
+      .getPaymentHistory(expenseId: expenseId);
 });
 
 // ============================================================================
@@ -302,7 +302,7 @@ class GtmExpenseActions {
     required String expenseId,
     required String shopId,
   }) async {
-    final result = await _repository.submitExpense(
+    final result = await _repository.submitForApproval(
       expenseId: expenseId,
       shopId: shopId,
     );
@@ -393,7 +393,7 @@ class GtmExpenseActions {
     String? reference,
     DateTime? paymentDate,
   }) async {
-    final result = await _repository.recordExpensePayment(
+    final result = await _repository.recordPayment(
       expenseId: expenseId,
       amount: amount,
       accountId: accountId,

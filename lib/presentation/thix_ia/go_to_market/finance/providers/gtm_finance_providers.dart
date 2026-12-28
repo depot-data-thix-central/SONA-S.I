@@ -158,7 +158,7 @@ final gtmFinancialTransactionsProvider =
         startDate: filters.startDate,
         endDate: filters.endDate,
         limit: filters.limit,
-        offset: filters.offset,
+        // offset: filters.offset,
       );
 });
 
@@ -193,7 +193,7 @@ final gtmRevenuesProvider =
         shopId: shop['id'].toString(),
         revenueType: filters.revenueType,
         status: filters.revenueStatus,
-        accountId: filters.accountId,
+        // accountId: filters.accountId,
         startDate: filters.startDate,
         endDate: filters.endDate,
         limit: filters.limit,

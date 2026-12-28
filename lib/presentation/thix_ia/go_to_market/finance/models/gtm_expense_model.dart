@@ -19,6 +19,17 @@
 //   created_at timestamptz, updated_at timestamptz.
 
 class GtmExpenseModel {
+
+  static const String paymentUnpaid = 'unpaid';
+  static const String paymentPartiallyPaid = 'partially_paid';
+  static const String paymentPaid = 'paid';
+  static const String paymentCancelled = 'cancelled';
+
+  static const String approvalDraft = 'draft';
+  static const String approvalPending = 'pending';
+  static const String approvalApproved = 'approved';
+  static const String approvalRejected = 'rejected';
+
   const GtmExpenseModel({
     this.id,
     required this.shopId,
@@ -152,6 +163,7 @@ class GtmExpenseModel {
   bool get isPending => approvalStatus == 'pending';
   bool get isRejected => approvalStatus == 'rejected';
   bool get isDraft => approvalStatus == 'draft';
+  bool get canSubmit => isDraft;
 
   /// ✅ Retard par JOUR calendaire (échéance aujourd'hui ≠ en retard).
   bool get isOverdue {

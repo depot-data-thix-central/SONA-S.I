@@ -254,9 +254,7 @@ class GtmExpenseRepository {
   /// Crée une nouvelle dépense.
   Future<GtmExpenseModel> createExpense(GtmExpenseModel expense) async {
     final errors = expense.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final payload = expense.toInsertJson();
@@ -279,9 +277,7 @@ class GtmExpenseRepository {
     }
 
     final errors = expense.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     // Vérifier que la dépense peut être éditée
     if (!expense.canEdit) {

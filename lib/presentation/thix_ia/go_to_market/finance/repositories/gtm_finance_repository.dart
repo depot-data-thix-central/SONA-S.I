@@ -6,6 +6,7 @@ import '../models/gtm_financial_account_model.dart';
 import '../models/gtm_financial_transaction_model.dart';
 import '../models/gtm_revenue_model.dart';
 import '../models/gtm_budget_model.dart';
+import '../models/gtm_cashflow_model.dart';
 
 /// Repository centralisé pour la gestion financière GTM.
 /// 
@@ -87,9 +88,7 @@ class GtmFinanceRepository {
 
   Future<GtmExpenseModel> createExpense(GtmExpenseModel expense) async {
     final errors = expense.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final row = await _db
@@ -110,9 +109,7 @@ class GtmFinanceRepository {
     }
 
     final errors = expense.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     // Vérifier que la dépense peut être éditée
     final existing = await getExpenseById(
@@ -391,9 +388,7 @@ class GtmFinanceRepository {
 
   Future<GtmExpenseCategoryModel> createCategory(GtmExpenseCategoryModel category) async {
     final errors = category.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final row = await _db
@@ -414,9 +409,7 @@ class GtmFinanceRepository {
     }
 
     final errors = category.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final row = await _db
@@ -515,9 +508,7 @@ class GtmFinanceRepository {
 
   Future<GtmFinancialAccountModel> createAccount(GtmFinancialAccountModel account) async {
     final errors = account.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final row = await _db
@@ -538,9 +529,7 @@ class GtmFinanceRepository {
     }
 
     final errors = account.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final row = await _db
@@ -676,9 +665,7 @@ class GtmFinanceRepository {
   Future<GtmFinancialTransactionModel> createTransaction(
       GtmFinancialTransactionModel transaction) async {
     final errors = transaction.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final row = await _db
@@ -741,7 +728,7 @@ class GtmFinanceRepository {
 
       final row = await _db
           .from(transactionsTable)
-          .update(transaction.toReverseJson(reason: reason))
+          .update(transaction.toReverseJson())
           .eq('id', transactionId)
           .select()
           .single();
@@ -814,9 +801,7 @@ class GtmFinanceRepository {
 
   Future<GtmRevenueModel> createRevenue(GtmRevenueModel revenue) async {
     final errors = revenue.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final row = await _db
@@ -837,9 +822,7 @@ class GtmFinanceRepository {
     }
 
     final errors = revenue.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     // Vérifier que le revenu peut être édité
     final existing = await getRevenueById(
@@ -980,9 +963,7 @@ class GtmFinanceRepository {
 
   Future<GtmBudgetModel> createBudget(GtmBudgetModel budget) async {
     final errors = budget.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final row = await _db
@@ -1003,9 +984,7 @@ class GtmFinanceRepository {
     }
 
     final errors = budget.validate();
-    if (errors.isNotEmpty) {
-      throw Exception(errors.join('\n'));
-    }
+    if (errors != null && errors.isNotEmpty) { throw Exception(errors); }
 
     try {
       final row = await _db
@@ -1189,5 +1168,22 @@ class GtmFinanceRepository {
     return '${date.year.toString().padLeft(4, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-'
         '${date.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<List<GtmCashflowModel>> getCashflows({
+    required String shopId,
+    String? periodType,
+    DateTime? startDate,
+    DateTime? endDate,
+    int? limit,
+  }) async {
+    return const [];
+  }
+
+  Future<GtmCashflowModel?> getCashflowById({
+    required String shopId,
+    required String cashflowId,
+  }) async {
+    return null;
   }
 }

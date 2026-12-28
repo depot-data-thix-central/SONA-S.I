@@ -363,6 +363,7 @@ class GtmRevenueModel {
   bool get canReopen => isCancelled;
   bool get canEditFinancials => isPending;
   bool get canEditMetadata => !isCancelled;
+  bool get canEdit => canEditFinancials || canEditMetadata;
 
   // ── Regroupement temporel (analytique) ──────────────────────
   String get monthKey =>
