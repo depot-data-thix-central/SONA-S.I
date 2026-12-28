@@ -268,26 +268,27 @@ class _GtmInvoiceFormPageState extends ConsumerState<GtmInvoiceFormPage> {
     }
 
     try {
-      final inserted = await gtmDb
-          .from('gtm_customers')
-          .insert({
-            'shop_id': widget.shopId,
-            'name': v['name']!.trim(),
-            'phone': phone,
-            'email': v['email']?.trim() ?? '',
-          })
-          .select()
-          .single();
+    final inserted = await gtmCreateOrGetCustomer(
+      shopId: widget.shopId,
+      name: v['name']!.trim(),
+      phone: phone,
+      email: v['email']?.trim(),
+    );
 
-      ref.invalidate(gtmCustomersProvider(widget.shopId));
-      setState(() {
-        _customerId = inserted['id']?.toString();
-        _manualCustomer = false;
-      });
-      _message('Client créé');
-    } catch (e) {
-      _message('Erreur : $e', error: true);
-    }
+    ref.invalidate(gtmCustomersProvider(widget.shopId));
+
+    if (!mounted) return;
+
+    setState(() {
+      _customerId = inserted['id']?.toString();
+      _manualCustomer = false;
+    });
+
+    _message('Client sélectionné');
+  } catch (e) {
+    if (!mounted) return;
+    _message('Erreur : $e', error: true);
+  }
   }
 
   // ═════════════════════════════════════════════════════════════

@@ -408,11 +408,37 @@ class _GtmState extends ConsumerState<GtmHomePage>
 
     await _run(() async {
       if (customer == null) {
-        await gtmDb.from('gtm_customers').insert(data);
+        await gtmCreateOrGetCustomer(
+          shopId: shop,
+          name: v['name']!.trim(),
+          phone: phone,
+          notes: v['notes']!.trim(),
+          marketingConsent: v['marketing_consent'] == 'true',
+        );
       } else {
+        final duplicate = await gtmDb
+            .from('gtm_customers')
+            .select('id')
+            .eq('shop_id', shop)
+            .eq('phone', phone)
+            .neq('id', customer['id'])
+            .maybeSingle();
+
+        if (duplicate != null) {
+          throw Exception(
+            gs(
+              context,
+              'Ce numéro appartient déjà à un autre client.',
+              'This phone number already belongs to another customer.',
+              'Nambari hii tayari inatumiwa na mteja mwingine.',
+            ),
+          );
+        }
+
         await gtmDb
             .from('gtm_customers')
             .update(data)
+            .eq('shop_id', shop)
             .eq('id', customer['id']);
       }
     }, shopId: shop);

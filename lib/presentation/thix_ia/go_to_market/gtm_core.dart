@@ -42,6 +42,71 @@ String gtmMoney(Object? value, String currency) {
 
 SupabaseClient get gtmDb => Supabase.instance.client;
 
+/// Crée un client ou retourne le client existant
+/// pour éviter les doublons (shop_id + phone).
+Future<Row_> gtmCreateOrGetCustomer({
+  required String shopId,
+  required String name,
+  required String phone,
+  String? email,
+  String? notes,
+  bool marketingConsent = false,
+}) async {
+  final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+
+  if (cleanPhone.isEmpty) {
+    throw ArgumentError('Numéro de téléphone invalide.');
+  }
+
+  Future<Row_?> findExisting() async {
+    final result = await gtmDb
+        .from('gtm_customers')
+        .select()
+        .eq('shop_id', shopId)
+        .eq('phone', cleanPhone)
+        .maybeSingle();
+
+    return result == null
+        ? null
+        : Map<String, dynamic>.from(result);
+  }
+
+  final existing = await findExisting();
+  if (existing != null) return existing;
+
+  final data = <String, dynamic>{
+    'shop_id': shopId,
+    'name': name.trim(),
+    'phone': cleanPhone,
+    'marketing_consent': marketingConsent,
+  };
+
+  if (email != null && email.trim().isNotEmpty) {
+    data['email'] = email.trim();
+  }
+
+  if (notes != null) {
+    data['notes'] = notes.trim();
+  }
+
+  try {
+    final inserted = await gtmDb
+        .from('gtm_customers')
+        .insert(data)
+        .select()
+        .single();
+
+    return Map<String, dynamic>.from(inserted);
+  } on PostgrestException catch (e) {
+    if (e.code == '23505') {
+      final concurrent = await findExisting();
+      if (concurrent != null) return concurrent;
+    }
+    rethrow;
+  }
+}
+
+
 /// Toast unifié Go to Market (SnackBar flottant)
 void gtmToast(BuildContext c, String msg, {bool error = false}) {
   ScaffoldMessenger.of(c)
