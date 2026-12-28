@@ -181,9 +181,40 @@ class GtmBudgetRepository {
     }
 
     try {
+      final now = DateTime.now().toUtc().toIso8601String();
+      final Map<String, dynamic> payload;
+
+      switch (status) {
+        case 'active':
+          payload = {
+            'status': 'active',
+            'archived_at': null,
+            'updated_at': now,
+          };
+          break;
+        case 'completed':
+          payload = {
+            'status': 'completed',
+            'completed_at': now,
+            'updated_at': now,
+          };
+          break;
+        case 'archived':
+          payload = {
+            'status': 'archived',
+            'archived_at': now,
+            'updated_at': now,
+          };
+          break;
+        default:
+          throw ArgumentError(
+            'Transition de statut non prise en charge : $status',
+          );
+      }
+
       final row = await _db
           .from(table)
-          .update({'status': status})
+          .update(payload)
           .eq('shop_id', shopId)
           .eq('id', budgetId)
           .select()

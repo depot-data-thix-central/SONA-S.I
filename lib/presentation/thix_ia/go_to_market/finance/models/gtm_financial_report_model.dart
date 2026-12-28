@@ -6,6 +6,7 @@ class GtmFinancialReportModel {
   final String? id;
   final String shopId;
   final String ownerId;
+  final int? fileSize;
 
   final String title;
   final String reportType;

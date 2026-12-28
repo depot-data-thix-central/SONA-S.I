@@ -243,7 +243,7 @@ class GtmBudgetActions {
     return updated;
   }
 
-  Future<void> deleteDraft([dynamic budgetId, dynamic shopId]) async {
+  Future<void> deleteDraft({required String budgetId}) async {
     final shop = await ref.read(gtmShopProvider.future);
 
     if (shop == null || shop['id'] == null) {
@@ -266,11 +266,79 @@ class GtmBudgetActions {
     ref.invalidate(gtmBudgetSummaryProvider);
   }
 
-  Future<void> delete({dynamic budgetId, dynamic shopId}) async {}
-  Future<void> activate({dynamic budgetId, dynamic shopId}) async {}
-  Future<void> complete({dynamic budgetId, dynamic shopId}) async {}
-  Future<void> archive({dynamic budgetId, dynamic shopId}) async {}
-  Future<void> reopen({dynamic budgetId, dynamic shopId}) async {}
+  Future<void> _transition({
+    required String budgetId,
+    required bool Function(GtmBudgetModel) canTransition,
+    required String status,
+    required String actionLabel,
+  }) async {
+    final budget = await ref.read(gtmBudgetDetailProvider(budgetId).future);
+
+    if (budget == null) {
+      throw StateError('Budget introuvable ou inaccessible.');
+    }
+
+    if (!canTransition(budget)) {
+      throw StateError('Transition impossible : $actionLabel.');
+    }
+
+    await changeStatus(budgetId: budgetId, status: status);
+  }
+
+  Future<void> delete({dynamic budgetId, dynamic shopId}) async {
+    if (budgetId == null) {
+      throw ArgumentError('Identifiant du budget manquant.');
+    }
+    await deleteDraft(budgetId: budgetId.toString());
+  }
+
+  Future<void> activate({dynamic budgetId, dynamic shopId}) async {
+    if (budgetId == null) {
+      throw ArgumentError('Identifiant du budget manquant.');
+    }
+    await _transition(
+      budgetId: budgetId.toString(),
+      canTransition: (budget) => budget.canActivate,
+      status: 'active',
+      actionLabel: 'activation',
+    );
+  }
+
+  Future<void> complete({dynamic budgetId, dynamic shopId}) async {
+    if (budgetId == null) {
+      throw ArgumentError('Identifiant du budget manquant.');
+    }
+    await _transition(
+      budgetId: budgetId.toString(),
+      canTransition: (budget) => budget.canComplete,
+      status: 'completed',
+      actionLabel: 'clôture',
+    );
+  }
+
+  Future<void> archive({dynamic budgetId, dynamic shopId}) async {
+    if (budgetId == null) {
+      throw ArgumentError('Identifiant du budget manquant.');
+    }
+    await _transition(
+      budgetId: budgetId.toString(),
+      canTransition: (budget) => budget.canArchive,
+      status: 'archived',
+      actionLabel: 'archivage',
+    );
+  }
+
+  Future<void> reopen({dynamic budgetId, dynamic shopId}) async {
+    if (budgetId == null) {
+      throw ArgumentError('Identifiant du budget manquant.');
+    }
+    await _transition(
+      budgetId: budgetId.toString(),
+      canTransition: (budget) => budget.canReopen,
+      status: 'active',
+      actionLabel: 'réactivation',
+    );
+  }
 }
 
 final gtmBudgetActionsProvider = Provider<GtmBudgetActions>((ref) => GtmBudgetActions(ref));

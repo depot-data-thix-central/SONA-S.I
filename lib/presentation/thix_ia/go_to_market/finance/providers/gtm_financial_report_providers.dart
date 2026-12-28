@@ -198,7 +198,7 @@ class GtmFinancialReportActions {
     return updated;
   }
 
-  Future<GtmFinancialReportModel> archive(String reportId) async {
+  Future<GtmFinancialReportModel> archive({required String reportId}) async {
     final shop = await ref.read(gtmShopProvider.future);
 
     if (shop == null || shop['id'] == null) {
@@ -216,7 +216,7 @@ class GtmFinancialReportActions {
     return archived;
   }
 
-  Future<void> deleteDraft([dynamic reportId, dynamic shopId]) async {
+  Future<void> deleteDraft({required String reportId}) async {
     final shop = await ref.read(gtmShopProvider.future);
 
     if (shop == null || shop['id'] == null) {

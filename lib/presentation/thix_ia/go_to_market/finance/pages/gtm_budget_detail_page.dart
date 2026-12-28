@@ -165,7 +165,6 @@ class _GtmBudgetDetailPageState extends ConsumerState<GtmBudgetDetailPage> {
     await _run(() async {
       await ref.read(gtmBudgetActionsProvider).deleteDraft(
             budgetId: budget.id!,
-            shopId: budget.shopId,
           );
       if (!mounted) return;
       _toast(gs(context, 'Brouillon supprimé.', 'Draft deleted.', 'Rasimu imefutwa.'));

@@ -125,7 +125,6 @@ class _GtmFinancialReportsPageState extends ConsumerState<GtmFinancialReportsPag
     try {
       await ref.read(gtmFinancialReportActionsProvider).archive(
             reportId: report.id!,
-            shopId: report.shopId,
           );
       if (!mounted) return;
       _showSuccess(gs(context, 'Rapport archivé', 'Report archived', 'Ripoti imehifadhiwa'));
@@ -173,7 +172,6 @@ class _GtmFinancialReportsPageState extends ConsumerState<GtmFinancialReportsPag
     try {
       await ref.read(gtmFinancialReportActionsProvider).deleteDraft(
             reportId: report.id!,
-            shopId: report.shopId,
           );
       if (!mounted) return;
       _showSuccess(gs(context, 'Brouillon supprimé', 'Draft deleted', 'Rasimu imefutwa'));
@@ -1595,6 +1593,7 @@ class _ReportFormSheetState extends State<_ReportFormSheet> {
 
     final report = GtmFinancialReportModel(
       shopId: widget.shopId,
+      ownerId: gtmDb.auth.currentUser!.id,
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
       reportType: _reportType,

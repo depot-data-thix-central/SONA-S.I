@@ -108,7 +108,7 @@ class GtmFinancialReportDetailPage extends ConsumerWidget {
     try {
       await ref
           .read(gtmFinancialReportActionsProvider)
-          .archive(report.id!);
+          .archive(reportId: report.id!);
 
       if (!context.mounted) return;
 
@@ -152,7 +152,7 @@ class GtmFinancialReportDetailPage extends ConsumerWidget {
     try {
       await ref
           .read(gtmFinancialReportActionsProvider)
-          .deleteDraft(report.id!);
+          .deleteDraft(reportId: report.id!);
 
       if (!context.mounted) return;
 
