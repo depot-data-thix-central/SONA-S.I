@@ -2911,7 +2911,6 @@ class _TlProductGalleryState extends ConsumerState<TlProductGallery> {
               children: [
                 Icon(Icons.photo_library_outlined,
                     size: 32, color: TlUi.soft),
-                SizedBox(height: 8)
                 SizedBox(height: 8),
                 Text('Aucun média disponible.',
                     style: TextStyle(fontSize: 12, color: TlUi.soft)),
