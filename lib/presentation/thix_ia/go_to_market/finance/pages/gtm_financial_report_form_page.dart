@@ -180,10 +180,25 @@ class _GtmFinancialReportFormPageState
       return;
     }
 
+    final currentUserId =
+        Supabase.instance.client.auth.currentUser?.id;
+
+    final ownerId = widget.report?.ownerId ?? currentUserId;
+
+    if (ownerId == null || ownerId.trim().isEmpty) {
+      _showError(gs(
+        context,
+        'Session utilisateur invalide. Reconnectez-vous avant de continuer.',
+        'Invalid user session. Please sign in again.',
+        'Kipindi cha mtumiaji si sahihi. Tafadhali ingia tena.',
+      ));
+      return;
+    }
+
     final report = GtmFinancialReportModel(
       id: widget.report?.id,
       shopId: shopId,
-      ownerId: widget.report?.ownerId ?? Supabase.instance.client.auth.currentUser?.id,
+      ownerId: ownerId,
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
       reportType: _reportType,
@@ -199,7 +214,7 @@ class _GtmFinancialReportFormPageState
       status: widget.report?.status ?? 'draft',
       exportFormat: _exportFormat,
       notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
-      createdBy: widget.report?.createdBy ?? Supabase.instance.client.auth.currentUser?.id,
+      createdBy: widget.report?.createdBy ?? ownerId,
       createdAt: widget.report?.createdAt,
       updatedAt: widget.report?.updatedAt,
       generatedAt: widget.report?.generatedAt,
