@@ -398,7 +398,7 @@ class GtmExpenseActions {
       expenseId: expenseId,
       amount: amount,
       accountId: accountId,
-      paymentMethod: paymentMethod,
+      paymentMethod: paymentMethod ?? 'cash',
       reference: reference,
       paymentDate: paymentDate,
     );
