@@ -686,7 +686,6 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
       backgroundColor: _C.violet,
       foregroundColor: Colors.white,
       elevation: 2,
-      visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       onPressed: () => _open(const TestLabCreatePage()),

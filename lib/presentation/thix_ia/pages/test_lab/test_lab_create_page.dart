@@ -23,6 +23,7 @@ import 'package:video_player/video_player.dart';
 
 import 'test_lab_core.dart';
 import 'test_lab_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 // ─────────────────────────────── Palette ────────────────────────────────────
 
@@ -200,7 +201,10 @@ const List<String> _languages = [
 // ─────────────────────────────── Page ───────────────────────────────────────
 
 class TestLabCreatePage extends ConsumerStatefulWidget {
-  const TestLabCreatePage({super.key});
+  const TestLabCreatePage({super.key, this.campaignId});
+
+  /// Si non null → mode édition (formulaire pré-rempli).
+  final String? campaignId;
 
   @override
   ConsumerState<TestLabCreatePage> createState() => _TestLabCreatePageState();
@@ -274,6 +278,13 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
   bool _consentError = false;
   bool _loading = false;
   bool _busyVideo = false;
+
+  // ── Mode édition ──
+  bool _loadingExisting = false;
+  String _currentStatus = 'draft';
+  Map<String, dynamic> _existingMedia = {};
+
+  bool get _isEdit => widget.campaignId != null;
   double? _progressValue;
   String _progressLabel = '';
   String _accessCode = _genCode();
@@ -310,6 +321,97 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
     }
     final now = DateTime.now();
     _startsOn = DateTime(now.year, now.month, now.day);
+    if (_isEdit) _loadExisting();
+  }
+
+  Future<void> _loadExisting() async {
+    setState(() => _loadingExisting = true);
+    try {
+      final row = await Supabase.instance.client
+          .from('test_lab_campaigns')
+          .select()
+          .eq('id', widget.campaignId!)
+          .maybeSingle();
+
+      if (row == null) {
+        if (mounted) {
+          _msg('Campagne introuvable.', color: TlUi.coral);
+          Navigator.of(context).pop();
+        }
+        return;
+      }
+
+      final c = TlCampaign(row);
+
+      _name.text = c.name;
+      _product.text = c.text('product');
+      _description.text = c.text('description');
+      _objective.text = c.text('objective');
+      _instructions.text = c.text('instructions');
+      _city.text = c.city;
+      _country.text = c.country;
+      _seats.text = (c.seats > 0 ? c.seats : 10).toString();
+      _reward.text = c.reward;
+      _safety.text = c.safetyInfo;
+      _variantA.text = c.variantA;
+      _variantB.text = c.variantB;
+      _variantADesc.text = c.variantADesc;
+      _variantBDesc.text = c.variantBDesc;
+      _amount.text = (c.rewardAmount ?? 0) > 0 ? '${c.rewardAmount}' : '';
+      _venue.text = c.venue;
+      _company.text = c.text('company_target');
+      _audienceNotes.text = c.text('audience_notes');
+
+      final mediaRaw = row['media'];
+      if (mediaRaw is Map) {
+        _existingMedia = Map<String, dynamic>.from(mediaRaw);
+      }
+
+      _questions.clear();
+      final rawQ = row['questions'];
+      if (rawQ is List) {
+        for (final q in rawQ) {
+          if (q is Map) {
+            _questions.add(_Question(
+              id: (q['id'] ?? DateTime.now().microsecondsSinceEpoch).toString(),
+              text: (q['text'] ?? '').toString(),
+              type: (q['type'] ?? 'text').toString(),
+              options: (q['options'] as List?)
+                      ?.map((e) => e.toString()).toList() ??
+                  const [],
+              required: q['required'] == true,
+            ));
+          }
+        }
+      }
+
+      setState(() {
+        _currentStatus = c.status;
+        _category = tlCategories.containsKey(c.category) ? c.category : 'food';
+        _testType = tlTypes.containsKey(c.testType) ? c.testType : 'remote';
+        _channel = c.remoteChannel.isNotEmpty ? c.remoteChannel : 'whatsapp';
+        _visibility = c.visibility.isNotEmpty ? c.visibility : 'public';
+        _gender = tlGenders.containsKey(c.gender) ? c.gender : 'all';
+        _rewardType = c.rewardType.isNotEmpty ? c.rewardType : 'none';
+        _currency = c.rewardCurrency.isNotEmpty ? c.rewardCurrency : 'USD';
+        _age = RangeValues(
+          (c.ageMin ?? 18).toDouble().clamp(16, 70),
+          (c.ageMax ?? 45).toDouble().clamp(16, 70),
+        );
+        _langs
+          ..clear()
+          ..addAll(c.languages.isEmpty ? ['Français'] : c.languages);
+        _split = c.variantSplit ?? 50;
+        _adultsOnly = c.adultsOnly;
+        _accessCode = c.accessCode.isNotEmpty ? c.accessCode : _genCode();
+        _startsOn = c.startsOn ?? _startsOn;
+        _endsOn = c.endsOn;
+      });
+    } catch (e) {
+      if (mounted) _msg('Chargement impossible : $e', color: TlUi.coral);
+    } finally {
+      if (mounted) setState(() => _loadingExisting = false);
+    }
   }
 
   void _touch() {
@@ -450,11 +552,15 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Abandonner la création ?',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: TlUi.ink)),
-        content: const Text(
-          'Les informations non publiées seront perdues. Vous pouvez aussi enregistrer un brouillon depuis l’icône de sauvegarde.',
-          style: TextStyle(fontSize: 12.5, height: 1.5, color: TlUi.soft),
+        title: Text(
+          _isEdit ? 'Abandonner les modifications ?' : 'Abandonner la création ?',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: TlUi.ink),
+        ),
+        content: Text(
+          _isEdit
+              ? 'Les modifications non enregistrées seront perdues.'
+              : 'Les informations non publiées seront perdues. Vous pouvez aussi enregistrer un brouillon depuis l’icône de sauvegarde.',
+          style: const TextStyle(fontSize: 12.5, height: 1.5, color: TlUi.soft),
         ),
         actions: [
           TextButton(
@@ -1038,12 +1144,12 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
 
   // ─────────────────────────── Publication ──────────────────────────────────
 
-  Map<String, dynamic> _buildData(String uid, String status) {
+  Map<String, dynamic> _buildData(String uid, String? status) {
     final photosManifest = _photos.map((p) => p.name).toList();
     final videosManifest = _videos
         .map((v) => {'name': v.file.name, 'size': v.size, 'duration_s': v.duration.inSeconds})
         .toList();
-    return {
+    final data = <String, dynamic>{
       'owner_id': uid,
       'name': _name.text.trim(),
       'product': _product.text.trim(),
@@ -1064,7 +1170,6 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
       'reward_currency': _needsAmount ? _currency : '',
       'safety_info': _safety.text.trim(),
       'adults_only': _adultsOnly,
-      'status': status,
       'variant_a': _hasAb ? _variantA.text.trim() : '',
       'variant_b': _hasAb ? _variantB.text.trim() : '',
       'variant_a_desc': _hasAb ? _variantADesc.text.trim() : '',
@@ -1082,8 +1187,12 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
       'company_target': _testType == 'b2b' ? _company.text.trim() : '',
       'questions': _questions.map((q) => q.toMap()).toList(),
       'media': {'photos': photosManifest, 'videos': videosManifest},
-      'rules_accepted': status == 'recruiting',
     };
+    if (status != null) {
+      data['status'] = status;
+      data['rules_accepted'] = status == 'recruiting';
+    }
+    return data;
   }
 
   Future<void> _submit({required bool draft}) async {
@@ -1119,6 +1228,11 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
     final uid = _repo.uid;
     if (uid == null) {
       _msg('Vous devez être connecté pour créer une campagne.', color: TlUi.coral);
+      return;
+    }
+
+    if (_isEdit) {
+      await _submitEdit(uid: uid, draft: draft);
       return;
     }
 
@@ -1198,6 +1312,91 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
     }
   }
 
+  Future<void> _submitEdit({required String uid, required bool draft}) async {
+    setState(() {
+      _loading = true;
+      _progressValue = null;
+      _progressLabel = draft ? 'Enregistrement du brouillon…' : 'Mise à jour…';
+    });
+
+    try {
+      final targetStatus = draft
+          ? 'draft'
+          : (const {'draft', 'rejected', 'pending_review'}.contains(_currentStatus)
+              ? 'recruiting'
+              : _currentStatus);
+
+      final payload = _buildData(uid, targetStatus);
+      payload.remove('owner_id');
+
+      final existingPhotos =
+          ((_existingMedia['photos'] as List?) ?? const [])
+              .map((e) => e.toString()).toList();
+      final existingVideos = (_existingMedia['videos'] as List?) ?? const [];
+
+      payload['media'] = {
+        'photos': [...existingPhotos, ..._photos.map((p) => p.name).toList()],
+        'videos': [
+          ...existingVideos,
+          ..._videos.map((v) => {
+                'name': v.file.name,
+                'size': v.size,
+                'duration_s': v.duration.inSeconds,
+              }),
+        ],
+      };
+
+      await Supabase.instance.client
+          .from('test_lab_campaigns')
+          .update(payload)
+          .eq('id', widget.campaignId!);
+
+      final total = _photos.length + _videos.length;
+      var done = 0;
+      for (final photo in _photos) {
+        if (mounted) {
+          setState(() {
+            _progressValue = total == 0 ? null : done / total;
+            _progressLabel = 'Envoi des photos · ${done + 1}/$total';
+          });
+        }
+        try {
+          await _repo.upload('${widget.campaignId}/product', photo);
+        } catch (e) {
+          debugPrint('Erreur upload ${photo.name}: $e');
+        }
+        done++;
+      }
+      for (final video in _videos) {
+        if (mounted) {
+          setState(() {
+            _progressValue = total == 0 ? null : done / total;
+            _progressLabel = 'Envoi des vidéos · ${done + 1}/$total';
+          });
+        }
+        try {
+          await _repo.upload('${widget.campaignId}/video', video.file);
+        } catch (e) {
+          debugPrint('Erreur upload ${video.file.name}: $e');
+        }
+        done++;
+      }
+
+      if (!mounted) return;
+      await _resultDialog(
+        id: widget.campaignId!,
+        draft: draft,
+        uploaded: _photos.length + _videos.length,
+        failed: 0,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) _msg('Erreur lors de la mise à jour : $e', color: TlUi.coral);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _resultDialog({
     required String id,
     required bool draft,
@@ -1238,7 +1437,9 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
               ),
               const SizedBox(height: 16),
               Text(
-                draft ? 'Brouillon enregistré' : 'Campagne publiée !',
+                draft
+                    ? (_isEdit ? 'Modifications enregistrées (brouillon)' : 'Brouillon enregistré')
+                    : (_isEdit ? 'Campagne mise à jour' : 'Campagne publiée !'),
                 style: const TextStyle(
                     fontSize: 17, fontWeight: FontWeight.w800, color: TlUi.ink),
               ),
@@ -1316,6 +1517,25 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loadingExisting) {
+      return Scaffold(
+        backgroundColor: TlUi.bg,
+        appBar: AppBar(
+          backgroundColor: TlUi.bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          toolbarHeight: 52,
+          leading: IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.arrow_back_rounded, color: TlUi.ink),
+          ),
+          title: const Text('Chargement…',
+              style: TextStyle(color: TlUi.ink, fontSize: 17, fontWeight: FontWeight.w800)),
+        ),
+        body: const Center(child: CircularProgressIndicator(color: _C.navy)),
+      );
+    }
+
     return PopScope(
       canPop: !_loading && !_dirty,
       onPopInvokedWithResult: (didPop, result) {
@@ -1332,8 +1552,10 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
             onPressed: _loading ? null : _confirmDiscard,
             icon: const Icon(Icons.arrow_back_rounded, color: TlUi.ink),
           ),
-          title: const Text('Nouvelle campagne',
-              style: TextStyle(color: TlUi.ink, fontSize: 17, fontWeight: FontWeight.w800)),
+          title: Text(
+            _isEdit ? 'Modifier la campagne' : 'Nouvelle campagne',
+            style: const TextStyle(color: TlUi.ink, fontSize: 17, fontWeight: FontWeight.w800),
+          ),
           actions: [
             IconButton(
               tooltip: 'Enregistrer comme brouillon',
@@ -3512,7 +3734,9 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: _gradientButton(
-                            label: last ? 'Publier ma campagne' : 'Continuer',
+                            label: last
+                                ? (_isEdit ? 'Enregistrer' : 'Publier ma campagne')
+                                : 'Continuer',
                             icon: last ? Icons.send_rounded : Icons.arrow_forward_rounded,
                             onTap: last ? () => _submit(draft: false) : _next,
                           ),
