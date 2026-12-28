@@ -733,7 +733,7 @@ class _GtmFinanceHomePageState extends ConsumerState<GtmFinanceHomePage> {
     final categoryBreakdown = categoryMap.entries.map((entry) {
       final cat = categories.firstWhere(
         (c) => c.id == entry.key,
-        orElse: () => GtmExpenseCategoryModel(
+        orElse: () => GtmExpenseCategoryModel(shopId: '', 
           id: entry.key,
           name: gs(context, 'Non catégorisé', 'Uncategorized', 'Haijawekwa kategoria'),
           color: '#6F7D8C',

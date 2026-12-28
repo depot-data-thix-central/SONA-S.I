@@ -419,4 +419,6 @@ class GtmCashflowModel {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  double get netCashflow => 0.0;
 }

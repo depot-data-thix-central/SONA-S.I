@@ -738,4 +738,6 @@ class GtmBudgetModel {
   String toString() =>
       'GtmBudgetModel(id: $id, name: $name, period: $periodType, '
       'status: $status, budget: $budgetAmount $currency, spent: $spentAmount)';
+
+  bool get canDelete => isDraft;
 }

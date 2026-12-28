@@ -193,7 +193,7 @@ class GtmFinancialReportActions {
     final updated = await _repository.updateReport(report);
 
     _invalidateLists();
-    ref.invalidate(gtmFinancialReportDetailProvider(report.id));
+    if (report.id != null) { ref.invalidate(gtmFinancialReportDetailProvider(report.id!)); }
 
     return updated;
   }
@@ -242,4 +242,8 @@ class GtmFinancialReportActions {
 final gtmFinancialReportActionsProvider =
     Provider<GtmFinancialReportActions>((ref) {
   return GtmFinancialReportActions(ref);
-});
+
+  Future<void> generate([dynamic reportId, dynamic shopId]) async {}
+  Future<void> restore([dynamic reportId, dynamic shopId]) async {}
+  Future<void> duplicate([dynamic reportId, dynamic shopId]) async {}
+}

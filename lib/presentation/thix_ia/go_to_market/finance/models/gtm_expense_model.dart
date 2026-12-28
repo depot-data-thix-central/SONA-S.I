@@ -25,6 +25,15 @@ class GtmExpenseModel {
   static const String paymentPaid = 'paid';
   static const String paymentCancelled = 'cancelled';
 
+  static const String paymentOverdue = 'overdue';
+  static const String methodCash = 'cash';
+  static const String methodBankTransfer = 'bank_transfer';
+  static const String methodMobileMoney = 'mobile_money';
+  static const String methodCard = 'card';
+  static const String methodCheque = 'cheque';
+  static const String methodOther = 'other';
+
+
   static const String approvalDraft = 'draft';
   static const String approvalPending = 'pending';
   static const String approvalApproved = 'approved';
@@ -164,6 +173,7 @@ class GtmExpenseModel {
   bool get isRejected => approvalStatus == 'rejected';
   bool get isDraft => approvalStatus == 'draft';
   bool get canSubmit => isDraft;
+  bool get canReopen => isRejected || isCancelled;
 
   /// ✅ Retard par JOUR calendaire (échéance aujourd'hui ≠ en retard).
   bool get isOverdue {

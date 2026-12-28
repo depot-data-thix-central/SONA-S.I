@@ -1426,14 +1426,7 @@ class _FinanceHub extends StatelessWidget {
       ),
       onOpenBudgets: () => _push(
         context,
-        GtmBudgetsPage(
-          onOpenBudget: (budget) => _push(
-            context,
-            GtmBudgetDetailPage(
-              budgetId: budget.id!,
-              onEdit: () => _push(
-                context,
-                GtmBudgetFormPage(budget: budget),
+        const GtmBudgetsPage(),
               ),
             ),
           ),

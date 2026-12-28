@@ -205,8 +205,8 @@ class _GtmExpenseFormPageState extends ConsumerState<GtmExpenseFormPage> {
     );
 
     final errors = expense.validate();
-    if (errors.isNotEmpty) {
-      _showError(errors.join('\n'));
+    if (errors != null && errors.isNotEmpty) {
+      _showError(errors);
       return;
     }
 

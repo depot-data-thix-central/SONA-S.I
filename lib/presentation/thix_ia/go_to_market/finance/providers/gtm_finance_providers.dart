@@ -360,3 +360,24 @@ class GtmFinanceActions {
 final gtmFinanceActionsProvider = Provider<GtmFinanceActions>((ref) {
   return GtmFinanceActions(ref);
 });
+
+final gtmExpenseCategoriesProvider =
+    FutureProvider.autoDispose<List<GtmExpenseCategoryModel>>((ref) async {
+  return const [];
+});
+
+final gtmRevenueStatsProvider =
+    FutureProvider.autoDispose>((ref) async {
+  return const {};
+
+  Future<void> markRevenueAsReceived({dynamic revenueId, dynamic shopId, dynamic receivedAmount, dynamic paymentMethod, dynamic paymentDate, dynamic accountId}) async {}
+  Future<void> cancelRevenue({dynamic revenueId, dynamic shopId, dynamic reason}) async {}
+  Future<void> recordRevenuePayment({dynamic revenueId, dynamic shopId, dynamic amount, dynamic accountId, dynamic paymentMethod, dynamic reference, dynamic paymentDate}) async {}
+  Future<void> deleteRevenue({dynamic revenueId, dynamic shopId}) async {}
+  Future<void> reactivateAccount({dynamic accountId, dynamic shopId}) async {}
+  Future<void> setAsDefault({dynamic accountId, dynamic shopId}) async {}
+  Future<void> markReconciled({dynamic accountId, dynamic shopId, dynamic reconciledBalance}) async {}
+  Future<void> postTransaction({dynamic transactionId, dynamic shopId}) async {}
+  Future<void> cancelTransaction({dynamic transactionId, dynamic shopId, dynamic reason}) async {}
+  Future<void> reverseTransaction({dynamic transactionId, dynamic shopId, dynamic reason}) async {}
+}

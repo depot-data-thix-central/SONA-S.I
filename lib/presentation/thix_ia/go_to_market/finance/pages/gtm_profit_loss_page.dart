@@ -205,7 +205,7 @@ class _GtmProfitLossPageState extends ConsumerState<GtmProfitLossPage> {
       final categoryId = expense.categoryId ?? 'uncategorized';
       final category = categories.firstWhere(
         (c) => c.id == categoryId,
-        orElse: () => GtmExpenseCategoryModel(
+        orElse: () => GtmExpenseCategoryModel(shopId: '', 
           id: categoryId,
           name: gs(context, 'Non catégorisé', 'Uncategorized', 'Haijawekwa kategoria'),
           color: '#6F7D8C',
@@ -1103,7 +1103,7 @@ class _TopExpensesList extends StatelessWidget {
             final index = entry.key;
             final expense = entry.value;
             return Padding(
-              padding: const EdgeInsets.only(bottom: index < expenses.length - 1 ? 12 : 0),
+              padding: EdgeInsets.only(bottom: index < expenses.length - 1 ? 12 : 0),
               child: _TopExpenseRow(rank: index + 1, expense: expense),
             );
           }),

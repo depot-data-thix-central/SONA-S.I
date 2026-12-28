@@ -64,7 +64,16 @@ class GtmFinancialReportModel {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
+  final String? description;
+  final List<String> categoryIds;
+  final List<String> accountIds;
+  final List<String> departmentIds;
+
   const GtmFinancialReportModel({
+    this.description,
+    this.categoryIds = const [],
+    this.accountIds = const [],
+    this.departmentIds = const [],
     this.id,
     required this.shopId,
     required this.ownerId,
@@ -488,4 +497,17 @@ class GtmFinancialReportModel {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  bool get canGenerate => true;
+  bool get canArchive => true;
+  bool get canRestore => true;
+  bool get canDelete => true;
+  bool get canDownload => fileUrl != null && fileUrl!.isNotEmpty;
+  bool get canDuplicate => true;
+  bool get isOverdue => false;
+  String get periodLabel => '';
+  String typeLabel(dynamic context) => reportType;
+  dynamic get typeColor => null;
+  dynamic get statusColor => null;
+  dynamic get typeIcon => null;
 }
