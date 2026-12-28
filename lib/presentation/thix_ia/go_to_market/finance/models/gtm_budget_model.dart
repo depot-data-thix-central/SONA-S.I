@@ -123,13 +123,7 @@ class GtmBudgetModel {
     archived,
   ];
 
-  static const List<double> alertThresholds = [
-    50,
-    70,
-    80,
-    90,
-    100,
-  ];
+  static const List<double> alertThresholds = [50, 70, 80, 90, 100];
 
   static const String defaultCurrency = 'USD';
 
@@ -155,10 +149,7 @@ class GtmBudgetModel {
     return json[key]?.toString() ?? fallback;
   }
 
-  static String? _nullableString(
-    Map<String, dynamic> json,
-    String key,
-  ) {
+  static String? _nullableString(Map<String, dynamic> json, String key) {
     final value = json[key];
     if (value == null) return null;
 
@@ -187,23 +178,15 @@ class GtmBudgetModel {
 
     if (value is bool) return value;
     if (value is num) return value != 0;
-
-    if (value is String) {
-      return value.toLowerCase() == 'true';
-    }
+    if (value is String) return value.toLowerCase() == 'true';
 
     return fallback;
   }
 
-  static DateTime? _date(
-    Map<String, dynamic> json,
-    String key,
-  ) {
+  static DateTime? _date(Map<String, dynamic> json, String key) {
     final value = json[key];
     if (value == null) return null;
-
     if (value is DateTime) return value;
-
     return DateTime.tryParse(value.toString());
   }
 
@@ -211,7 +194,10 @@ class GtmBudgetModel {
       value?.toUtc().toIso8601String();
 
   static String _safeEnum(
-      dynamic value, List<String> allowed, String fallback) {
+    dynamic value,
+    List<String> allowed,
+    String fallback,
+  ) {
     final s = value?.toString() ?? '';
     return allowed.contains(s) ? s : fallback;
   }
@@ -224,9 +210,7 @@ class GtmBudgetModel {
   // ---------------------------------------------------------------------------
   // FACTORY
   // ---------------------------------------------------------------------------
-  factory GtmBudgetModel.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory GtmBudgetModel.fromJson(Map<String, dynamic> json) {
     return GtmBudgetModel(
       id: _nullableString(json, 'id'),
       shopId: _string(json, 'shop_id'),
@@ -278,7 +262,7 @@ class GtmBudgetModel {
   }
 
   /// Factory pour un budget mensuel (mois en cours).
-  factory GtmBudgetModel.monthly(
+  factory GtmBudgetModel.forMonth(
     String shopId,
     String ownerId, {
     DateTime? month,
@@ -300,7 +284,7 @@ class GtmBudgetModel {
   }
 
   /// Factory pour un budget trimestriel.
-  factory GtmBudgetModel.quarterly(
+  factory GtmBudgetModel.forQuarter(
     String shopId,
     String ownerId, {
     DateTime? quarterDate,
@@ -324,7 +308,7 @@ class GtmBudgetModel {
   }
 
   /// Factory pour un budget annuel.
-  factory GtmBudgetModel.yearly(
+  factory GtmBudgetModel.forYear(
     String shopId,
     String ownerId, {
     int? year,
@@ -346,8 +330,18 @@ class GtmBudgetModel {
   }
 
   static String _monthName(int month) => const [
-        'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
-        'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
+        'Janvier',
+        'Février',
+        'Mars',
+        'Avril',
+        'Mai',
+        'Juin',
+        'Juillet',
+        'Août',
+        'Septembre',
+        'Octobre',
+        'Novembre',
+        'Décembre',
       ][month - 1];
 
   // ---------------------------------------------------------------------------
@@ -362,17 +356,20 @@ class GtmBudgetModel {
 
   double get spentPercentage {
     if (budgetAmount <= 0) return 0;
-    return _round2((spentAmount / budgetAmount * 100).clamp(0, double.infinity));
+    return _round2(
+        (spentAmount / budgetAmount * 100).clamp(0, double.infinity));
   }
 
   double get committedPercentage {
     if (budgetAmount <= 0) return 0;
-    return _round2((committedAmount / budgetAmount * 100).clamp(0, double.infinity));
+    return _round2(
+        (committedAmount / budgetAmount * 100).clamp(0, double.infinity));
   }
 
   double get totalUsagePercentage {
     if (budgetAmount <= 0) return 0;
-    return _round2((totalAllocatedUsage / budgetAmount * 100).clamp(0, double.infinity));
+    return _round2(
+        (totalAllocatedUsage / budgetAmount * 100).clamp(0, double.infinity));
   }
 
   /// Progression temporelle : combien de % de la période est écoulé.
@@ -406,17 +403,12 @@ class GtmBudgetModel {
       alertEnabled && totalUsagePercentage >= alertThreshold;
 
   bool get isActive => status == active;
-
   bool get isDraft => status == draft;
-
   bool get isCompleted => status == completed;
-
   bool get isArchived => status == archived;
 
   bool get isGlobalBudget => categoryId == null && departmentId == null;
-
   bool get isCategoryBudget => categoryId != null;
-
   bool get isDepartmentBudget => departmentId != null;
 
   bool get isCurrentlyValid {
@@ -543,7 +535,7 @@ class GtmBudgetModel {
     final payload = <String, dynamic>{
       'name': name,
       'description': description,
-      'notes': description,
+      'notes': notes,
     };
     if (canEditFinancials) {
       payload.addAll({
@@ -632,7 +624,7 @@ class GtmBudgetModel {
     if (alertThreshold <= 0 ||
         alertThreshold > 100 ||
         !alertThreshold.isFinite) {
-      errors.add('Le seuil d'alerte doit être compris entre 1 et 100.');
+      errors.add('Le seuil d’alerte doit être compris entre 1 et 100.');
     }
 
     if (!RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
