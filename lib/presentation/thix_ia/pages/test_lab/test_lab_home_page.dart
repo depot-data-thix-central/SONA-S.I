@@ -1609,7 +1609,6 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
           controller: _tabScrolls[tab],
           thickness: 6,
           radius: const Radius.circular(8),
-          thumbColor: _C.navy.withOpacity(0.3),
           child: ListView(
             controller: _tabScrolls[tab],
             physics: const AlwaysScrollableScrollPhysics(),

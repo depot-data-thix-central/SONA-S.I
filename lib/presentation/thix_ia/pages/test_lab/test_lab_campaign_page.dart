@@ -451,7 +451,6 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
             controller: _scroll,
             thickness: 6,
             radius: const Radius.circular(8),
-            thumbColor: _C.navy.withOpacity(0.3),
             child: SingleChildScrollView(
               controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),
@@ -1177,7 +1176,6 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: _C.steel,
             inactiveTrackColor: _C.violet.withOpacity(0.3),
-            thumbColor: _C.gold,
             overlayColor: _C.gold.withOpacity(0.2),
           ),
           child: Slider(
@@ -3336,7 +3334,6 @@ class _VideoPlayerDialogState extends State<_VideoPlayerDialog> {
                           data: SliderTheme.of(context).copyWith(
                             activeTrackColor: _C.teal,
                             inactiveTrackColor: _C.teal.withOpacity(0.15),
-                            thumbColor: _C.gold,
                             trackHeight: 4,
                             thumbShape: const RoundSliderThumbShape(
                                 enabledThumbRadius: 7),

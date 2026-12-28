@@ -1527,7 +1527,6 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
         controller: _chipScroll,
         thickness: 4,
         radius: const Radius.circular(4),
-        thumbColor: _C.navy.withOpacity(0.3),
         child: ListView.separated(
           controller: _chipScroll,
           scrollDirection: Axis.horizontal,
@@ -1646,7 +1645,6 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
       controller: _scrollFor(i),
       thickness: 6,
       radius: const Radius.circular(8),
-      thumbColor: _C.navy.withOpacity(0.32),
       trackColor: _C.navy.withOpacity(0.05),
       child: ListView(
         controller: _scrollFor(i),
@@ -2447,7 +2445,6 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
             data: SliderTheme.of(context).copyWith(
               activeTrackColor: _C.navy,
               inactiveTrackColor: _C.navy.withOpacity(0.12),
-              thumbColor: _C.gold,
               overlayColor: _C.gold.withOpacity(0.2),
               rangeThumbShape: const RoundRangeSliderThumbShape(enabledThumbRadius: 9),
             ),
@@ -2846,7 +2843,6 @@ class _TestLabCreatePageState extends ConsumerState<TestLabCreatePage> {
               data: SliderTheme.of(context).copyWith(
                 activeTrackColor: _C.steel,
                 inactiveTrackColor: _C.violet.withOpacity(0.3),
-                thumbColor: _C.gold,
                 overlayColor: _C.gold.withOpacity(0.2),
               ),
               child: Slider(
@@ -3940,7 +3936,6 @@ class _VideoDialogState extends State<_VideoDialog> {
                           data: SliderTheme.of(context).copyWith(
                             activeTrackColor: _C.teal,
                             inactiveTrackColor: _C.teal.withOpacity(0.15),
-                            thumbColor: _C.gold,
                             trackHeight: 4,
                             thumbShape: const RoundSliderThumbShape(
                                 enabledThumbRadius: 7),
