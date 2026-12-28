@@ -1,3 +1,5 @@
+
+///presentation/thix_ia/go_to_market/invoicing/gtm_invoice_repository.dart
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'gtm_invoice_models.dart';
@@ -11,7 +13,6 @@ class GtmInvoiceRepository {
   static const String invoicesTable = 'gtm_invoices';
   static const String paymentsTable = 'gtm_invoice_payments';
 
-  // Aligné sur l'UI (détail + preview) et sur la contrainte SQL.
   static const allowedPaymentMethods = {
     'cash', 'mobile_money', 'card', 'bank', 'bank_transfer', 'other',
   };
@@ -169,23 +170,27 @@ class GtmInvoiceRepository {
       };
 
   /// Numérotation séquentielle via RPC (verrou consultatif + unicité SQL).
+  /// [prefix] : préfixe personnalisé des paramètres boutique (facultatif).
   /// Fallback client uniquement si la RPC n'existe pas encore (PGRST202).
-  /// Toute autre erreur (dont 42501) est propagée, plus de suffixe aléatoire.
-  Future<String> nextNumber(String shopId, GtmDocumentType type) async {
+  Future<String> nextNumber(String shopId, GtmDocumentType type,
+      {String? prefix}) async {
     try {
       final r = await _db.rpc('gtm_next_document_number', params: {
         'p_shop_id': shopId,
         'p_type': type.name,
+        'p_prefix': prefix,
       });
       return r.toString();
     } on PostgrestException catch (e) {
       if (e.code != 'PGRST202') rethrow;
     }
-    final prefix = switch (type) {
-      GtmDocumentType.invoice => 'FAC',
-      GtmDocumentType.quote => 'DEV',
-      GtmDocumentType.receipt => 'REC',
-    };
+    final effectivePrefix = (prefix ?? '').trim().isNotEmpty
+        ? prefix!.trim().toUpperCase()
+        : switch (type) {
+            GtmDocumentType.invoice => 'FAC',
+            GtmDocumentType.quote => 'DEV',
+            GtmDocumentType.receipt => 'REC',
+          };
     final now = DateTime.now();
     final yymm =
         '${now.year % 100}${now.month.toString().padLeft(2, '0')}';
@@ -194,13 +199,13 @@ class GtmInvoiceRepository {
         .select('number')
         .eq('shop_id', shopId)
         .eq('type', type.name)
-        .like('number', '$prefix-$yymm-%')
+        .like('number', '$effectivePrefix-$yymm-%')
         .order('number', ascending: false)
         .limit(1);
-    if (r.isEmpty) return '$prefix-$yymm-0001';
+    if (r.isEmpty) return '$effectivePrefix-$yymm-0001';
     final last = r.first['number'].toString().split('-').last;
     final seq = int.tryParse(last) ?? 0;
-    return '$prefix-$yymm-${(seq + 1).toString().padLeft(4, '0')}';
+    return '$effectivePrefix-$yymm-${(seq + 1).toString().padLeft(4, '0')}';
   }
 
   // ── PAIEMENTS ────────────────────────────────────────────────
@@ -254,8 +259,6 @@ class GtmInvoiceRepository {
       });
       return GtmInvoicePayment.fromJson(Map<String, dynamic>.from(row as Map));
     } on PostgrestException catch (e) {
-      // Fallback insert direct UNIQUEMENT si la RPC n'est pas déployée.
-      // Le trigger gtm_sync_invoice_paid doit alors synchroniser amount_paid/status.
       if (e.code != 'PGRST202') rethrow;
       final row = await _db.from(paymentsTable).insert({
         'invoice_id': invoiceId,
