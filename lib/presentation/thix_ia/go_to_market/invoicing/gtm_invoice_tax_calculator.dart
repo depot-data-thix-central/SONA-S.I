@@ -1,5 +1,5 @@
-// lib/presentation/go_to_market/invoicing/gtm_invoice_tax_calculator.dart
-// SONA S.I — Calculs fiscaux déterministes (HT/TTC, multi-taxes, arrondis)
+// lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_tax_calculator.dart
+// SONA S.I — Calculs fiscaux déterministes (HT/TTC, multi-taxes, arrondis).
 // Ne dépend ni de Supabase ni de Riverpod — pure Dart.
 import 'dart:math' as math;
 
@@ -36,23 +36,19 @@ class GtmTaxLineCalculation {
     required this.components,
   });
 
-  /// Inputs préservés → permet de reconstruire / ré-afficher
   final double unitPrice;
   final double quantity;
   final double discountPercent;
   final bool pricesIncludeTax;
 
-  /// Montants arrondis à 2 décimales (montants monétaires)
   final double grossAmount;
   final double discountAmount;
   final double taxableAmount;
   final double taxAmount;
   final double totalAmount;
 
-  /// Taux effectif (arrondi 4 décimales pour l'affichage)
   final double effectiveTaxRate;
 
-  /// Ventilation par taxe (pour affichage détaillé)
   final List<({String name, double rate, double amount})> components;
 
   Map<String, dynamic> toJson() => {
@@ -84,28 +80,13 @@ class GtmTaxCalculation {
     required this.lineCount,
   });
 
-  /// Somme brute (avant toute remise) — HT ou TTC selon mode de chaque ligne
   final double subtotal;
-
-  /// Total des remises (lignes + remise globale)
   final double discountTotal;
-
-  /// Base taxable totale (HT après remises)
   final double taxableTotal;
-
-  /// Montant total des taxes
   final double taxTotal;
-
-  /// Total TTC final
   final double grandTotal;
-
-  /// Taux effectif global (taxTotal / taxableTotal * 100)
   final double effectiveTaxRate;
-
-  /// Ventilation agrégée par nom de taxe
   final List<({String name, double rate, double amount})> componentsTotal;
-
-  /// Nombre de lignes
   final int lineCount;
 
   Map<String, dynamic> toJson() => {
@@ -125,37 +106,33 @@ class GtmTaxCalculation {
 class GtmInvoiceTaxCalculator {
   const GtmInvoiceTaxCalculator._();
 
-  /// Arrondi monétaire standard (half-even ou half-up).
-  ///
-  /// On utilise half-up (commercial) : 0.005 → 0.01.
-  /// C'est la convention la plus courante en facturation.
+  /// Arrondi monétaire commercial (half-up) : 0.005 → 0.01.
   static double _round2(double v) {
     if (!v.isFinite) return 0;
     return (v * 100).roundToDouble() / 100;
   }
 
+  static double _round4(double v) {
+    if (!v.isFinite) return 0;
+    return (v * 10000).roundToDouble() / 10000;
+  }
+
+  static double _nonNegative(double v) =>
+      (v.isFinite && v > 0) ? v : 0;
+
+  static double _percentage(double v) =>
+      v.isFinite ? v.clamp(0, 100).toDouble() : 0;
+
+  static double _toDouble(dynamic v) {
+    if (v is num) return v.toDouble();
+    return double.tryParse(v?.toString() ?? '') ?? 0;
+  }
+
+  static String _defaultTaxName() => 'Taxe';
+
   /// ═══════════════════════════════════════════════════════════
   /// CALCUL D'UNE LIGNE
   /// ═══════════════════════════════════════════════════════════
-  ///
-  /// [unitPrice] : prix unitaire (HT ou TTC selon `pricesIncludeTax`)
-  /// [quantity] : quantité (peut être 0 → ligne à 0)
-  /// [discountPercent] : remise 0-100 appliquée avant taxe
-  /// [taxRate] : taux principal 0-100 (ex : TVA 16%)
-  /// [extraTaxes] : taxes secondaires (Contribution 2%, etc.)
-  /// [pricesIncludeTax] : true = prix saisi TTC ; false = HT
-  ///
-  /// Ordre des opérations :
-  /// 1. gross = unitPrice × quantity
-  /// 2. discount = gross × discountPercent%
-  /// 3. afterDiscount = gross − discount
-  /// 4. Si TTC : taxable = afterDiscount / (1 + totalRate/100)
-  ///    Sinon    : taxable = afterDiscount
-  /// 5. tax = taxable × totalRate / 100 (ventilé par composant)
-  /// 6. total = taxable + tax  (ou = afterDiscount si TTC)
-  ///
-  /// Arrondi : CHAQUE montant est arrondi à 2 décimales
-  /// (conforme aux pratiques comptables).
   static GtmTaxLineCalculation calculateLine({
     required double unitPrice,
     required double quantity,
@@ -172,34 +149,31 @@ class GtmInvoiceTaxCalculator {
         .where((e) => e.rate > 0 && e.name.trim().isNotEmpty)
         .toList();
 
-    // Total taux
     final totalRate = mainRate +
         extras.fold<double>(0, (s, e) => s + _percentage(e.rate));
 
-    // ── Étape 1 : montant brut
+    // 1 : montant brut
     final gross = price * qty;
 
-    // ── Étape 2 : remise ligne
+    // 2 : remise ligne
     final discountAmount = _round2(gross * discount / 100);
 
-    // ── Étape 3 : montant après remise
+    // 3 : après remise
     final afterDiscount =
         (gross - discountAmount).clamp(0, double.infinity).toDouble();
 
-    // ── Étape 4 : base taxable
+    // 4 : base taxable
     double taxable;
     double total;
-
     if (pricesIncludeTax && totalRate > 0) {
-      // Extraction HT depuis TTC
       taxable = afterDiscount / (1 + totalRate / 100);
       total = afterDiscount;
     } else {
       taxable = afterDiscount;
-      total = afterDiscount; // sera complété par les taxes
+      total = afterDiscount;
     }
 
-    // ── Étape 5 : ventilation des taxes
+    // 5 : ventilation des taxes
     final components = <({String name, double rate, double amount})>[];
     double taxTotal = 0;
 
@@ -208,7 +182,6 @@ class GtmInvoiceTaxCalculator {
       components.add((name: _defaultTaxName(), rate: mainRate, amount: amt));
       taxTotal += amt;
     }
-
     for (final e in extras) {
       final rate = _percentage(e.rate);
       final amt = _round2(taxable * rate / 100);
@@ -216,15 +189,13 @@ class GtmInvoiceTaxCalculator {
       taxTotal += amt;
     }
 
-    // ── Étape 6 : total
+    // 6 : total
     final totalFinal = pricesIncludeTax
         ? _round2(total)
         : _round2(taxable + taxTotal);
 
-    // ── Taux effectif (pour vérif)
-    final effectiveRate = taxable > 0
-        ? _round4(taxTotal / taxable * 100)
-        : 0.0;
+    final effectiveRate =
+        taxable > 0 ? _round4(taxTotal / taxable * 100) : 0.0;
 
     return GtmTaxLineCalculation(
       unitPrice: price,
@@ -242,151 +213,67 @@ class GtmInvoiceTaxCalculator {
   }
 
   /// ═══════════════════════════════════════════════════════════
-  /// CALCUL TOTAL (agrégation de lignes)
+  /// CALCUL TOTAL (agrégation de lignes + remise globale)
   /// ═══════════════════════════════════════════════════════════
-  ///
-  /// [invoiceDiscount] : remise globale en MONTANT (pas en %)
-  ///   Répartie proportionnellement sur la base taxable et la taxe.
-  ///   Ne peut pas dépasser `grandTotal`.
-  ///
-  /// Retourne un `GtmTaxCalculation` avec :
-  /// - `subtotal` : somme des gross
-  /// - `discountTotal` : somme des remises lignes + remise globale
-  /// - `taxableTotal` : base taxable totale (après toutes remises)
-  /// - `taxTotal` : total des taxes (après remise globale)
-  /// - `grandTotal` : total final TTC
-  /// - `componentsTotal` : ventilation agrégée par nom de taxe
   static GtmTaxCalculation calculateTotal(
     List<GtmTaxLineCalculation> lines, {
     double invoiceDiscount = 0,
   }) {
-    double subtotal = 0;
-    double discountTotal = 0;
-    double taxableTotal = 0;
-    double taxTotal = 0;
-    double grandTotal = 0;
+    final grossSum = lines.fold<double>(0, (s, l) => s + l.grossAmount);
+    final lineDiscountSum =
+        lines.fold<double>(0, (s, l) => s + l.discountAmount);
+    final taxableSum = lines.fold<double>(0, (s, l) => s + l.taxableAmount);
+    final taxSum = lines.fold<double>(0, (s, l) => s + l.taxAmount);
+    final totalSum = lines.fold<double>(0, (s, l) => s + l.totalAmount);
 
-    // Agrégation des composants par nom (pour ventilation globale)
-    final componentMap = <String, ({double rate, double amount})>{};
+    // Remise globale clampée au total TTC, répartie proportionnellement.
+    final applied =
+        _nonNegative(invoiceDiscount).clamp(0, totalSum).toDouble();
+    final factor = totalSum > 0 ? (totalSum - applied) / totalSum : 0.0;
 
-    for (final line in lines) {
-      subtotal += line.grossAmount;
-      discountTotal += line.discountAmount;
-      taxableTotal += line.taxableAmount;
-      taxTotal += line.taxAmount;
-      grandTotal += line.totalAmount;
+    final taxableTotal = _round2(taxableSum * factor);
+    final taxTotal = _round2(taxSum * factor);
+    final grandTotal = _round2(totalSum - applied);
 
-      for (final c in line.components) {
-        final prev = componentMap[c.name];
-        componentMap[c.name] = (
+    // Ventilation agrégée par nom de taxe (mise à l'échelle proportionnelle).
+    final agg = <String, ({String name, double rate, double amount})>{};
+    for (final l in lines) {
+      for (final c in l.components) {
+        final scaled = _round2(c.amount * factor);
+        final prev = agg[c.name];
+        agg[c.name] = (
+          name: c.name,
           rate: c.rate,
-          amount: (prev?.amount ?? 0) + c.amount,
+          amount: _round2((prev?.amount ?? 0) + scaled),
         );
       }
     }
 
-    // ── Remise globale (montant)
-    final extraDiscount = _round2(
-      _nonNegative(invoiceDiscount).clamp(0, grandTotal).toDouble(),
-    );
-
-    if (extraDiscount > 0 && grandTotal > 0) {
-      final ratio = extraDiscount / grandTotal;
-
-      // On réduit proportionnellement base taxable ET taxes
-      final taxableReduction = taxableTotal * ratio;
-      final taxReduction = taxTotal * ratio;
-
-      // Arrondi sur les réductions (dernier ajustement)
-      final newTaxable = _round2(taxableTotal - taxableReduction);
-      final newTax = _round2(taxTotal - taxReduction);
-
-      // Corriger l'écart d'arrondi sur les composants de taxe
-      final delta = taxTotal - taxReduction - newTax;
-      if (componentMap.isNotEmpty && delta.abs() > 0.0001) {
-        // Applique le delta au premier composant
-        final firstKey = componentMap.keys.first;
-        final first = componentMap[firstKey]!;
-        componentMap[firstKey] = (
-          rate: first.rate,
-          amount: _round2(first.amount * (1 - ratio) + delta),
-        );
-      }
-
-      taxableTotal = newTaxable;
-      taxTotal = newTax;
-      discountTotal = _round2(discountTotal + extraDiscount);
-      grandTotal = _round2(grandTotal - extraDiscount);
-    }
-
-    // ── Ventilation finale (arrondie)
-    final componentsTotal = componentMap.entries
-        .map((e) => (
-              name: e.key,
-              rate: e.value.rate,
-              amount: _round2(e.value.amount),
-            ))
-        .toList();
-
-    // ── Taux effectif global
-    final effectiveRate = taxableTotal > 0
-        ? _round4(taxTotal / taxableTotal * 100)
-        : 0.0;
+    final effective =
+        taxableTotal > 0 ? _round4(taxTotal / taxableTotal * 100) : 0.0;
 
     return GtmTaxCalculation(
-      subtotal: _round2(subtotal),
-      discountTotal: _round2(discountTotal),
-      taxableTotal: _round2(taxableTotal),
-      taxTotal: _round2(taxTotal),
-      grandTotal: _round2(grandTotal),
-      effectiveTaxRate: effectiveRate,
-      componentsTotal: componentsTotal,
+      subtotal: _round2(grossSum),
+      discountTotal: _round2(lineDiscountSum + applied),
+      taxableTotal: taxableTotal,
+      taxTotal: taxTotal,
+      grandTotal: grandTotal,
+      effectiveTaxRate: effective,
+      componentsTotal: agg.values.toList(),
       lineCount: lines.length,
     );
   }
 
-  /// Variante avec remise globale en pourcentage
+  /// Remise globale exprimée en pourcentage du total TTC.
   static GtmTaxCalculation calculateTotalWithPercentDiscount(
     List<GtmTaxLineCalculation> lines, {
     double invoiceDiscountPercent = 0,
   }) {
-    // Calcul du total pour connaître le grandTotal à réduire
-    final base = calculateTotal(lines);
+    final totalSum = lines.fold<double>(0, (s, l) => s + l.totalAmount);
     final pct = _percentage(invoiceDiscountPercent);
-    if (pct == 0 || base.grandTotal == 0) return base;
-
-    final discountAmount = _round2(base.grandTotal * pct / 100);
-    return calculateTotal(lines, invoiceDiscount: discountAmount);
+    return calculateTotal(
+      lines,
+      invoiceDiscount: _round2(totalSum * pct / 100),
+    );
   }
-
-  /// ═══════════════════════════════════════════════════════════
-  /// HELPERS
-  /// ═══════════════════════════════════════════════════════════
-  static double _nonNegative(double v) {
-    if (!v.isFinite || v < 0) return 0;
-    return v;
-  }
-
-  static double _percentage(double v) {
-    if (!v.isFinite) return 0;
-    return v.clamp(0, 100).toDouble();
-  }
-
-  static double _toDouble(dynamic v) {
-    if (v is num) return v.toDouble();
-    return double.tryParse('$v') ?? 0;
-  }
-
-  static double _round2(double v) {
-    if (!v.isFinite) return 0;
-    return (v * 100).roundToDouble() / 100;
-  }
-
-  static double _round4(double v) {
-    if (!v.isFinite) return 0;
-    return (v * 10000).roundToDouble() / 10000;
-  }
-
-  /// Nom par défaut quand on n'a pas de contexte de taxe
-  static String _defaultTaxName() => 'Taxe';
 }
