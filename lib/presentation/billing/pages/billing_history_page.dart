@@ -54,7 +54,7 @@ class _BillingHistoryPageState
     try {
       final notifier = ref.read(billingNotifierProvider.notifier);
 
-      await Future.wait([
+      await Future.wait<void>(<Future<void>>[
         notifier.loadTransactions(),
         notifier.loadPaymentAttempts(),
         notifier.loadInvoices(),

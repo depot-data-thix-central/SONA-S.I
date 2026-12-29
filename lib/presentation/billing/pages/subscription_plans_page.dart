@@ -79,7 +79,7 @@ class _SubscriptionPlansPageState
         if (id.isNotEmpty) {
           await ref
               .read(billingNotifierProvider.notifier)
-              .loadPlanPricing(id);
+              .loadPlanPrices(id);
         }
       }
     } catch (_) {

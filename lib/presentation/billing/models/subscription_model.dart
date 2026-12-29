@@ -22,8 +22,8 @@
 /// must be validated by the backend.
 /// ============================================================
 
-import 'billing_core.dart';
-import 'models/billing_models.dart';
+import '../billing_core.dart';
+import 'billing_models.dart';
 
 // ============================================================
 // 1. SUBSCRIPTION CHANGE TYPE

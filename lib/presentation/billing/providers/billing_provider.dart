@@ -945,6 +945,9 @@ final billingProvider =
   BillingNotifier.new,
 );
 
+/// Alias de compatibilité pour les pages Billing.
+final billingNotifierProvider = billingProvider;
+
 /// ===============================================================
 /// SELECTORS
 /// ===============================================================
