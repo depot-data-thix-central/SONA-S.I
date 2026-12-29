@@ -675,52 +675,52 @@ class _ResearchPageState extends ConsumerState<ResearchPage> {
     ]);
   }
 
-  ═══════════ ONGLET 4 : PREUVES ═══════════
-Widget _evidence(List<(ProjectAnalysis, RClaim)> claims, List<(ProjectAnalysis, ResearchSpec)> specs) {
-  final shown = claims.where((rec) {
-    final c = rec.$2;
-    return switch (_claimFilter) {
-      'verified' => c.status == 'verified',
-      'issues' => c.status == 'contradicted' || c.status == 'insufficient',
-      'unverified' => c.status == 'unverified',
-      'fact' => c.kind == 'fact',
-      'forecast' => c.kind == 'forecast' || c.kind == 'estimation',
-      _ => true,
-    };
-  }).toList();
-  final latest = specs.isNotEmpty ? specs.first.$1 : null;
-  return _page([
-    Row(children: [
-      Expanded(child: Text('${claims.length} affirmation(s) liées à des preuves',
-        style: SonaGlass.label(size: 11.5, c: SonaGlass.ink))),
-      if (latest != null)
-        GlassChip(icon: Icons.fact_check_rounded,
-          label: _verifying ? 'Vérification…' : 'Vérifier le dernier lot',
-          onDark: true, onTap: _verifying ? null : () => _verify(latest, webCheck: true)),
-    ]),
-    const SizedBox(height: 8),
-    SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-      for (final (k, l) in const [('all', 'Toutes'), ('verified', 'Vérifiées'), ('issues', 'À problème'),
-        ('unverified', 'Non vérifiées'), ('fact', 'Faits'), ('forecast', 'Estim./prévisions')])
-        Padding(padding: const EdgeInsets.only(right: 6),
-          child: _Chip(label: l, selected: _claimFilter == k, onTap: () => setState(() => _claimFilter = k))),
-    ])),
-    const SizedBox(height: 10),
-    if (shown.isEmpty)
-      EmptyGlass(icon: Icons.fact_check_outlined, title: 'Aucune affirmation',
-        subtitle: 'Les recherches produisent des affirmations reliées à leurs preuves (S1, S2…).',
-        actionLabel: 'Rechercher', onAction: () => _goSearch())
-    else
-      for (final (run, c) in shown)
-        _ClaimTile(
-          claim: c,
-          sourceOf: (id) => ResearchSpec.tryFrom(run.resultJson)?.sourceById(id),
-          onSource: _openUrl,
-          onVerify: _verifying ? null : () => _verify(run, only: c),
-          onValidate: c.validated ? null : () => _validate(run, c),
-        ),
-  ]);
-}
+  // ═══════════ ONGLET 4 : PREUVES ═══════════
+  Widget _evidence(List<(ProjectAnalysis, RClaim)> claims, List<(ProjectAnalysis, ResearchSpec)> specs) {
+    final shown = claims.where((rec) {
+      final c = rec.$2;
+      return switch (_claimFilter) {
+        'verified' => c.status == 'verified',
+        'issues' => c.status == 'contradicted' || c.status == 'insufficient',
+        'unverified' => c.status == 'unverified',
+        'fact' => c.kind == 'fact',
+        'forecast' => c.kind == 'forecast' || c.kind == 'estimation',
+        _ => true,
+      };
+    }).toList();
+    final latest = specs.isNotEmpty ? specs.first.$1 : null;
+    return _page([
+      Row(children: [
+        Expanded(child: Text('${claims.length} affirmation(s) liées à des preuves',
+          style: SonaGlass.label(size: 11.5, c: SonaGlass.ink))),
+        if (latest != null)
+          GlassChip(icon: Icons.fact_check_rounded,
+            label: _verifying ? 'Vérification…' : 'Vérifier le dernier lot',
+            onDark: true, onTap: _verifying ? null : () => _verify(latest, webCheck: true)),
+      ]),
+      const SizedBox(height: 8),
+      SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+        for (final (k, l) in const [('all', 'Toutes'), ('verified', 'Vérifiées'), ('issues', 'À problème'),
+          ('unverified', 'Non vérifiées'), ('fact', 'Faits'), ('forecast', 'Estim./prévisions')])
+          Padding(padding: const EdgeInsets.only(right: 6),
+            child: _Chip(label: l, selected: _claimFilter == k, onTap: () => setState(() => _claimFilter = k))),
+      ])),
+      const SizedBox(height: 10),
+      if (shown.isEmpty)
+        EmptyGlass(icon: Icons.fact_check_outlined, title: 'Aucune affirmation',
+          subtitle: 'Les recherches produisent des affirmations reliées à leurs preuves (S1, S2…).',
+          actionLabel: 'Rechercher', onAction: () => _goSearch())
+      else
+        for (final (run, c) in shown)
+          _ClaimTile(
+            claim: c,
+            sourceOf: (id) => ResearchSpec.tryFrom(run.resultJson)?.sourceById(id),
+            onSource: _openUrl,
+            onVerify: _verifying ? null : () => _verify(run, only: c),
+            onValidate: c.validated ? null : () => _validate(run, c),
+          ),
+    ]);
+  }
 
   // ═══════════ ONGLET 5 : INTELLIGENCE ═══════════
   Widget _intelligence(List<(ProjectAnalysis, ResearchSpec)> specs) {
