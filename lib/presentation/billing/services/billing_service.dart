@@ -1,552 +1,970 @@
 
 // lib/presentation/billing/services/billing_service.dart
 
-import '../billing_core.dart';
+import 'dart:async';
+
 import '../models/billing_models.dart';
 import '../models/subscription_model.dart';
+import '../models/billing_payment_model.dart';
+import '../models/billing_invoice_model.dart';
 import '../repositories/billing_repository.dart';
 
-/// =============================================================
+/// ---------------------------------------------------------------------------
 /// SONA S.I — BILLING SERVICE
-/// Couche métier centrale du système de facturation.
-/// =============================================================
+///
+/// Couche métier centrale du système Subscription & Billing.
+///
+/// Responsabilités :
+/// - Consultation des plans et tarifs.
+/// - Consultation des abonnements.
+/// - Gestion des renouvellements manuels.
+/// - Préparation des changements de plan.
+/// - Consultation des paiements et transactions.
+/// - Consultation des factures et crédits.
+/// - Suivi des quotas et consommations.
+/// - Consultation des permissions.
+/// - Préparation des appels backend.
+///
+/// Sécurité :
+/// - Aucun secret CinetPay dans Flutter.
+/// - Aucun montant final calculé uniquement côté client.
+/// - Aucune confirmation de paiement décidée côté client.
+/// - Les Edge Functions restent responsables des opérations sensibles.
+/// ---------------------------------------------------------------------------
 
 class BillingService {
-  final BillingRepository _repository;
-
   BillingService({
     required BillingRepository repository,
   }) : _repository = repository;
 
-  // -------------------------------------------------------------
-  // PLANS & TARIFICATION
-  // -------------------------------------------------------------
+  final BillingRepository _repository;
 
-  Future<List<Map<String, dynamic>>> getAvailablePlans() async {
+  // -------------------------------------------------------------------------
+  // CONFIGURATION
+  // -------------------------------------------------------------------------
+
+  static const Duration defaultTimeout = Duration(seconds: 30);
+
+  static const List<String> supportedCurrencies = [
+    'USD',
+    'CDF',
+    'TZS',
+    'KES',
+    'RWF',
+    'UGX',
+    'XOF',
+    'XAF',
+    'EUR',
+  ];
+
+  static const List<String> supportedPeriods = [
+    'monthly',
+    'yearly',
+  ];
+
+  static const List<String> supportedPaymentMethods = [
+    'mobile_money',
+    'card',
+  ];
+
+  static const String permissionView = 'billing.view';
+  static const String permissionManage = 'billing.manage';
+
+  // -------------------------------------------------------------------------
+  // EXECUTION WRAPPER
+  // -------------------------------------------------------------------------
+
+  Future<T> _execute<T>(
+    Future<T> Function() operation, {
+    String? operationName,
+  }) async {
     try {
-      return await _repository.getPlans(activeOnly: true);
-    } catch (e) {
+      return await operation().timeout(defaultTimeout);
+    } on TimeoutException {
       throw BillingServiceException(
-        'Impossible de charger les plans disponibles.',
-        cause: e,
+        operationName == null
+            ? 'Le service de facturation met trop de temps à répondre.'
+            : '$operationName : délai de réponse dépassé.',
+      );
+    } on BillingRepositoryException catch (error) {
+      throw BillingServiceException(error.message);
+    } catch (error) {
+      throw BillingServiceException(
+        operationName == null
+            ? 'Une erreur est survenue pendant la facturation.'
+            : '$operationName : une erreur est survenue.',
+        cause: error,
       );
     }
   }
 
-  Future<Map<String, dynamic>?> getPlan(String planId) async {
-    _validateId(planId, 'planId');
+  // -------------------------------------------------------------------------
+  // NORMALIZATION
+  // -------------------------------------------------------------------------
 
-    try {
-      return await _repository.getPlanById(planId);
-    } catch (e) {
+  String normalizeCurrency(String currency) {
+    final value = currency.trim().toUpperCase();
+
+    if (!supportedCurrencies.contains(value)) {
       throw BillingServiceException(
-        'Impossible de récupérer ce plan.',
-        cause: e,
+        'Devise non prise en charge : $value',
+      );
+    }
+
+    return value;
+  }
+
+  String normalizePeriod(String period) {
+    final value = period.trim().toLowerCase();
+
+    if (!supportedPeriods.contains(value)) {
+      throw BillingServiceException(
+        'Périodicité non prise en charge : $value',
+      );
+    }
+
+    return value;
+  }
+
+  String normalizePaymentMethod(String method) {
+    final value = method.trim().toLowerCase();
+
+    if (!supportedPaymentMethods.contains(value)) {
+      throw BillingServiceException(
+        'Moyen de paiement non pris en charge : $value',
+      );
+    }
+
+    return value;
+  }
+
+  void _validateId(String value, String fieldName) {
+    if (value.trim().isEmpty) {
+      throw BillingServiceException(
+        '$fieldName est obligatoire.',
       );
     }
   }
 
-  Future<Map<String, dynamic>?> getPlanByCode(String code) async {
-    final normalized = code.trim().toUpperCase();
-
-    if (normalized.isEmpty) {
-      throw BillingServiceException('Le code du plan est obligatoire.');
-    }
-
-    try {
-      return await _repository.getPlanByCode(normalized);
-    } catch (e) {
+  void _validatePositiveAmount(num value) {
+    if (!value.isFinite || value <= 0) {
       throw BillingServiceException(
-        'Impossible de récupérer le plan.',
-        cause: e,
+        'Le montant doit être supérieur à zéro.',
       );
     }
   }
 
-  Future<List<Map<String, dynamic>>> getPlanPricing(
-    String planId,
-  ) async {
-    _validateId(planId, 'planId');
+  // -------------------------------------------------------------------------
+  // PLANS
+  // -------------------------------------------------------------------------
 
-    try {
-      return await _repository.getPlanPrices(planId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger les tarifs.',
-        cause: e,
-      );
-    }
+  Future<List<Map<String, dynamic>>> getPlans({
+    bool activeOnly = true,
+  }) {
+    return _execute(
+      () => _repository.getPlans(activeOnly: activeOnly),
+      operationName: 'Chargement des plans',
+    );
   }
 
-  Future<Map<String, dynamic>?> getPlanFeatures(
-    String planId,
-  ) async {
-    _validateId(planId, 'planId');
+  Future<Map<String, dynamic>?> getPlanById(String planId) {
+    _validateId(planId, 'Identifiant du plan');
 
-    try {
-      final features = await _repository.getAllPlanFeatures();
-      final limits = await _repository.getPlanLimits(planId);
-
-      return {
-        'features': features,
-        'limits': limits,
-      };
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger les fonctionnalités du plan.',
-        cause: e,
-      );
-    }
+    return _execute(
+      () => _repository.getPlanById(planId),
+      operationName: 'Chargement du plan',
+    );
   }
 
-  // -------------------------------------------------------------
-  // COMPTE DE FACTURATION
-  // -------------------------------------------------------------
+  Future<Map<String, dynamic>?> getPlanByCode(String code) {
+    _validateId(code, 'Code du plan');
+
+    return _execute(
+      () => _repository.getPlanByCode(code.trim().toUpperCase()),
+      operationName: 'Recherche du plan',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getPlanPrices(
+    String planId, {
+    String? currency,
+    String? period,
+  }) {
+    _validateId(planId, 'Identifiant du plan');
+
+    final normalizedCurrency = currency == null
+        ? null
+        : normalizeCurrency(currency);
+
+    final normalizedPeriod = period == null
+        ? null
+        : normalizePeriod(period);
+
+    return _execute(
+      () => _repository.getPlanPrices(
+        planId,
+        currency: normalizedCurrency,
+        period: normalizedPeriod,
+      ),
+      operationName: 'Chargement des tarifs',
+    );
+  }
+
+  Future<Map<String, dynamic>?> getPlanPrice({
+    required String planId,
+    required String currency,
+    required String period,
+  }) {
+    _validateId(planId, 'Identifiant du plan');
+
+    return _execute(
+      () => _repository.getPlanPrice(
+        planId,
+        currency: normalizeCurrency(currency),
+        period: normalizePeriod(period),
+      ),
+      operationName: 'Consultation du tarif',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getPlanFeatures() {
+    return _execute(
+      () => _repository.getAllPlanFeatures(),
+      operationName: 'Chargement des fonctionnalités',
+    );
+  }
+
+  Future<Map<String, dynamic>> getPlanLimits(String planId) {
+    _validateId(planId, 'Identifiant du plan');
+
+    return _execute(
+      () => _repository.getPlanLimits(planId),
+      operationName: 'Chargement des limites',
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // BILLING ACCOUNT
+  // -------------------------------------------------------------------------
 
   Future<Map<String, dynamic>?> getBillingAccount(
-    String accountId,
-  ) async {
-    _validateId(accountId, 'accountId');
+    String billingAccountId,
+  ) {
+    _validateId(billingAccountId, 'Compte de facturation');
 
-    try {
-      return await _repository.getBillingAccount(accountId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger le compte de facturation.',
-        cause: e,
-      );
-    }
+    return _execute(
+      () => _repository.getBillingAccount(billingAccountId),
+      operationName: 'Chargement du compte de facturation',
+    );
   }
 
-  Future<Map<String, dynamic>?> getCompanyBillingAccount(
+  Future<Map<String, dynamic>?> getBillingAccountByCompany(
     String companyId,
-  ) async {
-    _validateId(companyId, 'companyId');
+  ) {
+    _validateId(companyId, 'Entreprise');
 
-    try {
-      return await _repository.getBillingAccountByCompany(companyId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de récupérer la facturation de cette entreprise.',
-        cause: e,
-      );
-    }
+    return _execute(
+      () => _repository.getBillingAccountByCompany(companyId),
+      operationName: 'Recherche du compte entreprise',
+    );
   }
 
-  Future<Map<String, dynamic>?> createBillingAccount({
-    required String companyId,
-    required String currency,
-    required String countryCode,
-  }) async {
-    _validateId(companyId, 'companyId');
+  Future<Map<String, dynamic>> updateBillingAccount({
+    required String billingAccountId,
+    required Map<String, dynamic> changes,
+  }) {
+    _validateId(billingAccountId, 'Compte de facturation');
 
-    if (currency.trim().isEmpty || countryCode.trim().isEmpty) {
+    if (changes.isEmpty) {
       throw BillingServiceException(
-        'La devise et le pays sont obligatoires.',
+        'Aucune modification à enregistrer.',
       );
     }
 
-    try {
-      return await _repository.createBillingAccount({
-        'company_id': companyId,
-        'currency': currency.trim().toUpperCase(),
-        'country_code': countryCode.trim().toUpperCase(),
-      });
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de créer le compte de facturation.',
-        cause: e,
-      );
-    }
+    return _execute(
+      () => _repository.updateBillingAccount(
+        billingAccountId,
+        changes,
+      ),
+      operationName: 'Mise à jour du compte de facturation',
+    );
   }
 
-  // -------------------------------------------------------------
-  // ABONNEMENTS
-  // -------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // SUBSCRIPTIONS
+  // -------------------------------------------------------------------------
 
-  Future<Map<String, dynamic>?> getCurrentSubscription(
-    String accountId,
-  ) async {
-    _validateId(accountId, 'accountId');
-
-    try {
-      return await _repository.getCurrentSubscription();
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de récupérer l’abonnement actuel.',
-        cause: e,
-      );
-    }
+  Future<SubscriptionModel?> getCurrentSubscription({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getCurrentSubscription(),
+      operationName: 'Chargement de l’abonnement actuel',
+    );
   }
 
-  Future<List<Map<String, dynamic>>> getSubscriptionHistory(
-    String accountId,
-  ) async {
-    _validateId(accountId, 'accountId');
+  Future<Map<String, dynamic>?> getSubscriptionById(
+    String subscriptionId,
+  ) {
+    _validateId(subscriptionId, 'Abonnement');
 
-    try {
-      return await _repository.getSubscriptionHistory(accountId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger l’historique des abonnements.',
-        cause: e,
-      );
-    }
+    return _execute(
+      () => _repository.getSubscriptionById(subscriptionId),
+      operationName: 'Chargement de l’abonnement',
+    );
   }
 
-  Future<bool> hasActiveSubscription(String accountId) async {
-    _validateId(accountId, 'accountId');
-
-    try {
-      return await _repository.hasActiveSubscription(accountId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de vérifier le statut de l’abonnement.',
-        cause: e,
-      );
-    }
+  Future<List<Map<String, dynamic>>> getSubscriptionHistory({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getSubscriptionHistory(),
+      operationName: 'Chargement de l’historique des abonnements',
+    );
   }
 
-  Future<Map<String, dynamic>?> previewPlanChange({
+  Future<bool> hasActiveSubscription() {
+    return _execute(
+      () => _repository.hasActiveSubscription(),
+      operationName: 'Vérification de l’abonnement',
+    );
+  }
+
+  Future<Map<String, dynamic>> previewPlanChange({
     required String subscriptionId,
     required String newPlanId,
-    required String billingPeriod,
     required String currency,
-  }) async {
-    _validateId(subscriptionId, 'subscriptionId');
-    _validateId(newPlanId, 'newPlanId');
+    required String period,
+  }) {
+    _validateId(subscriptionId, 'Abonnement');
+    _validateId(newPlanId, 'Nouveau plan');
 
-    if (!const ['monthly', 'yearly'].contains(billingPeriod)) {
-      throw BillingServiceException(
-        'Périodicité invalide. Utilisez monthly ou yearly.',
-      );
-    }
-
-    if (currency.trim().isEmpty) {
-      throw BillingServiceException('La devise est obligatoire.');
-    }
-
-    try {
-      return await _repository.previewPlanChange(
+    return _execute(
+      () => _repository.previewPlanChange(
         subscriptionId: subscriptionId,
         newPlanId: newPlanId,
-        billingPeriod: billingPeriod,
-        currency: currency.toUpperCase(),
-      );
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de calculer le changement de plan.',
-        cause: e,
-      );
-    }
+        currency: normalizeCurrency(currency),
+        period: normalizePeriod(period),
+      ),
+      operationName: 'Simulation du changement de plan',
+    );
   }
 
-  Future<Map<String, dynamic>?> changeSubscriptionPlan({
+  /// Le changement effectif doit être exécuté par le backend.
+  ///
+  /// Cette méthode utilise le contrat repository existant.
+  /// Le repository doit être relié à une Edge Function avant production.
+  Future<Map<String, dynamic>> changeSubscriptionPlan({
     required String subscriptionId,
     required String newPlanId,
-    required String billingPeriod,
     required String currency,
-  }) async {
-    _validateId(subscriptionId, 'subscriptionId');
-    _validateId(newPlanId, 'newPlanId');
+    required String period,
+    required bool acceptProration,
+  }) {
+    _validateId(subscriptionId, 'Abonnement');
+    _validateId(newPlanId, 'Nouveau plan');
 
-    try {
-      return await _repository.changeSubscriptionPlan(
-        subscriptionId: subscriptionId,
-        newPlanId: newPlanId,
-        billingPeriod: billingPeriod,
-        currency: currency.toUpperCase(),
-      );
-    } catch (e) {
+    if (!acceptProration) {
       throw BillingServiceException(
-        'Impossible de changer le plan.',
-        cause: e,
+        'Le calcul du prorata doit être accepté avant le changement.',
       );
     }
+
+    return _execute(
+      () => _repository.changeSubscriptionPlan(
+        subscriptionId: subscriptionId,
+        newPlanId: newPlanId,
+        currency: normalizeCurrency(currency),
+        period: normalizePeriod(period),
+        acceptProration: true,
+      ),
+      operationName: 'Changement de plan',
+    );
   }
 
-  Future<void> cancelSubscription({
+  Future<Map<String, dynamic>> cancelSubscription({
     required String subscriptionId,
     required String reason,
-    bool immediately = false,
-  }) async {
-    _validateId(subscriptionId, 'subscriptionId');
+    bool immediate = false,
+  }) {
+    _validateId(subscriptionId, 'Abonnement');
 
     if (reason.trim().isEmpty) {
       throw BillingServiceException(
-        'Une raison d’annulation est obligatoire.',
+        'Le motif d’annulation est obligatoire.',
       );
     }
 
-    try {
-      await _repository.cancelSubscription(
+    return _execute(
+      () => _repository.cancelSubscription(
         subscriptionId: subscriptionId,
         reason: reason.trim(),
-        immediately: immediately,
-      );
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible d’annuler l’abonnement.',
-        cause: e,
-      );
-    }
+        immediate: immediate,
+      ),
+      operationName: 'Annulation de l’abonnement',
+    );
   }
 
-  // -------------------------------------------------------------
-  // FACTURES
-  // -------------------------------------------------------------
-
-  Future<List<Map<String, dynamic>>> getInvoices(
-    String accountId,
-  ) async {
-    _validateId(accountId, 'accountId');
-
-    try {
-      return await _repository.getInvoices(accountId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger les factures.',
-        cause: e,
-      );
-    }
-  }
-
-  Future<Map<String, dynamic>?> getInvoice(String invoiceId) async {
-    _validateId(invoiceId, 'invoiceId');
-
-    try {
-      return await _repository.getInvoiceById(invoiceId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de récupérer cette facture.',
-        cause: e,
-      );
-    }
-  }
-
-  Future<Map<String, dynamic>?> previewInvoice({
-    required String accountId,
-    required String planId,
+  Future<Map<String, dynamic>> renewSubscription({
+    required String subscriptionId,
     required String currency,
-    required String billingPeriod,
-  }) async {
-    _validateId(accountId, 'accountId');
-    _validateId(planId, 'planId');
+    required String period,
+  }) {
+    _validateId(subscriptionId, 'Abonnement');
 
-    try {
-      return await _repository.previewInvoice(
-        accountId: accountId,
-        planId: planId,
-        currency: currency.toUpperCase(),
-        billingPeriod: billingPeriod,
-      );
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de préparer l’aperçu de la facture.',
-        cause: e,
-      );
-    }
+    return _execute(
+      () => _repository.renewSubscription(
+        subscriptionId: subscriptionId,
+        currency: normalizeCurrency(currency),
+        period: normalizePeriod(period),
+      ),
+      operationName: 'Préparation du renouvellement',
+    );
   }
 
-  // -------------------------------------------------------------
-  // UTILISATION & QUOTAS
-  // -------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // PAYMENT
+  // -------------------------------------------------------------------------
 
-  Future<List<Map<String, dynamic>>> getUsagePeriods(
-    String accountId,
-  ) async {
-    _validateId(accountId, 'accountId');
-
-    try {
-      return await _repository.getUsagePeriods(accountId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger les périodes d’utilisation.',
-        cause: e,
-      );
-    }
+  Future<List<Map<String, dynamic>>> getPaymentAttempts({
+    String? subscriptionId,
+  }) {
+    return _execute(
+      () => _repository.getPaymentAttempts(
+        subscriptionId: subscriptionId,
+      ),
+      operationName: 'Chargement des tentatives de paiement',
+    );
   }
 
-  Future<List<Map<String, dynamic>>> getEntitlements(
-    String accountId,
-  ) async {
-    _validateId(accountId, 'accountId');
+  Future<Map<String, dynamic>?> getPaymentAttempt(
+    String paymentAttemptId,
+  ) {
+    _validateId(paymentAttemptId, 'Tentative de paiement');
 
-    try {
-      return await _repository.getEntitlements(accountId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger les droits du compte.',
-        cause: e,
-      );
-    }
+    return _execute(
+      () => _repository.getPaymentAttempt(paymentAttemptId),
+      operationName: 'Consultation du paiement',
+    );
   }
 
-  Future<bool> canUseFeature({
-    required String accountId,
+  Future<List<Map<String, dynamic>>> getTransactions({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getTransactions(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Chargement des transactions',
+    );
+  }
+
+  /// Prépare une demande de paiement.
+  ///
+  /// IMPORTANT :
+  /// Le repository doit transmettre cette commande à une Edge Function.
+  /// La réponse du prestataire ne constitue pas une preuve de paiement.
+  Future<Map<String, dynamic>> initiatePayment({
+    required String billingAccountId,
+    required String paymentMethod,
+    required String currency,
+    required num amount,
+    String? subscriptionId,
+    String? invoiceId,
+    String? phoneNumber,
+    String? countryCode,
+    String? returnUrl,
+    String? idempotencyKey,
+  }) {
+    _validateId(billingAccountId, 'Compte de facturation');
+
+    _validatePositiveAmount(amount);
+
+    final method = normalizePaymentMethod(paymentMethod);
+    final normalizedCurrency = normalizeCurrency(currency);
+
+    if (method == 'mobile_money' &&
+        (phoneNumber == null || phoneNumber.trim().isEmpty)) {
+      throw BillingServiceException(
+        'Le numéro Mobile Money est obligatoire.',
+      );
+    }
+
+    return _execute(
+      () => _repository.initiatePayment(
+        billingAccountId: billingAccountId,
+        paymentMethod: method,
+        currency: normalizedCurrency,
+        amount: amount,
+        subscriptionId: subscriptionId,
+        invoiceId: invoiceId,
+        phoneNumber: phoneNumber,
+        countryCode: countryCode,
+        returnUrl: returnUrl,
+        idempotencyKey: idempotencyKey,
+      ),
+      operationName: 'Initialisation du paiement',
+    );
+  }
+
+  /// Vérifie un paiement auprès du backend.
+  ///
+  /// Ne jamais activer un abonnement à partir d'une simple réponse
+  /// de redirection du navigateur ou d'un statut fourni par Flutter.
+  Future<Map<String, dynamic>> verifyPayment({
+    required String paymentAttemptId,
+  }) {
+    _validateId(paymentAttemptId, 'Tentative de paiement');
+
+    return _execute(
+      () => _repository.verifyPayment(
+        paymentAttemptId: paymentAttemptId,
+      ),
+      operationName: 'Vérification du paiement',
+    );
+  }
+
+  Future<Map<String, dynamic>> requestRefund({
+    required String transactionId,
+    required num amount,
+    required String reason,
+  }) {
+    _validateId(transactionId, 'Transaction');
+    _validatePositiveAmount(amount);
+
+    if (reason.trim().isEmpty) {
+      throw BillingServiceException(
+        'Le motif du remboursement est obligatoire.',
+      );
+    }
+
+    return _execute(
+      () => _repository.requestRefund(
+        transactionId: transactionId,
+        amount: amount,
+        reason: reason.trim(),
+      ),
+      operationName: 'Demande de remboursement',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getRefunds({
+    String? transactionId,
+  }) {
+    return _execute(
+      () => _repository.getRefunds(
+        transactionId: transactionId,
+      ),
+      operationName: 'Chargement des remboursements',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getPaymentMethods() {
+    return _execute(
+      () => _repository.getPaymentMethods(),
+      operationName: 'Chargement des moyens de paiement',
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // INVOICES
+  // -------------------------------------------------------------------------
+
+  Future<List<Map<String, dynamic>>> getInvoices({
+    String? billingAccountId,
+    String? status,
+  }) {
+    return _execute(
+      () => _repository.getInvoices(
+        billingAccountId: billingAccountId,
+        status: status,
+      ),
+      operationName: 'Chargement des factures',
+    );
+  }
+
+  Future<Map<String, dynamic>?> getInvoiceById(
+    String invoiceId,
+  ) {
+    _validateId(invoiceId, 'Facture');
+
+    return _execute(
+      () => _repository.getInvoiceById(invoiceId),
+      operationName: 'Consultation de facture',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getInvoicePayments(
+    String invoiceId,
+  ) {
+    _validateId(invoiceId, 'Facture');
+
+    return _execute(
+      () => _repository.getInvoicePayments(invoiceId),
+      operationName: 'Chargement des paiements de facture',
+    );
+  }
+
+  Future<Map<String, dynamic>> previewInvoice({
+    required String billingAccountId,
+    required List<Map<String, dynamic>> items,
+    required String currency,
+  }) {
+    _validateId(billingAccountId, 'Compte de facturation');
+
+    if (items.isEmpty) {
+      throw BillingServiceException(
+        'Une facture doit contenir au moins une ligne.',
+      );
+    }
+
+    return _execute(
+      () => _repository.previewInvoice(
+        billingAccountId: billingAccountId,
+        items: items,
+        currency: normalizeCurrency(currency),
+      ),
+      operationName: 'Simulation de facture',
+    );
+  }
+
+  Future<Map<String, dynamic>> createInvoice({
+    required String billingAccountId,
+    required List<Map<String, dynamic>> items,
+    required String currency,
+    String? customerId,
+    String? description,
+    DateTime? dueDate,
+  }) {
+    _validateId(billingAccountId, 'Compte de facturation');
+
+    if (items.isEmpty) {
+      throw BillingServiceException(
+        'Impossible de créer une facture vide.',
+      );
+    }
+
+    return _execute(
+      () => _repository.createInvoice(
+        billingAccountId: billingAccountId,
+        items: items,
+        currency: normalizeCurrency(currency),
+        customerId: customerId,
+        description: description,
+        dueDate: dueDate,
+      ),
+      operationName: 'Création de facture',
+    );
+  }
+
+  Future<Map<String, dynamic>> issueInvoice(
+    String invoiceId,
+  ) {
+    _validateId(invoiceId, 'Facture');
+
+    return _execute(
+      () => _repository.issueInvoice(invoiceId),
+      operationName: 'Émission de facture',
+    );
+  }
+
+  Future<Map<String, dynamic>> voidInvoice({
+    required String invoiceId,
+    required String reason,
+  }) {
+    _validateId(invoiceId, 'Facture');
+
+    if (reason.trim().isEmpty) {
+      throw BillingServiceException(
+        'Le motif d’annulation est obligatoire.',
+      );
+    }
+
+    return _execute(
+      () => _repository.voidInvoice(
+        invoiceId: invoiceId,
+        reason: reason.trim(),
+      ),
+      operationName: 'Annulation de facture',
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // CREDITS
+  // -------------------------------------------------------------------------
+
+  Future<List<Map<String, dynamic>>> getCredits({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getCredits(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Chargement des crédits',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getCreditLedger({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getCreditLedger(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Chargement du journal des crédits',
+    );
+  }
+
+  Future<Map<String, dynamic>> previewCreditApplication({
+    required String billingAccountId,
+    required String invoiceId,
+    required num amount,
+    required String currency,
+  }) {
+    _validateId(billingAccountId, 'Compte de facturation');
+    _validateId(invoiceId, 'Facture');
+    _validatePositiveAmount(amount);
+
+    return _execute(
+      () => _repository.previewCreditApplication(
+        billingAccountId: billingAccountId,
+        invoiceId: invoiceId,
+        amount: amount,
+        currency: normalizeCurrency(currency),
+      ),
+      operationName: 'Simulation d’utilisation de crédit',
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // USAGE
+  // -------------------------------------------------------------------------
+
+  Future<List<Map<String, dynamic>>> getUsageEvents({
+    String? billingAccountId,
+    String? featureCode,
+    DateTime? from,
+    DateTime? to,
+  }) {
+    if (from != null && to != null && from.isAfter(to)) {
+      throw BillingServiceException(
+        'La date de début doit précéder la date de fin.',
+      );
+    }
+
+    return _execute(
+      () => _repository.getUsageEvents(
+        billingAccountId: billingAccountId,
+        featureCode: featureCode,
+        from: from,
+        to: to,
+      ),
+      operationName: 'Chargement de la consommation',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getUsagePeriods({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getUsagePeriods(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Chargement des périodes de consommation',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getEntitlements({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getEntitlements(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Chargement des droits',
+    );
+  }
+
+  Future<bool> checkEntitlement({
     required String featureCode,
-  }) async {
-    _validateId(accountId, 'accountId');
+    String? billingAccountId,
+  }) {
+    _validateId(featureCode, 'Fonctionnalité');
 
-    if (featureCode.trim().isEmpty) {
-      throw BillingServiceException(
-        'Le code de fonctionnalité est obligatoire.',
-      );
-    }
-
-    try {
-      return await _repository.checkEntitlement(
-        accountId: accountId,
-        featureCode: featureCode.trim(),
-      );
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de vérifier cette fonctionnalité.',
-        cause: e,
-      );
-    }
+    return _execute(
+      () => _repository.checkEntitlement(
+        featureCode: featureCode,
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Vérification des droits',
+    );
   }
 
-  // -------------------------------------------------------------
-  // CRÉDITS DE FACTURATION
-  // -------------------------------------------------------------
-
-  Future<List<Map<String, dynamic>>> getCredits(
-    String accountId,
-  ) async {
-    _validateId(accountId, 'accountId');
-
-    try {
-      return await _repository.getCredits(accountId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger les crédits.',
-        cause: e,
-      );
-    }
-  }
-
-  // -------------------------------------------------------------
+  // -------------------------------------------------------------------------
   // NOTIFICATIONS
-  // -------------------------------------------------------------
+  // -------------------------------------------------------------------------
 
-  Future<List<Map<String, dynamic>>> getNotifications(
-    String accountId, {
+  Future<List<Map<String, dynamic>>> getNotifications({
+    String? billingAccountId,
     bool unreadOnly = false,
-  }) async {
-    _validateId(accountId, 'accountId');
-
-    try {
-      return await _repository.getNotifications(
-        accountId,
+  }) {
+    return _execute(
+      () => _repository.getNotifications(
+        billingAccountId: billingAccountId,
         unreadOnly: unreadOnly,
-      );
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger les notifications.',
-        cause: e,
-      );
-    }
+      ),
+      operationName: 'Chargement des notifications',
+    );
   }
 
-  Future<void> markNotificationAsRead(String notificationId) async {
-    _validateId(notificationId, 'notificationId');
+  Future<void> markNotificationAsRead(String notificationId) {
+    _validateId(notificationId, 'Notification');
 
-    try {
-      await _repository.markNotificationAsRead(notificationId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de marquer la notification comme lue.',
-        cause: e,
-      );
-    }
+    return _execute(
+      () => _repository.markNotificationAsRead(notificationId),
+      operationName: 'Lecture de notification',
+    );
   }
 
-  // -------------------------------------------------------------
+  Future<void> markAllNotificationsAsRead({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.markAllNotificationsAsRead(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Lecture des notifications',
+    );
+  }
+
+  // -------------------------------------------------------------------------
   // PERMISSIONS
-  // -------------------------------------------------------------
+  // -------------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> getBillingPermissions({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getBillingPermissions(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Chargement des permissions',
+    );
+  }
+
+  Future<bool> canViewBilling({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.checkBillingPermission(
+        permission: permissionView,
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Vérification de consultation',
+    );
+  }
 
   Future<bool> canManageBilling({
-    required String companyId,
-    required String userId,
-  }) async {
-    _validateId(companyId, 'companyId');
-    _validateId(userId, 'userId');
-
-    try {
-      return await _repository.checkBillingPermission(
-        companyId: companyId,
-        userId: userId,
-        permission: 'billing.manage',
-      );
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de vérifier les permissions de facturation.',
-        cause: e,
-      );
-    }
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.checkBillingPermission(
+        permission: permissionManage,
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Vérification de gestion',
+    );
   }
 
-  // -------------------------------------------------------------
-  // TABLEAU DE BORD
-  // -------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // DASHBOARD
+  // -------------------------------------------------------------------------
 
-  Future<Map<String, dynamic>> getDashboard(
-    String accountId,
-  ) async {
-    _validateId(accountId, 'accountId');
-
-    try {
-      return await _repository.getBillingDashboard(accountId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de charger le tableau de bord de facturation.',
-        cause: e,
-      );
-    }
+  Future<Map<String, dynamic>> getBillingDashboard({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getBillingDashboard(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Chargement du tableau de bord',
+    );
   }
 
-  Future<Map<String, dynamic>?> getBillingSummary(
-    String accountId,
-  ) async {
-    _validateId(accountId, 'accountId');
-
-    try {
-      return await _repository.getBillingSummary(accountId);
-    } catch (e) {
-      throw BillingServiceException(
-        'Impossible de générer le résumé de facturation.',
-        cause: e,
-      );
-    }
+  Future<Map<String, dynamic>> getBillingSummary({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getBillingSummary(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Chargement du résumé de facturation',
+    );
   }
 
-  // -------------------------------------------------------------
-  // VALIDATION
-  // -------------------------------------------------------------
+  Future<Map<String, dynamic>> getRenewalPreview({
+    String? billingAccountId,
+  }) {
+    return _execute(
+      () => _repository.getRenewalPreview(
+        billingAccountId: billingAccountId,
+      ),
+      operationName: 'Préparation du renouvellement',
+    );
+  }
 
-  void _validateId(String value, String field) {
-    if (value.trim().isEmpty) {
-      throw BillingServiceException(
-        'Le champ $field est obligatoire.',
-      );
-    }
+  // -------------------------------------------------------------------------
+  // HISTORY
+  // -------------------------------------------------------------------------
+
+  Future<List<Map<String, dynamic>>> getSubscriptionEvents({
+    String? subscriptionId,
+  }) {
+    return _execute(
+      () => _repository.getSubscriptionEvents(
+        subscriptionId: subscriptionId,
+      ),
+      operationName: 'Chargement des événements',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getWebhookEvents({
+    String? paymentAttemptId,
+  }) {
+    return _execute(
+      () => _repository.getWebhookEvents(
+        paymentAttemptId: paymentAttemptId,
+      ),
+      operationName: 'Consultation des événements de paiement',
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // CACHE
+  // -------------------------------------------------------------------------
+
+  void clearLocalCache() {
+    _repository.clearLocalCache();
+  }
+
+  void clearCacheFor(String collection) {
+    _repository.clearCacheFor(collection);
   }
 }
 
-/// Erreur métier du service Billing.
-class BillingServiceException implements Exception {
-  final String message;
-  final Object? cause;
+/// ---------------------------------------------------------------------------
+/// BILLING SERVICE EXCEPTION
+/// ---------------------------------------------------------------------------
 
+class BillingServiceException implements Exception {
   const BillingServiceException(
     this.message, {
     this.cause,
   });
 
+  final String message;
+  final Object? cause;
+
   @override
-  String toString() {
-    if (cause == null) return message;
-    return '$message Cause: $cause';
-  }
+  String toString() => 'BillingServiceException: $message';
 }
