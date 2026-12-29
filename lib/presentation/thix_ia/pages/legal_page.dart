@@ -35,20 +35,75 @@ class LegalPage extends ConsumerStatefulWidget {
 }
 
 class _LegalPageState extends ConsumerState<LegalPage> {
+  // ── 54 pays africains + OHADA + Global (ISO-3166-1 alpha-2) ──
   static const jurisdictions = <String, String>{
-    'RDC': 'RDC — Congo-Kinshasa',
-    'RW': 'Rwanda',
-    'KE': 'Kenya',
-    'UG': 'Ouganda',
-    'OHADA': 'OHADA (espace régional)',
-    'TZ': 'Tanzanie',
-    'BI': 'Burundi',
-    'CM': 'Cameroun',
-    'SN': 'Sénégal',
+    // International & régional
+    'Global': 'Global — multi-juridictions',
+    'OHADA': 'OHADA — espace régional (17 pays)',
+
+    // Afrique du Nord (6)
+    'DZ': 'Algérie',
+    'EG': 'Égypte',
+    'LY': 'Libye',
+    'MA': 'Maroc',
+    'SD': 'Soudan',
+    'TN': 'Tunisie',
+
+    // Afrique de l'Ouest (16)
+    'BJ': 'Bénin',
+    'BF': 'Burkina Faso',
+    'CV': 'Cap-Vert',
     'CI': "Côte d'Ivoire",
-    'NG': 'Nigeria',
+    'GM': 'Gambie',
     'GH': 'Ghana',
+    'GN': 'Guinée',
+    'GW': 'Guinée-Bissau',
+    'LR': 'Liberia',
+    'ML': 'Mali',
+    'MR': 'Mauritanie',
+    'NE': 'Niger',
+    'NG': 'Nigeria',
+    'SN': 'Sénégal',
+    'SL': 'Sierra Leone',
+    'TG': 'Togo',
+
+    // Afrique centrale (8)
+    'CM': 'Cameroun',
+    'CF': 'République centrafricaine',
+    'TD': 'Tchad',
+    'CD': 'RDC — Congo-Kinshasa',
+    'CG': 'Congo-Brazzaville',
+    'GQ': 'Guinée équatoriale',
+    'GA': 'Gabon',
+    'ST': 'Sao Tomé-et-Principe',
+
+    // Afrique de l'Est (11)
+    'BI': 'Burundi',
+    'DJ': 'Djibouti',
+    'ER': 'Érythrée',
+    'ET': 'Éthiopie',
+    'KE': 'Kenya',
+    'RW': 'Rwanda',
+    'SC': 'Seychelles',
+    'SO': 'Somalie',
+    'SS': 'Soudan du Sud',
+    'TZ': 'Tanzanie',
+    'UG': 'Ouganda',
+
+    // Afrique australe (13)
+    'AO': 'Angola',
+    'BW': 'Botswana',
+    'KM': 'Comores',
+    'LS': 'Lesotho',
+    'MG': 'Madagascar',
+    'MW': 'Malawi',
+    'MU': 'Maurice',
+    'MZ': 'Mozambique',
+    'NA': 'Namibie',
     'ZA': 'Afrique du Sud',
+    'SZ': 'Eswatini',
+    'ZM': 'Zambie',
+    'ZW': 'Zimbabwe',
   };
 
   static const sectors = <String>[
@@ -74,7 +129,7 @@ class _LegalPageState extends ConsumerState<LegalPage> {
   static const disclaimer =
       "Cette analyse est fournie à titre informatif et ne constitue pas un avis juridique. "
       "Consultez un avocat agréé dans votre juridiction pour validation. "
-      "Sources : Journal Officiel RDC, OHADA, ARCA.";
+      "Sources : Journal Officiel, OHADA, autorités de régulation locales.";
 
   static const _tabs = [
     (Icons.dashboard_outlined, 'Cockpit'),
@@ -143,16 +198,20 @@ class _LegalPageState extends ConsumerState<LegalPage> {
       ));
   }
 
+  // ── Inférence : match code ISO exact, puis nom complet, sinon RDC ──
   String get jurisdiction {
+    if (_jurisdictionOverride != null) return _jurisdictionOverride!;
     final project = ref.read(activeProjectProvider).value;
-    final country = project?.country ?? '';
-    final inferred = jurisdictions.entries
-        .where((e) =>
-            country.isNotEmpty &&
-            e.value.toLowerCase().contains(country.toLowerCase()))
-        .map((e) => e.key)
-        .firstOrNull;
-    return _jurisdictionOverride ?? inferred ?? 'RDC';
+    final country = (project?.country ?? '').trim();
+    if (country.isEmpty) return 'CD';
+    final upper = country.toUpperCase();
+    if (jurisdictions.containsKey(upper)) return upper;
+    final c = country.toLowerCase();
+    for (final e in jurisdictions.entries) {
+      final label = e.value.toLowerCase();
+      if (label == c || label.contains(c)) return e.key;
+    }
+    return 'CD';
   }
 
   String get sector {
