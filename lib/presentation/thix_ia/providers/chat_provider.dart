@@ -27,7 +27,96 @@ class ChatNotifier extends AsyncNotifier<List<ChatMessage>> {
     return (res as List).map((e) => ChatMessage.fromJson(e)).toList();
   }
 
-  /// Envoie un message utilisateur + appelle l'IA + enregistre la réponse
+  /// Envoi ancré au Copilot (digest + recherche + docs + annulation).
+  /// Appelé par chat_page.dart → remplace l'ancien sendMessage.
+  Future<void> sendGrounded({
+    required String content,
+    Map<String, dynamic>? userMetadata,
+    bool Function()? cancelled,
+    String? cancelNote,
+    required Future<ThixAiResponse> Function(List<Map<String, String>>) aiCall,
+    Map<String, dynamic> Function(ThixAiResponse)? buildAiMetadata,
+  }) async {
+    final code = ref.read(activeProjectCodeProvider);
+    if (code == null || content.trim().isEmpty) return;
+
+    final client = ref.read(supabaseClientProvider);
+    final current = state.value ?? const <ChatMessage>[];
+
+    // Historique borné (12 derniers messages, 1500 car. max)
+    final history = <Map<String, String>>[];
+    for (final m in current.reversed.take(12).toList().reversed) {
+      final role = m.role == ChatRole.user ? 'user' : 'assistant';
+      final text = m.content.length > 1500
+          ? '${m.content.substring(0, 1500)}…'
+          : m.content;
+      history.add({'role': role, 'content': text});
+    }
+
+    // 1. Message utilisateur (optimistic)
+    final userMsg = ChatMessage(
+      id: 'temp_user_${DateTime.now().millisecondsSinceEpoch}',
+      projectCode: code,
+      role: ChatRole.user,
+      content: content.trim(),
+      createdAt: DateTime.now(),
+    );
+    state = AsyncData([...current, userMsg]);
+
+    try {
+      // 2. Persiste message utilisateur
+      await client.from('chat_messages').insert(userMsg.toInsertJson());
+
+      // 3. Appel IA injecté (copilot.ask dans chat_page)
+      final res = await aiCall(history);
+
+      // 4. Annulation demandée pendant l'appel
+      if (cancelled?.call() == true) {
+        final cancelMsg = ChatMessage(
+          id: 'temp_sys_${DateTime.now().millisecondsSinceEpoch}',
+          projectCode: code,
+          role: ChatRole.system,
+          content: cancelNote ?? 'Génération annulée.',
+          createdAt: DateTime.now(),
+        );
+        state = AsyncData([...current, userMsg, cancelMsg]);
+        await client.from('chat_messages').insert(cancelMsg.toInsertJson());
+        return;
+      }
+
+      // 5. Construit le contenu final
+      final replyContent = res.success && (res.content?.isNotEmpty ?? false)
+          ? res.content!
+          : (res.error ?? "Désolé, je n'ai pas pu générer de réponse.");
+
+      // 6. Message IA + métadonnées (sources, doc_hits, provider, model…)
+      final meta = buildAiMetadata?.call(res) ?? const <String, dynamic>{};
+      final aiMsg = ChatMessage(
+        id: 'temp_ai_${DateTime.now().millisecondsSinceEpoch}',
+        projectCode: code,
+        role: ChatRole.assistant,
+        content: replyContent,
+        createdAt: DateTime.now(),
+        metadata: meta,
+      );
+
+      state = AsyncData([...current, userMsg, aiMsg]);
+
+      // 7. Persiste message IA (avec métadonnées)
+      await client.from('chat_messages').insert(aiMsg.toInsertJson());
+
+      // 8. Rafraîchit depuis la base (IDs réels, timestamps serveur)
+      final fresh = await _fetchMessages(code);
+      state = AsyncData(fresh);
+    } catch (e) {
+      // Rollback en cas d'échec (garde le message utilisateur en base)
+      final fresh = await _fetchMessages(code).catchError((_) => current);
+      state = AsyncData(fresh);
+      rethrow;
+    }
+  }
+
+  /// Ancien sendMessage conservé pour compatibilité (legacy).
   Future<void> sendMessage(String content) async {
     final code = ref.read(activeProjectCodeProvider);
     if (code == null || content.trim().isEmpty) return;
@@ -35,7 +124,6 @@ class ChatNotifier extends AsyncNotifier<List<ChatMessage>> {
     final client = ref.read(supabaseClientProvider);
     final aiService = ref.read(aiServiceProvider);
 
-    // 1. Message utilisateur (optimistic)
     final userMsg = ChatMessage(
       id: 'temp_user_${DateTime.now().millisecondsSinceEpoch}',
       projectCode: code,
@@ -48,10 +136,8 @@ class ChatNotifier extends AsyncNotifier<List<ChatMessage>> {
     state = AsyncData([...current, userMsg]);
 
     try {
-      // 2. Sauvegarde message utilisateur
       await client.from('chat_messages').insert(userMsg.toInsertJson());
 
-      // 3. Appel à l'IA via Edge Function thix_ai
       final history = current
           .map((m) => {
                 'role': m.role == ChatRole.user ? 'user' : 'assistant',
@@ -66,14 +152,10 @@ class ChatNotifier extends AsyncNotifier<List<ChatMessage>> {
         provider: ThixAiProvider.auto,
       );
 
-      String replyContent;
-      if (aiResponse.success && (aiResponse.content?.isNotEmpty ?? false)) {
-        replyContent = aiResponse.content!;
-      } else {
-        replyContent = aiResponse.error ?? "Désolé, je n'ai pas pu générer de réponse.";
-      }
+      final replyContent = (aiResponse.success && (aiResponse.content?.isNotEmpty ?? false))
+          ? aiResponse.content!
+          : (aiResponse.error ?? "Désolé, je n'ai pas pu générer de réponse.");
 
-      // 4. Message IA
       final aiMsg = ChatMessage(
         id: 'temp_ai_${DateTime.now().millisecondsSinceEpoch}',
         projectCode: code,
@@ -82,17 +164,12 @@ class ChatNotifier extends AsyncNotifier<List<ChatMessage>> {
         createdAt: DateTime.now(),
       );
 
-      // Optimistic update
       state = AsyncData([...current, userMsg, aiMsg]);
-
-      // 5. Sauvegarde message IA
       await client.from('chat_messages').insert(aiMsg.toInsertJson());
 
-      // 6. Rafraîchir depuis la base
       final fresh = await _fetchMessages(code);
       state = AsyncData(fresh);
     } catch (e) {
-      // En cas d'erreur on revient à l'état précédent
       state = AsyncData(current);
       rethrow;
     }
