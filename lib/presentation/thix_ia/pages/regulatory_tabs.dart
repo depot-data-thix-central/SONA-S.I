@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/sona_violet.dart';
 import '../models/project_analysis.dart';
@@ -423,10 +424,10 @@ class _RegPlanTabState extends ConsumerState<RegPlanTab> {
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: VButton(label: 'Compléter depuis obligations', icon: Icons.auto_awesome_rounded, expanded: true,
-              onTap: ctrl.isBusy || row == null || scan == null ? null : () => widget.ctrl.regenerateTasks(row))),
+              onTap: widget.ctrl.isBusy || row == null || scan == null ? null : () => widget.ctrl.regenerateTasks(row))),
           const SizedBox(width: 8),
           Expanded(child: VButton(label: 'Tâche manuelle', icon: Icons.add_rounded, primary: false, expanded: true,
-              onTap: ctrl.isBusy || row == null ? null : () => _addSheet(row!))),
+              onTap: widget.ctrl.isBusy || row == null ? null : () => _addSheet(row!))),
         ]),
       ])),
       const SizedBox(height: 10),
@@ -465,7 +466,7 @@ class _RegPlanTabState extends ConsumerState<RegPlanTab> {
                 if (t.documents.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   for (var i = 0; i < t.documents.length; i++)
-                    InkWell(onTap: ctrl.isBusy ? null : () => widget.ctrl.toggleDoc(row!, t.id, i),
+                    InkWell(onTap: widget.ctrl.isBusy ? null : () => widget.ctrl.toggleDoc(row!, t.id, i),
                       child: Padding(padding: const EdgeInsets.only(bottom: 3),
                         child: Row(children: [
                           Icon(t.documents[i].done ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
@@ -481,9 +482,9 @@ class _RegPlanTabState extends ConsumerState<RegPlanTab> {
                   for (final (s, l) in [('todo', 'À faire'), ('doing', 'En cours'), ('done', 'Fait')])
                     if (t.status != s)
                       VChip(icon: Icons.swap_horiz_rounded, label: l,
-                          onTap: ctrl.isBusy ? null : () => widget.ctrl.setTaskStatus(row!, t.id, s)),
+                          onTap: widget.ctrl.isBusy ? null : () => widget.ctrl.setTaskStatus(row!, t.id, s)),
                   VChip(icon: Icons.event_rounded, label: t.due == null ? 'Échéance' : 'Modifier',
-                      onTap: ctrl.isBusy ? null : () async {
+                      onTap: widget.ctrl.isBusy ? null : () async {
                         final d = await showDatePicker(context: context,
                           initialDate: t.due ?? DateTime.now().add(const Duration(days: 14)),
                           firstDate: DateTime(2024), lastDate: DateTime(2100));
@@ -491,9 +492,9 @@ class _RegPlanTabState extends ConsumerState<RegPlanTab> {
                       }),
                   if (t.due != null)
                     VChip(icon: Icons.event_busy_rounded, label: 'Retirer',
-                        onTap: ctrl.isBusy ? null : () => widget.ctrl.setTaskDue(row!, t.id, null)),
+                        onTap: widget.ctrl.isBusy ? null : () => widget.ctrl.setTaskDue(row!, t.id, null)),
                   VChip(icon: Icons.delete_outline_rounded, label: 'Suppr.',
-                      onTap: ctrl.isBusy ? null : () => widget.ctrl.deleteTask(row!, t.id)),
+                      onTap: widget.ctrl.isBusy ? null : () => widget.ctrl.deleteTask(row!, t.id)),
                 ]),
               ]))),
     ]);
