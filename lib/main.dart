@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/thix_design_policy.dart';
 import 'l10n/app_localizations.dart';
 import 'presentation/auth/sona_auth_page.dart';
+import 'presentation/billing/billing_routes.dart';
 import 'presentation/thix_ia/thix_ia_routes.dart';
 import 'presentation/thix_portfolio/router.dart';
 
@@ -72,6 +73,7 @@ class _SonaAppState extends State<SonaApp> {
       GoRoute(path: '/register', builder: (_, s) => const SonaAuthPage(mode: AuthMode.signUp)),
       ...ThixIaRouter.routes,
         ...ThixPortfolioRouter.routes,
+        ...BillingRoutes.routes,
     ],
     errorBuilder: (_, state) => _SonaErrorScreen(
       message: 'Route introuvable : ${state.uri}',
