@@ -1,4 +1,7 @@
 // Copilot ancré : digest projet, appel thix_copilot, TTS, extraction d'actions.
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
