@@ -675,7 +675,7 @@ class _ResearchPageState extends ConsumerState<ResearchPage> {
     ]);
   }
 
-  // ═══════════ ONGLET 4 : PREUVES ═══════════
+  ═══════════ ONGLET 4 : PREUVES ═══════════
   Widget _evidence(List<(ProjectAnalysis, RClaim)> claims, List<(ProjectAnalysis, ResearchSpec)> specs) {
     final shown = claims.where(((_, c)) => switch (_claimFilter) {
       'verified' => c.status == 'verified',
