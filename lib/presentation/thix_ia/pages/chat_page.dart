@@ -1,21 +1,54 @@
 // lib/presentation/thix_ia/pages/chat_page.dart
-// SONA S.I — Business Copilot (thème « Iris » équilibré).
+// SONA S.I — Business Copilot v2 (thème « Iris » — design inchangé).
+// ─────────────────────────────────────────────────────────────────────────────
 // Logique métier préservée : chatProvider (sendMessage / clear / historique).
+// ★ v2 — améliorations techniques (zéro changement visuel, zéro dépendance neuve) :
+//  • Copilot ancré : digest automatique (projet + mémoire + analyses + documents)
+//    injecté à chaque question via Edge Function thix_copilot.
+//  • Modes : Recherche web (Tavily → sources [S#] datées, cliquables, persistées
+//    en metadata) et Docs IA (RAG pgvector → extraits [D#]).
+//  • Annulation réelle de la génération (sendGrounded + cancelled()).
+//  • Brouillon persisté (SharedPreferences) — restauré au retour sur la page.
+//  • Garde offline (connectivity_plus), historique borné (12 × 1500 car.).
+//  • Dictée (speech_to_text, locale FR/EN/SW) + écoute des réponses (TTS mp3).
+//  • Par réponse : Mémoire (avec provenance), Sauvegarder en Analyses ('copilot'),
+//    Extraire des actions → vraies tâches Exécution (bridge, dédup) et/ou Mémoire.
+//  • Export conversation : copier / Markdown / PDF. cacheExtent scroll.
+// Prérequis : chat_provider.sendGrounded, services/copilot_service.dart,
+// services/copilot_execution_bridge.dart, Edge thix_copilot déployée.
+// ─────────────────────────────────────────────────────────────────────────────
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:audioplayers/audioplayers.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/chat_message.dart';
+import '../models/project_analysis.dart';
+import '../providers/analysis_provider.dart';
 import '../providers/chat_provider.dart';
+import '../providers/document_provider.dart';
+import '../providers/project_memory_provider.dart';
 import '../providers/thix_ia_provider.dart';
+import '../services/copilot_execution_bridge.dart';
+import '../services/copilot_service.dart';
+import 'analysis_report_page.dart';
 
-// ── Design tokens « Iris » ───────────────────────────────────────────────
+// ── Design tokens « Iris » (INCHANGÉS) ───────────────────────────────────
 abstract final class SonaDesign {
   static const bg = Color(0xFFFBFAFF);
   static const ink = Color(0xFF221B35);
@@ -76,7 +109,7 @@ String _s(BuildContext c, String fr, String en, [String? sw]) =>
 final _timeFmt = DateFormat('HH:mm');
 final _dayFmt = DateFormat('dd/MM/yyyy');
 
-// ── Composants Iris locaux ───────────────────────────────────────────────
+// ── Composants Iris locaux (INCHANGÉS) ───────────────────────────────────
 class _Glass extends StatelessWidget {
   const _Glass({required this.child, this.padding = EdgeInsets.zero, this.radius = _C.rMd, this.blur = false});
   final Widget child;
@@ -300,6 +333,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   String? _failedDraft;
   List<ChatMessage> _lastMessages = const [];
 
+  // ★ v2 — Copilot ancré
+  bool _research = false, _docs = false;
+  bool _cancelSend = false;
+  final _speech = stt.SpeechToText();
+  bool _micAvailable = false, _listening = false;
+  final _player = AudioPlayer();
+  String? _playingId;
+  bool _ttsBusy = false;
+  SharedPreferences? _prefs;
+  String get _draftKey => 'copilot_draft_${widget.projectCode}';
+
   @override
   void initState() {
     super.initState();
@@ -310,10 +354,30 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         if (mounted) _send(widget.initialMessage);
       });
     }
+    // ★ v2 — audio, brouillon, dictée
+    _player.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _playingId = null);
+    });
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      _prefs = p;
+      final draft = p.getString(_draftKey);
+      if (draft != null && draft.isNotEmpty && _input.text.isEmpty && widget.initialMessage == null) {
+        setState(() => _input.text = draft);
+      }
+    });
+    _speech.initialize(
+      onStatus: (s) {
+        if (mounted && (s == 'done' || s == 'notListening')) setState(() => _listening = false);
+      },
+      onError: (_) { if (mounted) setState(() => _listening = false); },
+    ).then((ok) { if (mounted) setState(() => _micAvailable = ok); });
   }
 
   @override
   void dispose() {
+    _speech.stop();
+    _player.dispose();
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
     _input.dispose();
@@ -350,6 +414,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       ));
   }
 
+  // ★ v2 — envoi ancré (digest + recherche + docs), annulable, garde offline.
   Future<void> _send([String? text]) async {
     final t = (text ?? _input.text).trim();
     if (t.isEmpty || _sending) return;
@@ -360,10 +425,38 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           error: true);
       return;
     }
-    setState(() { _sending = true; _error = null; _failedDraft = null; });
+    final conn = await Connectivity().checkConnectivity();
+    if (conn.contains(ConnectivityResult.none)) {
+      _toast(_s(context, 'Hors ligne — reconnectez-vous pour interroger SONA.',
+          'Offline — reconnect to ask SONA.', 'Nje ya mtandao — unganisha tena.'), error: true);
+      return;
+    }
+    if (_listening) { await _speech.stop(); setState(() => _listening = false); }
+    setState(() { _sending = true; _cancelSend = false; _error = null; _failedDraft = null; });
     _input.clear();
+    _prefs?.remove(_draftKey);
+    final lang = _langCode(context);
+    final copilot = ref.read(copilotServiceProvider);
+    final digest = copilot.buildDigest(ref);
     try {
-      await ref.read(chatProvider.notifier).sendMessage(t);
+      await ref.read(chatProvider.notifier).sendGrounded(
+        content: t,
+        userMetadata: {'research': _research, 'docs': _docs, 'lang': lang},
+        cancelled: () => _cancelSend,
+        cancelNote: _s(context, 'Génération annulée.', 'Generation cancelled.', 'Uzalishaji umeghairiwa.'),
+        aiCall: (history) => copilot.ask(
+          projectCode: widget.projectCode, message: t, history: history,
+          digest: digest, research: _research, docs: _docs, lang: lang,
+        ),
+        buildAiMetadata: (res) => {
+          'engine': 'thix_copilot', 'question': t,
+          'research': _research, 'docs': _docs,
+          if (res.search?['sources'] != null) 'sources': res.search!['sources'],
+          if (res.meta?['doc_hits'] != null) 'doc_hits': res.meta!['doc_hits'],
+          if (res.provider != null) 'provider': res.provider,
+          if (res.model != null) 'model': res.model,
+        },
+      );
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -378,7 +471,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       }
     } finally {
       if (mounted) {
-        setState(() => _sending = false);
+        setState(() { _sending = false; _cancelSend = false; });
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && !_showJump) _jumpToBottom();
         });
@@ -440,6 +533,306 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       _toast(_s(context, 'Lien impossible à ouvrir.', 'Could not open link.', 'Imeshindwa kufungua kiungo.'),
           error: true);
     }
+  }
+
+  // ── ★ v2 : Dictée ──
+  Future<void> _toggleMic() async {
+    if (!_micAvailable) {
+      _toast(_s(context, 'Dictée indisponible sur cet appareil.',
+          'Dictation unavailable on this device.', 'Uandishi wa sauti haupatikani.'), error: true);
+      return;
+    }
+    if (_listening) { await _speech.stop(); setState(() => _listening = false); return; }
+    final locale = switch (_langCode(context)) { 'fr' => 'fr_FR', 'sw' => 'sw_KE', _ => 'en_US' };
+    setState(() => _listening = true);
+    await _speech.listen(
+      localeId: locale,
+      listenOptions: stt.SpeechListenOptions(partialResults: true, listenMode: stt.ListenMode.dictation),
+      onResult: (r) {
+        if (!mounted) return;
+        setState(() {
+          _input.text = r.recognizedWords;
+          _input.selection = TextSelection.collapsed(offset: _input.text.length);
+        });
+        _prefs?.setString(_draftKey, _input.text);
+      },
+    );
+  }
+
+  // ── ★ v2 : Écouter une réponse (TTS serveur → audioplayers) ──
+  Future<void> _toggleListen(ChatMessage m) async {
+    if (_playingId == m.id) { await _player.stop(); setState(() => _playingId = null); return; }
+    if (_ttsBusy) return;
+    await _player.stop();
+    setState(() { _ttsBusy = true; _playingId = m.id; });
+    try {
+      final bytes = await ref.read(copilotServiceProvider).tts(m.content);
+      if (!mounted || _playingId != m.id) return;
+      await _player.play(BytesSource(bytes, mimeType: 'audio/mpeg'));
+    } catch (e) {
+      if (mounted) { setState(() => _playingId = null); _toast('$e', error: true); }
+    } finally {
+      if (mounted) setState(() => _ttsBusy = false);
+    }
+  }
+
+  // ── ★ v2 : Mémoire projet (avec provenance) ──
+  Future<void> _saveToMemory(ChatMessage m) async {
+    String type = 'recommendation';
+    final ctrl = TextEditingController(
+        text: m.content.length > 1200 ? '${m.content.substring(0, 1200)}…' : m.content);
+    final ok = await showModalBottomSheet<bool>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_C.rLg)),
+      builder: (c) => StatefulBuilder(builder: (c, setS) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + MediaQuery.viewInsetsOf(c).bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_s(context, 'Mémoriser (avec provenance)', 'Save to memory (with provenance)',
+              'Hifadhi kwenye kumbukumbu'), style: _ts(15, w: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final (k, fr, en) in const [
+              ('decision', 'Décision validée', 'Validated decision'),
+              ('recommendation', 'Recommandation', 'Recommendation'),
+              ('preference', 'Préférence', 'Preference'),
+              ('goal', 'Objectif', 'Goal'),
+              ('note', 'Note', 'Note'),
+            ])
+              _Chip(
+                  label: '${type == k ? '✓ ' : ''}${_s(context, fr, en)}',
+                  icon: Icons.label_rounded,
+                  onTap: () => setS(() => type = k)),
+          ]),
+          const SizedBox(height: 8),
+          TextField(controller: ctrl, maxLines: 6, style: _ts(12.5, h: 1.4),
+            decoration: InputDecoration(filled: true, fillColor: _C.mist,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(_C.rSm),
+                  borderSide: const BorderSide(color: _C.line)))),
+          const SizedBox(height: 10),
+          _Btn(label: _s(context, 'Enregistrer en mémoire', 'Save to memory', 'Hifadhi'),
+              icon: Icons.psychology_rounded, onTap: () => Navigator.pop(c, ctrl.text.trim().isNotEmpty)),
+        ]),
+      )),
+    );
+    if (ok == true && mounted) {
+      try {
+        final sources = (m.metadata['sources'] as List?)?.whereType<Map>().toList() ?? const [];
+        await ref.read(projectMemoryProvider.notifier).addFact(
+          type: type,
+          content: '【COPILOT】 ${ctrl.text.trim()}',
+          sourceName: 'Copilot SONA${m.metadata['model'] != null ? ' · ${m.metadata['model']}' : ''}',
+          sourceUrl: sources.isNotEmpty ? sources.first['url']?.toString() : null,
+          confidence: type == 'decision' ? 0.9 : 0.7,
+        );
+        _toast(_s(context, 'Ajouté à la Mémoire projet.', 'Saved to project Memory.', 'Imehifadhiwa kwenye kumbukumbu.'));
+      } catch (e) { _toast('$e', error: true); }
+    }
+    ctrl.dispose();
+  }
+
+  // ── ★ v2 : Sauvegarder comme analyse (type 'copilot') ──
+  Future<void> _saveAsAnalysis(ChatMessage m) async {
+    try {
+      final repo = ref.read(analysisRepositoryProvider);
+      final question = m.metadata['question']?.toString() ?? 'Conversation copilot';
+      final title = 'Copilot · ${question.length > 60 ? '${question.substring(0, 60)}…' : question}';
+      final row = await repo.startAnalysis(
+        projectCode: widget.projectCode, type: 'copilot', title: title,
+        payload: {'engine': 'thix_copilot'},
+      );
+      await repo.completeAnalysis(analysisId: row.id, result: {
+        'engine': 'thix_copilot', 'content': m.content, 'question': question,
+        if (m.metadata['sources'] != null) 'sources': m.metadata['sources'],
+        if (m.metadata['provider'] != null) 'provider': m.metadata['provider'],
+        if (m.metadata['model'] != null) 'model': m.metadata['model'],
+        'options': {'research': m.metadata['research'] == true, 'docs': m.metadata['docs'] == true},
+      });
+      await ref.read(analysesProvider.notifier).refresh();
+      if (!mounted) return;
+      final rowId = row.id;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(_s(context, 'Réponse sauvegardée dans Analyses.', 'Saved to Analyses.',
+              'Imehifadhiwa kwenye Uchambuzi.'), style: _ts(12.5, c: Colors.white)),
+          backgroundColor: _C.iris,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_C.rMd)),
+          margin: const EdgeInsets.all(16),
+          action: SnackBarAction(
+            label: _s(context, 'Voir', 'View', 'Ona'),
+            textColor: Colors.white,
+            onPressed: () {
+              if (!mounted) return;
+              final list = ref.read(analysesProvider).value ?? const <ProjectAnalysis>[];
+              ProjectAnalysis? fresh;
+              for (final x in list) {
+                if (x.id == rowId) { fresh = x; break; }
+              }
+              if (fresh != null) {
+                Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => AnalysisReportPage(analysis: fresh!)));
+              }
+            },
+          ),
+        ));
+    } catch (e) { _toast('$e', error: true); }
+  }
+
+  // ── ★ v2 : Extraire des actions → Exécution (vraies tâches) et/ou Mémoire ──
+  Future<void> _extractActions(ChatMessage m) async {
+    _toast(_s(context, 'Extraction des actions…', 'Extracting actions…', 'Inatoa hatua…'));
+    try {
+      final actions = await ref.read(copilotServiceProvider).extractActions(m.content);
+      if (!mounted) return;
+      if (actions.isEmpty) {
+        _toast(_s(context, 'Aucune action concrète détectée.', 'No concrete action found.', 'Hakuna hatua.'));
+        return;
+      }
+      final selected = List<bool>.filled(actions.length, true);
+      String dest = 'execution'; // execution | memory | both
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => StatefulBuilder(builder: (c, setS) => AlertDialog(
+          backgroundColor: Colors.white, surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_C.rLg)),
+          title: Text(_s(context, 'Actions à créer', 'Actions to create', 'Hatua za kuunda'),
+              style: _ts(15, w: FontWeight.w700)),
+          content: SizedBox(width: 440, child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                _Chip(icon: Icons.rocket_launch_rounded,
+                    label: dest == 'execution' ? '✓ Exécution' : 'Exécution',
+                    onTap: () => setS(() => dest = 'execution')),
+                _Chip(icon: Icons.psychology_rounded,
+                    label: dest == 'memory' ? '✓ Mémoire' : 'Mémoire',
+                    onTap: () => setS(() => dest = 'memory')),
+                _Chip(icon: Icons.done_all_rounded,
+                    label: dest == 'both' ? '✓ Les deux' : 'Les deux',
+                    onTap: () => setS(() => dest = 'both')),
+              ]),
+              const SizedBox(height: 8),
+              for (var i = 0; i < actions.length; i++)
+                CheckboxListTile(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: _C.iris,
+                  value: selected[i],
+                  onChanged: (v) => setS(() => selected[i] = v ?? false),
+                  title: Text(actions[i]['title']?.toString() ?? '',
+                      style: _ts(12.5, w: FontWeight.w600)),
+                  subtitle: Text([
+                    if ((actions[i]['category']?.toString() ?? '').isNotEmpty) actions[i]['category'].toString(),
+                    if ((actions[i]['priority']?.toString() ?? '').isNotEmpty) 'priorité ${actions[i]['priority']}',
+                    if ((actions[i]['due_hint']?.toString() ?? '').isNotEmpty) actions[i]['due_hint'].toString(),
+                  ].join(' · '), style: _ts(10.5, c: _C.soft)),
+                ),
+            ]),
+          )),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false),
+                child: Text(_s(context, 'Annuler', 'Cancel', 'Ghairi'), style: _ts(12.5, c: _C.soft))),
+            TextButton(onPressed: () => Navigator.pop(c, true),
+                child: Text(_s(context, 'Créer', 'Create', 'Unda'), style: _ts(12.5, c: _C.iris, w: FontWeight.w700))),
+          ],
+        )),
+      );
+      if (ok != true || !mounted) return;
+
+      final chosen = <Map<String, dynamic>>[
+        for (var i = 0; i < actions.length; i++) if (selected[i]) actions[i],
+      ];
+      if (chosen.isEmpty) return;
+      final question = m.metadata['question']?.toString();
+
+      // 1) Exécution : vraies tâches (dédup + catégorie + échéance indicative).
+      if (dest == 'execution' || dest == 'both') {
+        final r = await CopilotExecutionBridge(ref).pushActions(
+          projectCode: widget.projectCode, actions: chosen, sourceQuestion: question,
+        );
+        _toast(_s(context,
+            '${r.created} tâche(s) Exécution créée(s)'
+            '${r.skipped > 0 ? ' · ${r.skipped} doublon(s) ignoré(s)' : ''}'
+            '${r.failed > 0 ? ' · ${r.failed} échec(s)' : ''}.',
+            '${r.created} task(s) created · ${r.skipped} duplicate(s) skipped · ${r.failed} failed.'),
+            error: r.created == 0 && r.failed > 0);
+      }
+
+      // 2) Mémoire : trace des recommandations (dédup repository v2).
+      if (dest == 'memory' || dest == 'both') {
+        var n = 0;
+        for (final a in chosen) {
+          await ref.read(projectMemoryProvider.notifier).addFact(
+            type: 'recommendation',
+            content: '【ACTION】 ${a['title']}'
+                '${(a['rationale']?.toString() ?? '').isNotEmpty ? ' — ${a['rationale']}' : ''}'
+                ' (priorité ${a['priority'] ?? 'medium'}'
+                '${(a['due_hint']?.toString() ?? '').isNotEmpty ? ', ${a['due_hint']}' : ''})',
+            sourceName: 'Copilot SONA',
+            confidence: 0.7,
+          );
+          n++;
+        }
+        if (dest == 'memory') {
+          _toast(_s(context, '$n action(s) en mémoire.', '$n action(s) saved.', 'Hatua $n zimehifadhiwa.'));
+        }
+      }
+    } catch (e) { _toast('$e', error: true); }
+  }
+
+  // ── ★ v2 : Export conversation ──
+  Future<void> _exportConversation() async {
+    final messages = ref.read(chatProvider).value ?? const <ChatMessage>[];
+    if (messages.isEmpty) return;
+    final md = messages.map((m) {
+      final who = m.isUser ? 'Moi' : (m.isSystem ? 'Système' : 'SONA');
+      final time = m.createdAt == null ? '' : ' (${_dayFmt.format(m.createdAt!)} ${_timeFmt.format(m.createdAt!)})';
+      return '**$who$time**\n\n${m.content}';
+    }).join('\n\n---\n\n');
+    await showModalBottomSheet<void>(
+      context: context, backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(_C.rLg))),
+      builder: (c) => SafeArea(child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_s(context, 'Exporter la conversation', 'Export conversation', 'Hamisha mazungumzo'),
+              style: _ts(15, w: FontWeight.w700)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            _Chip(icon: Icons.copy_rounded, label: _s(context, 'Copier tout', 'Copy all', 'Nakili yote'),
+                onTap: () { Navigator.pop(c); _copyMessage(md); }),
+            _Chip(icon: Icons.description_rounded, label: 'Markdown (.md)', onTap: () async {
+              Navigator.pop(c);
+              await Share.shareXFiles([XFile.fromData(Uint8List.fromList(utf8.encode(md)),
+                  name: 'copilot_${widget.projectCode}.md', mimeType: 'text/markdown')]);
+            }),
+            _Chip(icon: Icons.picture_as_pdf_rounded, label: 'PDF', onTap: () async {
+              Navigator.pop(c);
+              try {
+                pw.Font reg, bold;
+                try { reg = await PdfGoogleFonts.notoSansRegular(); bold = await PdfGoogleFonts.notoSansBold(); }
+                catch (_) { reg = pw.Font.helvetica(); bold = pw.Font.helveticaBold(); }
+                final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold), author: 'SONA S.I');
+                doc.addPage(pw.MultiPage(
+                  pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(32),
+                  build: (_) => [
+                    pw.Text('Copilot SONA — ${widget.projectCode}',
+                        style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+                    pw.SizedBox(height: 12),
+                    for (final m in messages) ...[
+                      pw.Text(m.isUser ? 'Moi' : (m.isSystem ? 'Système' : 'SONA'),
+                          style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.deepPurple)),
+                      pw.Paragraph(text: m.content.replaceAll('**', '').replaceAll('`', ''),
+                          style: const pw.TextStyle(fontSize: 10)),
+                      pw.SizedBox(height: 6),
+                    ],
+                  ],
+                ));
+                await Printing.sharePdf(bytes: await doc.save(), filename: 'copilot_${widget.projectCode}.pdf');
+              } catch (e) { _toast('$e', error: true); }
+            }),
+          ]),
+        ]),
+      )),
+    );
   }
 
   List<_Entry> _buildEntries(List<ChatMessage> messages) {
@@ -560,6 +953,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         actions: [
           _langSelector(),
           const SizedBox(width: 4),
+          if (messages.isNotEmpty)
+            _IconBtn(
+              icon: Icons.ios_share_rounded,
+              tooltip: _s(context, 'Exporter la conversation', 'Export conversation', 'Hamisha'),
+              color: _C.soft,
+              onTap: _exportConversation,
+            ),
           _IconBtn(
             icon: Icons.refresh_rounded,
             tooltip: _s(context, 'Recharger l’historique', 'Reload history', 'Pakia upya historia'),
@@ -621,16 +1021,41 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                             : Stack(children: [
                                 ListView.builder(
                                   controller: _scroll,
+                                  cacheExtent: 800,
                                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                                   itemCount: entries.length,
                                   itemBuilder: (_, i) {
                                     final e = entries[i];
                                     if (e.day != null) return _DaySeparator(label: e.day!);
-                                    if (e.typing) return const _TypingBubble();
+                                    if (e.typing) {
+                                      return Row(children: [
+                                        const _TypingBubble(),
+                                        const SizedBox(width: 8),
+                                        if (_cancelSend)
+                                          Text(_s(context, 'Annulation…', 'Cancelling…', 'Inaghairi…'),
+                                              style: _ts(10.5, c: _C.soft, w: FontWeight.w600))
+                                        else
+                                          _Chip(
+                                            icon: Icons.close_rounded,
+                                            label: _s(context, 'Annuler', 'Cancel', 'Ghairi'),
+                                            onTap: () => setState(() => _cancelSend = true),
+                                          ),
+                                      ]);
+                                    }
                                     final m = e.message!;
                                     if (m.isSystem) return _SystemBubble(content: m.content);
                                     if (m.isUser) return _UserBubble(message: m);
-                                    return _AiBubble(message: m, onCopy: _copyMessage, onLink: _openLink);
+                                    return _AiBubble(
+                                      message: m,
+                                      onCopy: _copyMessage,
+                                      onLink: _openLink,
+                                      onMemory: () => _saveToMemory(m),
+                                      onSave: () => _saveAsAnalysis(m),
+                                      onActions: () => _extractActions(m),
+                                      onListen: () => _toggleListen(m),
+                                      playing: _playingId == m.id,
+                                      ttsBusy: _ttsBusy && _playingId == m.id,
+                                    );
                                   },
                                 ),
                                 if (_showJump)
@@ -653,7 +1078,20 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             sending: _sending,
             canSend: _input.text.trim().isNotEmpty && !_sending && project != null,
             onSend: _send,
-            onChanged: () => setState(() {}),
+            onChanged: () {
+              setState(() {});
+              _prefs?.setString(_draftKey, _input.text);
+            },
+            research: _research,
+            docs: _docs,
+            onToggleResearch: () => setState(() => _research = !_research),
+            onToggleDocs: () => setState(() => _docs = !_docs),
+            onMic: _toggleMic,
+            listening: _listening,
+            micAvailable: _micAvailable,
+            memoryCount: ref.watch(projectFactsProvider).length,
+            analysesCount: (ref.watch(analysesProvider).value ?? const []).where((a) => a.isCompleted).length,
+            docsCount: (ref.watch(documentsProvider).value ?? const []).length,
           ),
         ]),
       ),
@@ -729,9 +1167,21 @@ class _UserBubble extends StatelessWidget {
 }
 
 class _AiBubble extends StatelessWidget {
-  const _AiBubble({required this.message, required this.onCopy, required this.onLink});
+  const _AiBubble({
+    required this.message,
+    required this.onCopy,
+    required this.onLink,
+    this.onMemory,
+    this.onSave,
+    this.onActions,
+    this.onListen,
+    this.playing = false,
+    this.ttsBusy = false,
+  });
   final ChatMessage message;
   final ValueChanged<String> onCopy, onLink;
+  final VoidCallback? onMemory, onSave, onActions, onListen;
+  final bool playing, ttsBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -801,6 +1251,52 @@ class _AiBubble extends StatelessWidget {
             Row(children: [
               if (time != null) Text(time, style: _ts(9, c: _C.soft, w: FontWeight.w600)),
               const Spacer(),
+              if (onListen != null)
+                Tooltip(
+                  message: _s(context, 'Écouter', 'Listen', 'Sikiliza'),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: ttsBusy ? null : onListen,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: ttsBusy
+                          ? const SizedBox(width: 14, height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: _C.iris))
+                          : Icon(playing ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
+                              size: 14, color: playing ? _C.iris : _C.soft),
+                    ),
+                  ),
+                ),
+              if (onActions != null)
+                Tooltip(
+                  message: _s(context, 'Extraire des tâches', 'Extract tasks', 'Toa hatua'),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onActions,
+                    child: const Padding(padding: EdgeInsets.all(6),
+                      child: Icon(Icons.checklist_rounded, size: 14, color: _C.soft)),
+                  ),
+                ),
+              if (onSave != null)
+                Tooltip(
+                  message: _s(context, 'Sauvegarder en analyse', 'Save as analysis', 'Hifadhi uchambuzi'),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onSave,
+                    child: const Padding(padding: EdgeInsets.all(6),
+                      child: Icon(Icons.bookmark_add_rounded, size: 14, color: _C.soft)),
+                  ),
+                ),
+              if (onMemory != null)
+                Tooltip(
+                  message: _s(context, 'Envoyer en Mémoire projet', 'Send to project Memory', 'Tuma kwenye kumbukumbu'),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onMemory,
+                    child: const Padding(padding: EdgeInsets.all(6),
+                      child: Icon(Icons.psychology_rounded, size: 14, color: _C.soft)),
+                  ),
+                ),
               Tooltip(
                 message: _s(context, 'Copier la réponse', 'Copy response', 'Nakili jibu'),
                 child: InkWell(
@@ -1035,12 +1531,25 @@ class _InputBar extends StatelessWidget {
     required this.canSend,
     required this.onSend,
     required this.onChanged,
+    this.research = false,
+    this.docs = false,
+    this.onToggleResearch,
+    this.onToggleDocs,
+    this.onMic,
+    this.listening = false,
+    this.micAvailable = false,
+    this.memoryCount = 0,
+    this.analysesCount = 0,
+    this.docsCount = 0,
   });
   final TextEditingController controller;
   final FocusNode focusNode;
   final int maxChars;
   final bool sending, canSend;
   final VoidCallback onSend, onChanged;
+  final bool research, docs, listening, micAvailable;
+  final VoidCallback? onToggleResearch, onToggleDocs, onMic;
+  final int memoryCount, analysesCount, docsCount;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1052,6 +1561,34 @@ class _InputBar extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // ★ v2 : contexte projet + modes (mêmes composants Iris)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  _Chip(icon: Icons.psychology_rounded,
+                      label: '${_s(context, 'Mémoire', 'Memory', 'Kumbukumbu')} $memoryCount'),
+                  const SizedBox(width: 6),
+                  _Chip(icon: Icons.analytics_rounded,
+                      label: '${_s(context, 'Analyses', 'Analyses', 'Uchambuzi')} $analysesCount'),
+                  const SizedBox(width: 6),
+                  _Chip(icon: Icons.folder_rounded,
+                      label: '${_s(context, 'Docs', 'Docs', 'Nyaraka')} $docsCount'),
+                  const SizedBox(width: 10),
+                  _Chip(
+                      icon: Icons.travel_explore_rounded,
+                      label: research
+                          ? '✓ ${_s(context, 'Recherche', 'Research', 'Utafiti')}'
+                          : _s(context, 'Recherche', 'Research', 'Utafiti'),
+                      onTap: onToggleResearch),
+                  const SizedBox(width: 6),
+                  _Chip(icon: Icons.description_rounded,
+                      label: docs ? '✓ Docs IA' : 'Docs IA',
+                      onTap: onToggleDocs),
+                ]),
+              ),
+            ),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(
                 child: Container(
@@ -1088,6 +1625,31 @@ class _InputBar extends StatelessWidget {
                   ),
                 ),
               ),
+              // ★ v2 : dictée
+              if (onMic != null) ...[
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: _s(context, 'Dictée vocale', 'Voice dictation', 'Uandishi wa sauti'),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: micAvailable ? onMic : null,
+                      child: Ink(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: listening ? _C.iris : _C.mist,
+                          border: Border.all(color: _C.line),
+                        ),
+                        child: Icon(listening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                            size: 18, color: listening ? Colors.white : (micAvailable ? _C.iris : _C.soft)),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 8),
               Semantics(
                 button: true,
