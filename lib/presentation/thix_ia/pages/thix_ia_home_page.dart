@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sona_ai/presentation/billing/billing_routes.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/auth/auth_guard.dart';
@@ -578,7 +579,8 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
           toolbarHeight: 54,
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('SONA S.I', style: _ts(9.5, c: SonaDesign.iris, w: FontWeight.w800)),
-            Text('${context.t('Bonjour', 'Hello', 'Habari')}, $name', overflow: TextOverflow.ellipsis, style: _ts(13.5, w: FontWeight.w600)),
+            // Nom réduit à un seul nom (plus de « Bonjour, »)
+            Text(name, overflow: TextOverflow.ellipsis, style: _ts(13.5, w: FontWeight.w600)),
           ]),
           actions: [
             PopupMenuButton<String>(
@@ -591,6 +593,20 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                 PopupMenuItem(value: 'en', child: Text('English')),
                 PopupMenuItem(value: 'sw', child: Text('Kiswahili')),
               ],
+            ),
+            // ── SONA S.I BILLING ──────────────────────────────────────
+            IconButton(
+              tooltip: context.t(
+                'Abonnements et facturation',
+                'Subscriptions and billing',
+                'Usajili na malipo',
+              ),
+              onPressed: () => _push(BillingRoutes.home),
+              icon: const Icon(
+                Icons.account_balance_wallet_outlined,
+                size: 20,
+                color: SonaDesign.iris,
+              ),
             ),
             IconButton(
               tooltip: context.t('Mon profil', 'My profile', 'Wasifu wangu'),
