@@ -1,30 +1,18 @@
-// SONA S.I — Design & Prototype v2 (White Frosted Glass).
+// SONA S.I — Design & Prototype v3 (White Frosted Glass + Design Studio).
 // ─────────────────────────────────────────────────────────────────────────────
-// Correctif conservé : analyse réellement typée 'design' via la Edge Function
-// thix_ai (AiService.call), persistée par analysisRepository.
-//
-// Nouveautés v2 (alignées sur les API réelles du dépôt) :
-//  • Options de génération (livrables, plateforme, écrans, température,
-//    provider IA, Mermaid, langue) persistées dans result_json.options
-//    → régénération à l'identique, y compris sur les analyses échouées.
-//  • Annulation réelle : AnalysesNotifier.cancelAnalysis + updateStatus
-//    ('cancelled') ; le résultat IA en cours est ignoré, jamais persisté.
-//  • Temps réel : AnalysisRepository.watchAnalysis (stream Supabase) pour
-//    l'analyse active + polling adaptatif (backoff) + pause en arrière-plan.
-//  • Export PDF (pdf + printing, déjà au pubspec), envoi en Mémoire projet
-//    (projectMemoryProvider.addFact), copie, lecteur plein écran avec
-//    sommaire H2 navigable, toggle brut/rendu et zoom typographique.
-//  • Recherche débouncée, filtres statut, tri, stats, squelette shimmer,
-//    bannière de génération (phases + chrono + GlassProgress), suppression
-//    confirmée, raccourcis clavier, FAB retour haut, animations d'entrée.
-//  • Fichiers design : vignettes (URLs signées cachées), aperçu zoomable,
-//    filtres, statuts DocumentStatus, tailles.
-//  • Carte Design Tokens : palette copiable, échelle typo, contrastes WCAG
-//    calculés en direct. i18n FR/EN intégral. Zéro nouvelle dépendance.
+// v3 :双 moteur de génération.
+//  • _DesignKind.system  → thix_ai (design system UX/UI markdown, inchangé).
+//  • _DesignKind.profile / trifold / poster / brand / social
+//    → Edge Function thix_design_studio (Claude/OpenAI + Tavily + Images),
+//      spec JSON persistée dans result_json.spec, rendue par DesignStudioViewer
+//      (slides 1080px, dépliant A4 recto/verso, affiche Live, exports PNG/PDF).
+//  • Options Studio persistées (result_json.options) → régénération à l'identique.
+//  • Annulation réelle, temps réel watchAnalysis + polling adaptatif conservés.
+//  • Copie / Mémoire / PDF texte fonctionnent aussi sur les specs Studio
+//    (via StudioSpec.toMarkdown).
 // ─────────────────────────────────────────────────────────────────────────────
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -35,8 +23,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
-
 import 'package:sona_ai/core/theme/sona_glass.dart';
+import '../models/design_spec.dart';
 import '../models/document.dart';
 import '../models/project_analysis.dart';
 import '../models/thix_project.dart';
@@ -45,7 +33,9 @@ import '../providers/document_provider.dart';
 import '../providers/project_memory_provider.dart';
 import '../providers/thix_ia_provider.dart';
 import '../services/ai_service.dart';
+import '../services/design_studio_service.dart';
 import 'analysis_report_page.dart';
+import 'design_studio_viewer.dart';
 
 String _s(BuildContext c, String fr, String en) =>
     Localizations.localeOf(c).languageCode.toLowerCase() == 'fr' ? fr : en;
@@ -77,8 +67,12 @@ double _contrastRatio(Color a, Color b) {
 int _words(String s) =>
     s.trim().isEmpty ? 0 : s.trim().split(RegExp(r'\s+')).length;
 
-String _contentOf(ProjectAnalysis a) =>
-    a.resultJson?['content']?.toString() ?? a.summary ?? '';
+// ★ v3 : les specs Studio sont converties en markdown lisible (copie/mémoire/PDF).
+String _contentOf(ProjectAnalysis a) {
+  final spec = StudioSpec.tryFrom(a.resultJson);
+  if (spec != null) return spec.toMarkdown();
+  return a.resultJson?['content']?.toString() ?? a.summary ?? '';
+}
 
 String _timeAgo(BuildContext c, DateTime dt) {
   final d = DateTime.now().difference(dt);
@@ -134,7 +128,7 @@ MarkdownStyleSheet _mdStyle(BuildContext c, double s) => MarkdownStyleSheet(
     );
 
 // ═══════════════════════════════════════════════════════════════════════════
-// LIVRABLES & OPTIONS DE GÉNÉRATION
+// LIVRABLES & OPTIONS — MOTEUR SYSTEM (thix_ai)
 // ═══════════════════════════════════════════════════════════════════════════
 enum _Deliverable {
   wireframes('wireframes', Icons.dashboard_customize_rounded, 'Wireframes', 'Wireframes'),
@@ -236,7 +230,116 @@ String _platformLabel(BuildContext c, String p) => switch (p) {
       _ => _s(c, 'Application mobile (iOS/Android)', 'Mobile app (iOS/Android)'),
     };
 
-String _platformShort(String p) => switch (p) { 'web' => 'Web', 'both' => 'Mobile + Web', _ => 'Mobile' };
+String _platformShort(String p) =>
+    switch (p) { 'web' => 'Web', 'both' => 'Mobile + Web', _ => 'Mobile' };
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ★ v3 — TYPES DE DESIGN & OPTIONS STUDIO (thix_design_studio)
+// ═══════════════════════════════════════════════════════════════════════════
+enum _DesignKind {
+  system('ux_ui', Icons.dashboard_customize_rounded, 'Design system UX/UI', 'UX/UI design system'),
+  profile('business_profile', Icons.slideshow_rounded, 'Business profile · slides', 'Business profile · slides'),
+  trifold('trifold', Icons.menu_book_rounded, 'Dépliant 3 volets', 'Trifold brochure'),
+  poster('poster_live', Icons.campaign_rounded, 'Affiche / Live', 'Poster / Live'),
+  brand('brand_kit', Icons.auto_awesome_mosaic_rounded, 'Brand kit + logo', 'Brand kit + logo'),
+  social('social_pack', Icons.share_rounded, 'Pack social', 'Social pack');
+
+  const _DesignKind(this.key, this.icon, this.fr, this.en);
+  final String key;
+  final IconData icon;
+  final String fr, en;
+  String label(BuildContext c) => _s(c, fr, en);
+}
+
+class _StudioOptions {
+  const _StudioOptions({
+    this.format = 'story',
+    this.palette = 'auto',
+    this.slides = 10,
+    this.research = true,
+    this.backgrounds = false,
+    this.lang = 'auto',
+    this.provider = ThixAiProvider.auto,
+    this.ctaUrl = 'www.sona.com',
+    this.event = const {},
+  });
+
+  final String format; // story | post | square
+  final String palette; // auto | sona | glass
+  final int slides; // 6..12
+  final bool research; // Tavily
+  final bool backgrounds; // OpenAI Images
+  final String lang; // auto | fr | en
+  final ThixAiProvider provider; // auto | anthropic | openai
+  final String ctaUrl;
+  final Map<String, dynamic> event; // topic, amount, when, where, host, handle
+
+  static const defaults = _StudioOptions();
+
+  Map<String, dynamic> toPayload() => {
+        'format': format,
+        'palette': palette,
+        'slides': slides,
+        'research': research,
+        'backgrounds': backgrounds,
+        'lang': lang,
+        'provider': provider.name,
+        'cta_url': ctaUrl,
+        'event': event,
+      };
+
+  static _StudioOptions? fromMap(dynamic raw) {
+    if (raw is! Map) return null;
+    try {
+      const formats = {'story', 'post', 'square'};
+      const palettes = {'auto', 'sona', 'glass'};
+      const langs = {'auto', 'fr', 'en'};
+      final f = raw['format']?.toString() ?? 'story';
+      final p = raw['palette']?.toString() ?? 'auto';
+      final l = raw['lang']?.toString() ?? 'auto';
+      final ev = <String, dynamic>{};
+      if (raw['event'] is Map) {
+        (raw['event'] as Map).forEach((k, v) {
+          final t = v?.toString().trim() ?? '';
+          if (t.isNotEmpty) ev[k.toString()] = t;
+        });
+      }
+      return _StudioOptions(
+        format: formats.contains(f) ? f : 'story',
+        palette: palettes.contains(p) ? p : 'auto',
+        slides: raw['slides'] is num ? (raw['slides'] as num).round().clamp(6, 12).toInt() : 10,
+        research: raw['research'] != false,
+        backgrounds: raw['backgrounds'] == true,
+        lang: langs.contains(l) ? l : 'auto',
+        provider: ThixAiProvider.values.firstWhere(
+          (x) => x.name == raw['provider']?.toString(),
+          orElse: () => ThixAiProvider.auto,
+        ),
+        ctaUrl: (raw['cta_url']?.toString().trim().isNotEmpty ?? false)
+            ? raw['cta_url'].toString().trim()
+            : 'www.sona.com',
+        event: ev,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+String _formatLabel(BuildContext c, String f) => switch (f) {
+      'post' => _s(c, 'Post 4:5', 'Post 4:5'),
+      'square' => _s(c, 'Carré 1:1', 'Square 1:1'),
+      _ => _s(c, 'Story 9:16', 'Story 9:16'),
+    };
+
+String _formatShort(String f) =>
+    switch (f) { 'post' => '4:5', 'square' => '1:1', _ => '9:16' };
+
+String _paletteLabel(BuildContext c, String p) => switch (p) {
+      'sona' => 'SONA violet/or',
+      'glass' => _s(c, 'Verre blanc', 'White glass'),
+      _ => _s(c, 'Auto (IA)', 'Auto (AI)'),
+    };
 
 enum _GenPhase { idle, context, ai, save }
 
@@ -246,6 +349,7 @@ enum _GenPhase { idle, context, ai, save }
 class DesignPage extends ConsumerStatefulWidget {
   const DesignPage({super.key, required this.projectCode});
   final String projectCode;
+
   @override
   ConsumerState<DesignPage> createState() => _DesignPageState();
 }
@@ -264,6 +368,7 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
   ProjectAnalysis? _liveRow;
   StreamSubscription<ProjectAnalysis>? _liveSub;
   final Map<String, String> _errorsById = {};
+  _DesignKind? _runningKind; // ★ v3 : moteur en cours (bannière / phases)
 
   // Polling / cycle de vie
   Timer? _poll;
@@ -273,7 +378,9 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
   List<ProjectAnalysis> _last = const [];
 
   // UI
+  _DesignKind _kind = _DesignKind.profile; // ★ v3 : Studio par défaut
   _DesignOptions _options = _DesignOptions.defaults;
+  _StudioOptions _studioOptions = _StudioOptions.defaults;
   final _searchCtrl = TextEditingController();
   final _searchFocus = FocusNode();
   Timer? _debounce;
@@ -433,12 +540,22 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
     return b.toString();
   }
 
-  // ── Lancement d'une analyse 'design' via thix_ai ──
+  // ★ v3 : dispatch selon le type sélectionné.
+  void _generate() {
+    if (_kind == _DesignKind.system) {
+      unawaited(_startDesign());
+    } else {
+      unawaited(_startStudio());
+    }
+  }
+
+  // ── MOTEUR 1 : design system UX/UI via thix_ai (inchangé) ──
   Future<void> _startDesign({_DesignOptions? options}) async {
     if (_generating) return;
     final opts = options ?? _options;
     if (opts.deliverables.isEmpty) {
-      _toast(_s(context, 'Sélectionnez au moins un livrable.', 'Select at least one deliverable.'), error: true);
+      _toast(_s(context, 'Sélectionnez au moins un livrable.', 'Select at least one deliverable.'),
+          error: true);
       return;
     }
     setState(() {
@@ -447,6 +564,7 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
       _phase = _GenPhase.context;
       _genStart = DateTime.now();
       _liveRow = null;
+      _runningKind = _DesignKind.system;
     });
     HapticFeedback.mediumImpact();
     final repo = ref.read(analysisRepositoryProvider);
@@ -455,7 +573,7 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
     try {
       final created = await repo.startAnalysis(
         projectCode: widget.projectCode,
-        type: 'design', // ★ le correctif : jamais 'finance'
+        type: 'design', // ★ jamais 'finance'
         title: _s(context, 'Design UX/UI · ${opts.screens} écrans', 'UX/UI design · ${opts.screens} screens'),
         payload: {
           'engine': 'thix_ai',
@@ -465,7 +583,6 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
       );
       row = created;
       _activeRowId = created.id;
-      // Temps réel sur la ligne active (progression / statut / annulation distante).
       _liveSub?.cancel();
       _liveSub = repo.watchAnalysis(created.id).listen((a) {
         if (!mounted) return;
@@ -477,20 +594,18 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
       }, onError: (Object _) {/* repli : polling */});
       if (mounted) await _refresh();
       if (mounted) setState(() => _phase = _GenPhase.ai);
-
       final res = await ai.call(
-        action: ThixAiAction.businessPlan, // même Edge Function que les autres modules
+        action: ThixAiAction.businessPlan,
         projectCode: widget.projectCode,
         provider: opts.provider,
         temperature: opts.temperature,
         maxTokens: (3072 + 512 * opts.deliverables.length).clamp(3072, 8192).toInt(),
         systemPrompt: _systemPrompt(opts),
-        message: 'Contexte du projet :\n${_buildContext(ref.read(activeProjectProvider).value)}\n\n'
+        message: 'Contexte du projet :\n'
+            '${_buildContext(ref.read(activeProjectProvider).value)}\n'
             'Génère le design system complet selon les livrables demandés.',
       );
-
       if (_cancelRequested) {
-        // Déjà marquée 'cancelled' en base : on ignore le résultat, on ne persiste rien.
         _toast(_s(context, 'Génération annulée — résultat ignoré.', 'Generation cancelled — result discarded.'));
       } else if (res.success && (res.content?.trim().isNotEmpty ?? false)) {
         if (mounted) setState(() => _phase = _GenPhase.save);
@@ -551,9 +666,147 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
           _cancelRequested = false;
           _phase = _GenPhase.idle;
           _liveRow = null;
+          _runningKind = null;
         });
       }
     }
+  }
+
+  // ── ★ v3 MOTEUR 2 : Design Studio via thix_design_studio ──
+  Future<void> _startStudio({_DesignKind? kind, _StudioOptions? options}) async {
+    if (_generating) return;
+    final k = kind ?? (_kind == _DesignKind.system ? _DesignKind.profile : _kind);
+    final opts = options ?? _studioOptions;
+    setState(() {
+      _generating = true;
+      _cancelRequested = false;
+      _phase = _GenPhase.context;
+      _genStart = DateTime.now();
+      _liveRow = null;
+      _runningKind = k;
+    });
+    HapticFeedback.mediumImpact();
+    final repo = ref.read(analysisRepositoryProvider);
+    final studio = ref.read(designStudioServiceProvider);
+    ProjectAnalysis? row;
+    try {
+      final created = await repo.startAnalysis(
+        projectCode: widget.projectCode,
+        type: 'design',
+        title: '${k.label(context)} · ${_formatShort(opts.format)}',
+        payload: {
+          'engine': 'thix_design_studio',
+          'kind': k.key,
+          'options': opts.toPayload(),
+        },
+      );
+      row = created;
+      _activeRowId = created.id;
+      _liveSub?.cancel();
+      _liveSub = repo.watchAnalysis(created.id).listen((a) {
+        if (!mounted) return;
+        setState(() => _liveRow = a);
+        if (!a.isRunning) {
+          _liveSub?.cancel();
+          _liveSub = null;
+        }
+      }, onError: (Object _) {/* repli : polling */});
+      if (mounted) await _refresh();
+      if (mounted) setState(() => _phase = _GenPhase.ai);
+
+      var ctx = _buildContext(ref.read(activeProjectProvider).value);
+      if (opts.event.isNotEmpty) {
+        ctx += '\nÉvénement : ${opts.event.entries.map((e) => '${e.key}=${e.value}').join(' · ')}';
+      }
+      final res = await studio.generate(
+        projectCode: widget.projectCode,
+        kind: k.key,
+        context: ctx,
+        options: opts.toPayload(),
+      );
+
+      if (_cancelRequested) {
+        _toast(_s(context, 'Génération annulée — résultat ignoré.', 'Cancelled — result discarded.'));
+      } else if (res.success && res.spec != null) {
+        if (mounted) setState(() => _phase = _GenPhase.save);
+        await repo.completeAnalysis(analysisId: created.id, result: {
+          'engine': 'thix_design_studio',
+          'kind': k.key,
+          'spec': res.spec,
+          'assets': res.assets,
+          'sources': res.sources,
+          'provider': res.provider,
+          'model': res.model,
+          'options': opts.toPayload(),
+          if (res.usage != null) 'usage': res.usage,
+          'stats': {
+            'duration_ms': DateTime.now().difference(_genStart!).inMilliseconds,
+          },
+        });
+        _toast(
+          _s(context, 'Design généré 🎨', 'Design generated 🎨'),
+          action: SnackBarAction(
+            label: _s(context, 'Voir', 'View'),
+            textColor: const Color(0xFFC6A66B),
+            onPressed: () => _openStudioById(created.id),
+          ),
+        );
+      } else {
+        final err = res.error ?? _s(context, 'Réponse IA vide', 'Empty AI response');
+        _errorsById[created.id] = err;
+        await repo.failAnalysis(analysisId: created.id, error: err);
+        _toast(
+          _s(context, 'Échec : $err', 'Failed: $err'),
+          error: true,
+          action: SnackBarAction(
+            label: _s(context, 'Réessayer', 'Retry'),
+            textColor: Colors.white,
+            onPressed: () => _startStudio(kind: k, options: opts),
+          ),
+        );
+      }
+      if (mounted) await _refresh();
+    } catch (e) {
+      if (row != null && !_cancelRequested) {
+        _errorsById[row.id] = '$e';
+        try {
+          await repo.failAnalysis(analysisId: row.id, error: '$e');
+        } catch (_) {}
+      }
+      _toast(_s(context, 'Erreur : $e', 'Error: $e'), error: true);
+      if (mounted) await _refresh();
+    } finally {
+      _liveSub?.cancel();
+      _liveSub = null;
+      _activeRowId = null;
+      if (mounted) {
+        setState(() {
+          _generating = false;
+          _cancelRequested = false;
+          _phase = _GenPhase.idle;
+          _liveRow = null;
+          _runningKind = null;
+        });
+      }
+    }
+  }
+
+  void _openStudioById(String id) {
+    if (!mounted) return;
+    final list = ref.read(analysesProvider).value ?? const <ProjectAnalysis>[];
+    for (final a in list) {
+      if (a.id == id) {
+        final spec = StudioSpec.tryFrom(a.resultJson);
+        if (spec != null) {
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => DesignStudioViewer(analysis: a, spec: spec)));
+        } else {
+          _openReportById(id);
+        }
+        return;
+      }
+    }
+    _toast(_s(context, 'Analyse introuvable.', 'Analysis not found.'), error: true);
   }
 
   Future<void> _cancelGeneration() async {
@@ -576,9 +829,27 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
         'Cancellation requested — pending result will be discarded.'));
   }
 
+  // ★ v3 : régénération à l'identique pour les DEUX moteurs (y compris échecs).
   void _regenerateFrom(ProjectAnalysis a) {
-    final opts = _DesignOptions.fromMap(a.resultJson?['options']);
-    unawaited(_startDesign(options: opts));
+    if (a.resultJson?['engine'] == 'thix_design_studio') {
+      final k = _DesignKind.values.firstWhere(
+        (x) => x.key == a.resultJson?['kind'],
+        orElse: () => _DesignKind.profile,
+      );
+      final o = _StudioOptions.fromMap(a.resultJson?['options']);
+      setState(() {
+        _kind = k;
+        if (o != null) _studioOptions = o;
+      });
+      unawaited(_startStudio(kind: k, options: o));
+      return;
+    }
+    final o = _DesignOptions.fromMap(a.resultJson?['options']);
+    setState(() {
+      _kind = _DesignKind.system;
+      if (o != null) _options = o;
+    });
+    unawaited(_startDesign(options: o));
   }
 
   // ── Actions ──
@@ -815,6 +1086,13 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
   }
 
   void _openViewer(ProjectAnalysis a) {
+    // ★ v3 : les designs Studio s'ouvrent dans le lecteur graphique dédié.
+    final spec = StudioSpec.tryFrom(a.resultJson);
+    if (spec != null) {
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => DesignStudioViewer(analysis: a, spec: spec)));
+      return;
+    }
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => _DesignViewerPage(
         analysis: a,
@@ -825,14 +1103,25 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
   }
 
   Future<void> _openOptions() async {
-    final r = await showModalBottomSheet<_DesignOptions>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.25),
-      builder: (_) => _OptionsSheet(initial: _options),
-    );
-    if (r != null && mounted) setState(() => _options = r);
+    if (_kind == _DesignKind.system) {
+      final r = await showModalBottomSheet<_DesignOptions>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        barrierColor: Colors.black.withValues(alpha: 0.25),
+        builder: (_) => _OptionsSheet(initial: _options),
+      );
+      if (r != null && mounted) setState(() => _options = r);
+    } else {
+      final r = await showModalBottomSheet<_StudioOptions>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        barrierColor: Colors.black.withValues(alpha: 0.25),
+        builder: (_) => _StudioOptionsSheet(kind: _kind, initial: _studioOptions),
+      );
+      if (r != null && mounted) setState(() => _studioOptions = r);
+    }
   }
 
   bool _matches(ProjectAnalysis a) {
@@ -855,9 +1144,9 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
     final async = ref.watch(analysesProvider);
     final project = ref.watch(activeProjectProvider).value;
     final docs = ref.watch(documentsProvider).value ?? const [];
-
     final live = async.value;
     if (live != null) _last = live;
+
     final all = (live ?? _last).where((a) => a.type == 'design').toList()
       ..sort((a, b) {
         final da = a.createdAt ?? DateTime(2000), db = b.createdAt ?? DateTime(2000);
@@ -873,7 +1162,6 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
         if (lastDone == null || a.createdAt!.isAfter(lastDone)) lastDone = a.createdAt;
       }
     }
-
     ref.listen(analysesProvider, (_, n) => _syncPolling(n.value ?? const []));
 
     final designDocs = docs.where((d) {
@@ -894,8 +1182,8 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
 
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyG, control: true): () => unawaited(_startDesign()),
-        const SingleActivator(LogicalKeyboardKey.keyG, meta: true): () => unawaited(_startDesign()),
+        const SingleActivator(LogicalKeyboardKey.keyG, control: true): _generate,
+        const SingleActivator(LogicalKeyboardKey.keyG, meta: true): _generate,
         const SingleActivator(LogicalKeyboardKey.keyR, control: true): () => unawaited(_refresh()),
         const SingleActivator(LogicalKeyboardKey.keyR, meta: true): () => unawaited(_refresh()),
         const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => _searchFocus.requestFocus(),
@@ -927,7 +1215,8 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
             ),
             titleSpacing: 4,
             title: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(_s(context, 'Design & Prototype', 'Design & Prototype'), style: SonaGlass.display(size: 16.5)),
+              Text(_s(context, 'Design Studio & Prototype', 'Design Studio & Prototype'),
+                  style: SonaGlass.display(size: 16.5)),
               Text(project?.name ?? widget.projectCode,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.body(size: 10.5)),
             ]),
@@ -997,10 +1286,11 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
                           EmptyGlass(
                             icon: Icons.design_services_outlined,
                             title: _s(context, 'Aucun design', 'No design'),
-                            subtitle: _s(context, 'Générez wireframes, user flows et recommandations UI/UX.',
-                                'Generate wireframes, user flows and UI/UX recommendations.'),
+                            subtitle: _s(context,
+                                'Générez un business profile (10 slides), un dépliant, une affiche Live, un brand kit — ou un design system UX/UI.',
+                                'Generate a business profile (10 slides), a trifold brochure, a Live poster, a brand kit — or a UX/UI design system.'),
                             actionLabel: _s(context, 'Générer', 'Generate'),
-                            onAction: () => unawaited(_startDesign()),
+                            onAction: _generate,
                           )
                         else ...[
                           _statsRow(all.length, nDone, nRun, nFail, lastDone),
@@ -1009,7 +1299,7 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
                           const SizedBox(height: 14),
                           SectionTitle(
                             icon: Icons.dashboard_customize_rounded,
-                            title: _s(context, 'Analyses design (${visible.length})', 'Design analyses (${visible.length})'),
+                            title: _s(context, 'Designs (${visible.length})', 'Designs (${visible.length})'),
                             actionLabel: _s(context, 'Options', 'Options'),
                             onAction: () => unawaited(_openOptions()),
                           ),
@@ -1095,7 +1385,7 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
                         ],
                         const SizedBox(height: 26),
                         Center(
-                          child: Text('SONA S.I · thix_ai · White Frosted Glass',
+                          child: Text('SONA S.I · thix_ai + design_studio · White Frosted Glass',
                               style: SonaGlass.body(size: 10)),
                         ),
                       ]),
@@ -1111,8 +1401,40 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
   }
 
   // ── Sous-blocs UI ──
+  Widget _kindSelector() => Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final k in _DesignKind.values)
+          _SelectChip(
+            label: k.label(context),
+            selected: _kind == k,
+            onTap: _generating ? () {} : () => setState(() => _kind = k),
+          ),
+      ]);
+
+  String _kindDescription() => switch (_kind) {
+        _DesignKind.system => _s(context,
+            'Wireframes, user flows, UI kit White Frosted Glass et règles d’accessibilité, générés par l’IA à partir du contexte projet.',
+            'Wireframes, user flows, White Frosted Glass UI kit and accessibility rules, AI-generated from project context.'),
+        _DesignKind.profile => _s(context,
+            'Carrousel business profile (10 slides par défaut) : cover, problème, solution, marché sourcé, modèle éco, roadmap, offre, CTA. Export PNG 1080px & PDF.',
+            'Business profile carousel (10 slides by default): cover, problem, solution, sourced market, business model, roadmap, offer, CTA. PNG 1080px & PDF export.'),
+        _DesignKind.trifold => _s(context,
+            'Dépliant 3 volets recto/verso (6 panneaux) : couverture, accroche, solution, fonctionnalités, offre, contact. PDF A4 paysage prêt imprimeur.',
+            'Trifold brochure, both sides (6 panels): cover, hook, solution, features, offer, contact. Print-ready A4 landscape PDF.'),
+        _DesignKind.poster => _s(context,
+            'Affiche événement / Live (montant, thème, horaire, compte hôte) dans le style de vos visuels. Renseignez l’événement dans les Options.',
+            'Event / Live poster (amount, topic, time, host account) matching your visual style. Fill in the event in Options.'),
+        _DesignKind.brand => _s(context,
+            'Brand kit : palette, typographie, logo SVG généré par IA (clé OpenAI Images requise côté serveur), slides cover + tokens + CTA.',
+            'Brand kit: palette, typography, AI-generated SVG logo (server-side OpenAI Images key required), cover + tokens + CTA slides.'),
+        _DesignKind.social => _s(context,
+            'Pack social court (4 slides) + caption et hashtags prêts à publier.',
+            'Short social pack (4 slides) + ready-to-post caption and hashtags.'),
+      };
+
   Widget _headerCard() {
     final o = _options;
+    final so = _studioOptions;
+    final isSystem = _kind == _DesignKind.system;
     return GlassCard(
       radius: SonaGlass.rLg,
       tint: SonaGlass.deep,
@@ -1124,30 +1446,41 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
               color: SonaGlass.deep.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: const Icon(Icons.design_services_rounded, size: 18, color: SonaGlass.deep),
+            child: Icon(_kind.icon, size: 18, color: SonaGlass.deep),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(_s(context, 'Design system & prototype', 'Design system & prototype'),
+            child: Text(_s(context, 'Design Studio & prototype', 'Design Studio & prototype'),
                 style: SonaGlass.display(size: 15.5)),
           ),
         ]),
         const SizedBox(height: 6),
-        Text(
-          _s(context,
-              'Wireframes, user flows, UI kit White Frosted Glass et règles d’accessibilité, générés par l’IA à partir du contexte projet.',
-              'Wireframes, user flows, White Frosted Glass UI kit and accessibility rules, AI-generated from project context.'),
-          style: SonaGlass.body(size: 11.5),
-        ),
+        Text(_kindDescription(), style: SonaGlass.body(size: 11.5)),
         const SizedBox(height: 10),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          _InfoPill(icon: Icons.tune_rounded, text: '${o.deliverables.length} ${_s(context, 'livrables', 'deliverables')}'),
-          _InfoPill(icon: Icons.devices_rounded, text: _platformShort(o.platform)),
-          _InfoPill(icon: Icons.dashboard_customize_rounded, text: '${o.screens} ${_s(context, 'écrans', 'screens')}'),
-          _InfoPill(icon: Icons.thermostat_rounded, text: 'T° ${o.temperature.toStringAsFixed(1)}'),
-          _InfoPill(icon: Icons.smart_toy_outlined, text: o.provider.name),
-          if (o.mermaid) _InfoPill(icon: Icons.alt_route_rounded, text: 'Mermaid'),
-        ]),
+        _kindSelector(),
+        const SizedBox(height: 10),
+        Wrap(spacing: 6, runSpacing: 6, children: isSystem
+            ? [
+                _InfoPill(icon: Icons.tune_rounded, text: '${o.deliverables.length} ${_s(context, 'livrables', 'deliverables')}'),
+                _InfoPill(icon: Icons.devices_rounded, text: _platformShort(o.platform)),
+                _InfoPill(icon: Icons.dashboard_customize_rounded, text: '${o.screens} ${_s(context, 'écrans', 'screens')}'),
+                _InfoPill(icon: Icons.thermostat_rounded, text: 'T° ${o.temperature.toStringAsFixed(1)}'),
+                _InfoPill(icon: Icons.smart_toy_outlined, text: o.provider.name),
+                if (o.mermaid) _InfoPill(icon: Icons.alt_route_rounded, text: 'Mermaid'),
+              ]
+            : [
+                if (_kind != _DesignKind.trifold)
+                  _InfoPill(icon: Icons.aspect_ratio_rounded, text: _formatLabel(context, so.format)),
+                if (_kind == _DesignKind.profile || _kind == _DesignKind.social)
+                  _InfoPill(icon: Icons.slideshow_rounded, text: '${so.slides} slides'),
+                _InfoPill(icon: Icons.palette_rounded, text: _paletteLabel(context, so.palette)),
+                _InfoPill(icon: Icons.smart_toy_outlined, text: so.provider.name),
+                if (so.research) _InfoPill(icon: Icons.travel_explore_rounded, text: 'Tavily'),
+                if (so.backgrounds)
+                  _InfoPill(icon: Icons.image_rounded, text: _s(context, 'Fonds IA', 'AI backgrounds')),
+                if (_kind == _DesignKind.poster && so.event.isNotEmpty)
+                  _InfoPill(icon: Icons.event_rounded, text: '${so.event.length} ${_s(context, 'infos événement', 'event fields')}'),
+              ]),
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
@@ -1159,10 +1492,12 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
                 child: GlassButton(
                   label: _generating
                       ? _s(context, 'Génération…', 'Generating…')
-                      : _s(context, 'Générer le design system', 'Generate design system'),
+                      : isSystem
+                          ? _s(context, 'Générer le design system', 'Generate design system')
+                          : _s(context, 'Générer le design', 'Generate design'),
                   icon: Icons.auto_awesome_rounded,
                   expanded: true,
-                  onTap: _generating ? null : () => unawaited(_startDesign()),
+                  onTap: _generating ? null : _generate,
                 ),
               ),
             ),
@@ -1216,9 +1551,13 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
     );
   }
 
+  bool get _studioRunning => _runningKind != null && _runningKind != _DesignKind.system;
+
   String _phaseLabel() => switch (_phase) {
         _GenPhase.context => _s(context, 'Préparation du contexte…', 'Preparing context…'),
-        _GenPhase.ai => _s(context, 'Génération IA (thix_ai)…', 'AI generating (thix_ai)…'),
+        _GenPhase.ai => _studioRunning
+            ? _s(context, 'Génération IA (design_studio)…', 'AI generating (design_studio)…')
+            : _s(context, 'Génération IA (thix_ai)…', 'AI generating (thix_ai)…'),
         _GenPhase.save => _s(context, 'Sauvegarde du résultat…', 'Saving result…'),
         _GenPhase.idle => '',
       };
@@ -1233,11 +1572,12 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
   Widget _generationBanner() {
     final steps = [
       _s(context, 'Contexte', 'Context'),
-      _s(context, 'IA thix_ai', 'thix_ai AI'),
+      _studioRunning ? _s(context, 'Studio IA', 'Studio AI') : _s(context, 'IA thix_ai', 'thix_ai AI'),
       _s(context, 'Sauvegarde', 'Saving'),
     ];
     final liveProgress = (_liveRow?.progress ?? 0) / 100.0;
     final value = liveProgress > _phaseValue ? liveProgress : _phaseValue;
+    final heavy = _studioRunning && _studioOptions.backgrounds;
     return GlassCard(
       tint: SonaGlass.blue,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1251,7 +1591,9 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
             child: Text(
               _cancelRequested
                   ? _s(context, 'Annulation en cours…', 'Cancelling…')
-                  : _s(context, 'Génération du design system', 'Generating design system'),
+                  : _studioRunning
+                      ? '${_s(context, 'Génération', 'Generating')} · ${_runningKind!.label(context)}'
+                      : _s(context, 'Génération du design system', 'Generating design system'),
               style: SonaGlass.display(size: 13.5),
             ),
           ),
@@ -1273,8 +1615,13 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
         Row(children: [
           Expanded(
             child: Text(
-              _s(context, 'L’appel IA peut prendre 30 à 90 s. Vous pouvez quitter cette page : l’analyse continue.',
-                  'The AI call may take 30–90 s. You can leave this page: the analysis keeps running.'),
+              heavy
+                  ? _s(context,
+                      'Fonds IA inclus : 60 à 180 s. Vous pouvez quitter cette page : l’analyse continue.',
+                      'AI backgrounds included: 60–180 s. You can leave this page: the analysis keeps running.')
+                  : _s(context,
+                      'L’appel IA peut prendre 30 à 90 s. Vous pouvez quitter cette page : l’analyse continue.',
+                      'The AI call may take 30–90 s. You can leave this page: the analysis keeps running.'),
               style: SonaGlass.body(size: 10.5),
             ),
           ),
@@ -1410,6 +1757,7 @@ class _FadeIn extends StatelessWidget {
   const _FadeIn({required this.index, required this.child});
   final int index;
   final Widget child;
+
   @override
   Widget build(BuildContext context) {
     final i = index > 6 ? 6 : index;
@@ -1430,6 +1778,7 @@ class _InfoPill extends StatelessWidget {
   const _InfoPill({required this.icon, required this.text});
   final IconData icon;
   final String text;
+
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1451,6 +1800,7 @@ class _SelectChip extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
@@ -1476,6 +1826,7 @@ class _StatTile extends StatelessWidget {
   const _StatTile({required this.value, required this.label, required this.color});
   final String value, label;
   final Color color;
+
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -1495,12 +1846,14 @@ class _StatTile extends StatelessWidget {
 class _ElapsedText extends StatefulWidget {
   const _ElapsedText({required this.start});
   final DateTime start;
+
   @override
   State<_ElapsedText> createState() => _ElapsedTextState();
 }
 
 class _ElapsedTextState extends State<_ElapsedText> {
   Timer? _t;
+
   @override
   void initState() {
     super.initState();
@@ -1528,6 +1881,7 @@ class _PhaseStep extends StatelessWidget {
   const _PhaseStep({required this.label, required this.state});
   final String label;
   final int state; // 0 pending, 1 active, 2 done
+
   @override
   Widget build(BuildContext context) {
     final color = state == 2 ? SonaGlass.success : (state == 1 ? SonaGlass.blue : SonaGlass.soft);
@@ -1627,11 +1981,12 @@ class _TokensBody extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// BOTTOM SHEET D'OPTIONS
+// BOTTOM SHEET D'OPTIONS — MOTEUR SYSTEM (thix_ai)
 // ═══════════════════════════════════════════════════════════════════════════
 class _OptionsSheet extends StatefulWidget {
   const _OptionsSheet({required this.initial});
   final _DesignOptions initial;
+
   @override
   State<_OptionsSheet> createState() => _OptionsSheetState();
 }
@@ -1807,7 +2162,283 @@ class _OptionsSheetState extends State<_OptionsSheet> {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// CARTE D'ANALYSE DESIGN
+// ★ v3 — BOTTOM SHEET D'OPTIONS STUDIO (thix_design_studio)
+// ═══════════════════════════════════════════════════════════════════════════
+class _StudioOptionsSheet extends StatefulWidget {
+  const _StudioOptionsSheet({required this.kind, required this.initial});
+  final _DesignKind kind;
+  final _StudioOptions initial;
+
+  @override
+  State<_StudioOptionsSheet> createState() => _StudioOptionsSheetState();
+}
+
+class _StudioOptionsSheetState extends State<_StudioOptionsSheet> {
+  late String _format = widget.initial.format;
+  late String _palette = widget.initial.palette;
+  late int _slides = widget.initial.slides;
+  late bool _research = widget.initial.research;
+  late bool _backgrounds = widget.initial.backgrounds;
+  late String _lang = widget.initial.lang;
+  late ThixAiProvider _provider = widget.initial.provider;
+  late final TextEditingController _cta = TextEditingController(text: widget.initial.ctaUrl);
+  late final TextEditingController _topic =
+      TextEditingController(text: widget.initial.event['topic']?.toString() ?? '');
+  late final TextEditingController _amount =
+      TextEditingController(text: widget.initial.event['amount']?.toString() ?? '');
+  late final TextEditingController _when =
+      TextEditingController(text: widget.initial.event['when']?.toString() ?? '');
+  late final TextEditingController _where =
+      TextEditingController(text: widget.initial.event['where']?.toString() ?? '');
+  late final TextEditingController _host =
+      TextEditingController(text: widget.initial.event['host']?.toString() ?? '');
+  late final TextEditingController _handle =
+      TextEditingController(text: widget.initial.event['handle']?.toString() ?? '');
+
+  @override
+  void dispose() {
+    _cta.dispose();
+    _topic.dispose();
+    _amount.dispose();
+    _when.dispose();
+    _where.dispose();
+    _host.dispose();
+    _handle.dispose();
+    super.dispose();
+  }
+
+  Widget _section(String title, IconData icon, Widget child) => Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, size: 15, color: SonaGlass.deep),
+            const SizedBox(width: 6),
+            Expanded(child: Text(title, style: SonaGlass.display(size: 13))),
+          ]),
+          const SizedBox(height: 8),
+          child,
+        ]),
+      );
+
+  Widget _choice(String label, bool selected, VoidCallback onTap) =>
+      _SelectChip(label: label, selected: selected, onTap: onTap);
+
+  Widget _switchRow(String label, bool v, ValueChanged<bool> f, {String? hint}) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: SonaGlass.body(size: 12.5, c: SonaGlass.ink)),
+              if (hint != null) Text(hint, style: SonaGlass.body(size: 9.5)),
+            ]),
+          ),
+          Switch(value: v, activeColor: SonaGlass.deep, onChanged: f),
+        ]),
+      );
+
+  Widget _field(String label, TextEditingController c, {String? hint}) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Container(
+          decoration: BoxDecoration(
+            color: SonaGlass.mist,
+            borderRadius: BorderRadius.circular(SonaGlass.rMd),
+            border: Border.all(color: SonaGlass.line),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: TextField(
+            controller: c,
+            style: SonaGlass.body(size: 12.5, c: SonaGlass.ink),
+            decoration: InputDecoration(
+              labelText: label,
+              hintText: hint,
+              labelStyle: SonaGlass.body(size: 11),
+              hintStyle: SonaGlass.body(size: 11),
+              border: InputBorder.none,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+          ),
+        ),
+      );
+
+  Map<String, dynamic> _event() {
+    final m = <String, dynamic>{};
+    void put(String k, TextEditingController c) {
+      final t = c.text.trim();
+      if (t.isNotEmpty) m[k] = t;
+    }
+    put('topic', _topic);
+    put('amount', _amount);
+    put('when', _when);
+    put('where', _where);
+    put('host', _host);
+    put('handle', _handle);
+    return m;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = MediaQuery.sizeOf(context).height;
+    final k = widget.kind;
+    final showSlides = k == _DesignKind.profile || k == _DesignKind.social;
+    final showFormat = k != _DesignKind.trifold;
+    final showEvent = k == _DesignKind.poster;
+    return Container(
+      height: h * 0.86,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(top: BorderSide(color: SonaGlass.line)),
+      ),
+      child: Column(children: [
+        const SizedBox(height: 10),
+        Container(width: 40, height: 4, decoration: BoxDecoration(color: SonaGlass.line, borderRadius: BorderRadius.circular(2))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+          child: Row(children: [
+            Icon(k.icon, size: 18, color: SonaGlass.deep),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('${_s(context, 'Options Studio', 'Studio options')} · ${k.label(context)}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: SonaGlass.display(size: 15)),
+            ),
+            GlassIconButton(icon: Icons.close_rounded, label: 'Close', onTap: () => Navigator.pop(context)),
+          ]),
+        ),
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + MediaQuery.viewInsetsOf(context).bottom),
+            children: [
+              if (showFormat)
+                _section(_s(context, 'Format des visuels', 'Visual format'), Icons.aspect_ratio_rounded,
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    _choice(_s(context, 'Story 9:16', 'Story 9:16'), _format == 'story', () => setState(() => _format = 'story')),
+                    _choice(_s(context, 'Post 4:5', 'Post 4:5'), _format == 'post', () => setState(() => _format = 'post')),
+                    _choice(_s(context, 'Carré 1:1', 'Square 1:1'), _format == 'square', () => setState(() => _format = 'square')),
+                  ]),
+                ),
+              _section(_s(context, 'Palette', 'Palette'), Icons.palette_rounded,
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  _choice(_s(context, 'Auto (IA)', 'Auto (AI)'), _palette == 'auto', () => setState(() => _palette = 'auto')),
+                  _choice('SONA violet/or', _palette == 'sona', () => setState(() => _palette = 'sona')),
+                  _choice(_s(context, 'Verre blanc', 'White glass'), _palette == 'glass', () => setState(() => _palette = 'glass')),
+                ]),
+              ),
+              if (showSlides)
+                _section('${_s(context, 'Nombre de slides', 'Number of slides')} · $_slides', Icons.slideshow_rounded,
+                  Slider(
+                    value: _slides.toDouble(), min: 6, max: 12, divisions: 6,
+                    activeColor: SonaGlass.deep, label: '$_slides',
+                    onChanged: (v) => setState(() => _slides = v.round()),
+                  ),
+                ),
+              _section(_s(context, 'Intelligence', 'Intelligence'), Icons.psychology_rounded,
+                Column(children: [
+                  _switchRow(
+                    _s(context, 'Recherche web (Tavily)', 'Web research (Tavily)'),
+                    _research,
+                    (v) => setState(() => _research = v),
+                    hint: _s(context, 'Chiffres marché sourcés, jamais inventés.', 'Sourced market figures, never invented.'),
+                  ),
+                  _switchRow(
+                    _s(context, 'Fonds IA (OpenAI Images)', 'AI backgrounds (OpenAI Images)'),
+                    _backgrounds,
+                    (v) => setState(() => _backgrounds = v),
+                    hint: _s(context, 'Plus lent et payant par image. Logo SVG inclus pour le brand kit.',
+                        'Slower, billed per image. SVG logo included for brand kit.'),
+                  ),
+                ]),
+              ),
+              _section(_s(context, 'Fournisseur IA', 'AI provider'), Icons.smart_toy_outlined,
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final p in [ThixAiProvider.auto, ThixAiProvider.anthropic, ThixAiProvider.openai])
+                    _choice(p.name, _provider == p, () => setState(() => _provider = p)),
+                ]),
+              ),
+              _section(_s(context, 'Langue de sortie', 'Output language'), Icons.translate_rounded,
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  _choice(_s(context, 'Auto', 'Auto'), _lang == 'auto', () => setState(() => _lang = 'auto')),
+                  _choice('Français', _lang == 'fr', () => setState(() => _lang = 'fr')),
+                  _choice('English', _lang == 'en', () => setState(() => _lang = 'en')),
+                ]),
+              ),
+              _section(_s(context, 'CTA / site web', 'CTA / website'), Icons.link_rounded,
+                _field(_s(context, 'URL affichée sur les visuels', 'URL shown on visuals'), _cta,
+                    hint: 'www.sona.com'),
+              ),
+              if (showEvent)
+                _section(_s(context, 'Événement / Live', 'Event / Live'), Icons.event_rounded,
+                  Column(children: [
+                    _field(_s(context, 'Sujet du live', 'Live topic'), _topic,
+                        hint: 'TEF 2027 · financement non remboursable'),
+                    _field(_s(context, 'Montant affiché (optionnel)', 'Displayed amount (optional)'), _amount,
+                        hint: '5 000 \$'),
+                    _field(_s(context, 'Quand', 'When'), _when, hint: '20:00'),
+                    _field(_s(context, 'Où', 'Where'), _where, hint: 'Kinshasa'),
+                    _field(_s(context, 'Compte hôte', 'Host account'), _host, hint: 'AMB CEO'),
+                    _field('Handle', _handle, hint: '@amb_ceo'),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(children: [
+              TextButton(
+                onPressed: () => setState(() {
+                  const d = _StudioOptions.defaults;
+                  _format = d.format;
+                  _palette = d.palette;
+                  _slides = d.slides;
+                  _research = d.research;
+                  _backgrounds = d.backgrounds;
+                  _lang = d.lang;
+                  _provider = d.provider;
+                  _cta.text = d.ctaUrl;
+                  _topic.clear();
+                  _amount.clear();
+                  _when.clear();
+                  _where.clear();
+                  _host.clear();
+                  _handle.clear();
+                }),
+                child: Text(_s(context, 'Réinitialiser', 'Reset'), style: SonaGlass.label(size: 12, c: SonaGlass.blue)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GlassButton(
+                  label: _s(context, 'Appliquer', 'Apply'),
+                  icon: Icons.check_rounded,
+                  expanded: true,
+                  onTap: () => Navigator.pop(
+                    context,
+                    _StudioOptions(
+                      format: _format,
+                      palette: _palette,
+                      slides: _slides,
+                      research: _research,
+                      backgrounds: _backgrounds,
+                      lang: _lang,
+                      provider: _provider,
+                      ctaUrl: _cta.text.trim().isEmpty ? 'www.sona.com' : _cta.text.trim(),
+                      event: _event(),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CARTE D'ANALYSE DESIGN (les deux moteurs)
 // ═══════════════════════════════════════════════════════════════════════════
 class _DesignCard extends StatefulWidget {
   const _DesignCard({
@@ -1825,6 +2456,7 @@ class _DesignCard extends StatefulWidget {
     required this.onPdf,
     required this.onMemory,
   });
+
   final ProjectAnalysis analysis;
   final bool isCurrent;
   final String phaseLabel;
@@ -1852,11 +2484,22 @@ class _DesignCardState extends State<_DesignCard> {
     final model = a.resultJson?['model']?.toString() ?? a.aiModelUsed;
     final provider = a.resultJson?['provider']?.toString();
     final usage = a.resultJson?['usage'];
-    final tokens = (usage is Map ? usage['total_tokens'] : null) ?? a.tokensUsed;
+    // ★ v3 : les usage Studio exposent input/output_tokens (pas total_tokens).
+    final tokens = (usage is Map
+            ? usage['total_tokens'] ??
+                ((usage['input_tokens'] is num && usage['output_tokens'] is num)
+                    ? (usage['input_tokens'] as num) + (usage['output_tokens'] as num)
+                    : null)
+            : null) ??
+        a.tokensUsed;
     final stats = a.resultJson?['stats'];
     final durationMs = (stats is Map ? stats['duration_ms'] : null) ?? a.executionTimeMs;
     final w = _words(content);
     final opts = _DesignOptions.fromMap(a.resultJson?['options']);
+    final isStudio = a.resultJson?['engine'] == 'thix_design_studio';
+    final studioOpts = isStudio ? _StudioOptions.fromMap(a.resultJson?['options']) : null;
+    final assets = a.resultJson?['assets'];
+    final sources = a.resultJson?['sources'];
 
     return GlassCard(
       tint: a.isFailed ? SonaGlass.danger : (a.isRunning ? SonaGlass.blue : null),
@@ -1888,6 +2531,7 @@ class _DesignCardState extends State<_DesignCard> {
             (model != null || tokens != null || durationMs != null || w > 0)) ...[
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
+            if (isStudio) _InfoPill(icon: Icons.auto_awesome_rounded, text: 'Studio'),
             if (model != null) _InfoPill(icon: Icons.smart_toy_outlined, text: provider != null ? '$provider · $model' : model),
             if (tokens is num) _InfoPill(icon: Icons.data_usage_rounded, text: '$tokens tokens'),
             if (durationMs is num)
@@ -1899,6 +2543,12 @@ class _DesignCardState extends State<_DesignCard> {
               ),
             if (opts != null)
               _InfoPill(icon: Icons.tune_rounded, text: '${opts.deliverables.length} ${_s(context, 'livrables', 'deliverables')} · ${opts.screens} ${_s(context, 'écrans', 'screens')}'),
+            if (studioOpts != null)
+              _InfoPill(icon: Icons.aspect_ratio_rounded, text: '${_formatShort(studioOpts.format)} · ${studioOpts.palette}'),
+            if (assets is List && assets.isNotEmpty)
+              _InfoPill(icon: Icons.image_rounded, text: '${assets.length} ${_s(context, 'assets IA', 'AI assets')}'),
+            if (sources is List && sources.isNotEmpty)
+              _InfoPill(icon: Icons.travel_explore_rounded, text: '${sources.length} sources'),
           ]),
         ],
         const SizedBox(height: 10),
@@ -1978,7 +2628,10 @@ class _DesignCardState extends State<_DesignCard> {
             ),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            GlassChip(icon: Icons.open_in_new_rounded, label: _s(context, 'Rapport', 'Report'), onDark: true, onTap: widget.onOpen),
+            if (isStudio)
+              GlassChip(icon: Icons.slideshow_rounded, label: _s(context, 'Studio', 'Studio'), onDark: true, onTap: widget.onPreview)
+            else
+              GlassChip(icon: Icons.open_in_new_rounded, label: _s(context, 'Rapport', 'Report'), onDark: true, onTap: widget.onOpen),
             GlassChip(icon: Icons.visibility_rounded, label: _s(context, 'Aperçu', 'Preview'), onTap: widget.onPreview),
             GlassChip(icon: Icons.picture_as_pdf_rounded, label: 'PDF', onTap: widget.onPdf),
             GlassChip(icon: Icons.copy_rounded, label: _s(context, 'Copier', 'Copy'), onTap: widget.onCopy),
@@ -2063,7 +2716,7 @@ class _DocTile extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// LECTEUR PLEIN ÉCRAN (sommaire H2 navigable, brut/rendu, zoom typo)
+// LECTEUR PLEIN ÉCRAN MARKDOWN (sommaire H2 navigable, brut/rendu, zoom typo)
 // ═══════════════════════════════════════════════════════════════════════════
 class _MdSection {
   const _MdSection(this.title, this.body);
@@ -2101,6 +2754,7 @@ class _DesignViewerPage extends StatefulWidget {
   final ProjectAnalysis analysis;
   final String content;
   final VoidCallback onPdf;
+
   @override
   State<_DesignViewerPage> createState() => _DesignViewerPageState();
 }
@@ -2273,7 +2927,7 @@ class _DesignViewerPageState extends State<_DesignViewerPage> {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// EXPORT PDF (pdf + printing — déjà présents au pubspec, zéro ajout)
+// EXPORT PDF TEXTE (pdf + printing — déjà présents au pubspec, zéro ajout)
 // ═══════════════════════════════════════════════════════════════════════════
 String _pdfSanitize(String s, {required bool latin1Only}) {
   var t = s
@@ -2410,7 +3064,6 @@ Future<void> _shareDesignPdf({
       ...blocks,
     ],
   ));
-
   final bytes = await doc.save();
   final safeCode = projectCode.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
   await Printing.sharePdf(
