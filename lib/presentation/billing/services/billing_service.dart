@@ -333,18 +333,17 @@ class BillingService {
   Future<Map<String, dynamic>> previewPlanChange({
     required String subscriptionId,
     required String newPlanId,
-    required String currency,
-    required String period,
+    required String newPriceId,
   }) {
     _validateId(subscriptionId, 'Abonnement');
     _validateId(newPlanId, 'Nouveau plan');
+    _validateId(newPriceId, 'Tarif');
 
     return _execute(
       () => _repository.previewPlanChange(
         subscriptionId: subscriptionId,
         newPlanId: newPlanId,
-        currency: normalizeCurrency(currency),
-        period: normalizePeriod(period),
+        newPriceId: newPriceId,
       ),
       operationName: 'Simulation du changement de plan',
     );

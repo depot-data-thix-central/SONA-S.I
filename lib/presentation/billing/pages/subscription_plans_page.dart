@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/billing_provider.dart';
+import '../billing_core.dart';
 import '../billing_routes.dart';
 
 /// =============================================================
@@ -425,13 +426,16 @@ class _SubscriptionPlansPageState
 
     final amount = price == null
         ? 0.0
-        : _number(price, 'amount');
+        : _planPriceAmount(price);
 
     final formattedAmount = price == null
         ? code == 'FREE'
             ? '0'
             : 'Tarif indisponible'
-        : _formatPrice(amount);
+        : _formatPrice(
+            amount,
+            decimalDigits: BillingCurrency.decimalDigits(_currency),
+          );
 
     final limits = billing.planLimits[id];
 
@@ -538,11 +542,14 @@ class _SubscriptionPlansPageState
 
                 if (_period == PlanBillingPeriod.yearly &&
                     price != null &&
-                    _number(price, 'discount_percentage') > 0) ...[
+                    _number(
+                          price,
+                          'annual_discount_percent',
+                        ) > 0) ...[
                   const SizedBox(height: 5),
                   Text(
                     'Réduction annuelle : '
-                    '${_number(price, 'discount_percentage')} %',
+                    '${_number(price, 'annual_discount_percent')} %',
                     style: const TextStyle(
                       color: Colors.green,
                       fontSize: 12,
@@ -718,10 +725,19 @@ class _SubscriptionPlansPageState
     );
 
     if (subscriptionId.isNotEmpty) {
+      if (price == null || _string(price, 'id').isEmpty) {
+        _showMessage(
+          context,
+          'Aucun tarif actif disponible pour cette devise et cette périodicité.',
+        );
+        return;
+      }
+
       await _previewChange(
         context,
         subscriptionId,
         planId,
+        price,
       );
       return;
     }
@@ -749,15 +765,25 @@ class _SubscriptionPlansPageState
     BuildContext context,
     String subscriptionId,
     String newPlanId,
+    Map<String, dynamic> selectedPrice,
   ) async {
+    final newPriceId = _string(selectedPrice, 'id');
+
+    if (newPriceId.isEmpty) {
+      _showMessage(
+        context,
+        'Identifiant du tarif indisponible. Réessayez après actualisation.',
+      );
+      return;
+    }
+
     try {
       final preview = await ref
           .read(billingNotifierProvider.notifier)
           .previewPlanChange(
             subscriptionId: subscriptionId,
             newPlanId: newPlanId,
-            billingPeriod: _period.name,
-            currency: _currency,
+            newPriceId: newPriceId,
           );
 
       if (!context.mounted) return;
@@ -810,11 +836,17 @@ class _SubscriptionPlansPageState
               const SizedBox(height: 16),
               _PreviewLine(
                 label: 'Montant à payer',
-                value: '${_formatPrice(amount)} $currency',
+                value: '${_formatPrice(
+                  amount,
+                  decimalDigits: BillingCurrency.decimalDigits(currency),
+                )} $currency',
               ),
               _PreviewLine(
                 label: 'Crédit disponible',
-                value: '${_formatPrice(credit)} $currency',
+                value: '${_formatPrice(
+                  credit,
+                  decimalDigits: BillingCurrency.decimalDigits(currency),
+                )} $currency',
               ),
               const SizedBox(height: 12),
               Text(
@@ -1036,12 +1068,6 @@ class _SubscriptionPlansPageState
     List<Map<String, dynamic>> prices,
   ) {
     for (final price in prices) {
-      final period = _string(
-        price,
-        'billing_period',
-        fallback: _string(price, 'period'),
-      );
-
       final currency = _string(
         price,
         'currency',
@@ -1049,7 +1075,17 @@ class _SubscriptionPlansPageState
 
       final active = price['is_active'] != false;
 
-      if (period == _period.name &&
+      final interval = _string(
+        price,
+        'interval',
+        fallback: _string(
+          price,
+          'billing_period',
+          fallback: _string(price, 'period'),
+        ),
+      );
+
+      if (interval == _period.name &&
           currency == _currency &&
           active) {
         return price;
@@ -1059,12 +1095,46 @@ class _SubscriptionPlansPageState
     return null;
   }
 
-  String _formatPrice(double amount) {
-    if (amount == amount.roundToDouble()) {
-      return amount.toInt().toString();
+  double _planPriceAmount(Map<String, dynamic> price) {
+    // Compatibilité avec un ancien champ amount déjà exprimé
+    // en unité majeure.
+    if (price['amount_minor'] == null) {
+      return _number(price, 'amount');
     }
 
-    return amount.toStringAsFixed(2);
+    final currency = _string(
+      price,
+      'currency',
+      fallback: _currency,
+    ).toUpperCase();
+
+    final digits = BillingCurrency.decimalDigits(currency);
+
+    if (digits < 0) {
+      throw FormatException(
+        'Nombre de décimales inconnu pour la devise $currency.',
+      );
+    }
+
+    final minor = _number(price, 'amount_minor');
+    var factor = 1;
+
+    for (var i = 0; i < digits; i++) {
+      factor *= 10;
+    }
+
+    return minor / factor;
+  }
+
+  String _formatPrice(
+    double amount, {
+    int decimalDigits = 2,
+  }) {
+    if (decimalDigits < 0) {
+      return amount.toString();
+    }
+
+    return amount.toStringAsFixed(decimalDigits);
   }
 
   void _showMessage(BuildContext context, String message) {
