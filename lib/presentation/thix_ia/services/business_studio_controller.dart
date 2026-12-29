@@ -82,7 +82,7 @@ class BusinessStudioController {
     final fin = st.row('finance')?.resultJson?['spec'];
     return {
       'project_code': projectCode,
-      'config': ?config,
+      if (config != null) 'config': config,
       'memory_context': mem == null ? null : {
         'problem': mem.context.problem, 'solution': mem.context.solution,
         'value_proposition': mem.context.valueProposition, 'target_customers': mem.context.targetCustomers,
