@@ -61,7 +61,7 @@ dependencies:
   # SÉCURITÉ & AUDIO OPTIONNEL
   flutter_secure_storage: ^9.2.2
   speech_to_text: ^7.4.0
-  record: ^7.1.1
+  record: ^6.2.1
   audioplayers: ^6.1.0
   permission_handler: ^11.3.1
   video_player: ^2.9.2
