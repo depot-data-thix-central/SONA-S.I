@@ -1,18 +1,9 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
-/// =============================================================
-/// NYIKA IA — CINETPAY PAYMENT SERVICE
-///
-/// Client Flutter vers Supabase Edge Functions.
-/// Les identifiants et secrets CinetPay restent exclusivement
-/// dans le backend.
-/// =============================================================
-
-enum PaymentMethodType {
-  mobileMoney,
-  bankCard,
-}
+/// Client Flutter -> Edge Functions CinetPay (contrat déployé).
+/// Aucun secret marchand ici. Le serveur recalcule toujours le montant.
+enum PaymentMethodType { mobileMoney, bankCard }
 
 enum PaymentStatus {
   initialized,
@@ -26,41 +17,29 @@ enum PaymentStatus {
   unknown,
 }
 
-enum PaymentProvider {
-  airtelMoney,
-  mPesa,
-  orangeMoney,
-  tigoPesa,
-  mixxByYas,
-  visa,
-  mastercard,
-  unknown,
-}
-
-class PaymentRequest {
-  final String accountId;
-  final String planId;
+class CheckoutSession {
+  final String paymentId;
+  final String merchantReference;
+  final String? paymentUrl;
+  final String? invoiceId;
+  final int amountMinor;
   final String currency;
-  final String countryCode;
-  final String billingPeriod;
-  final PaymentMethodType method;
-  final PaymentProvider provider;
-  final String? phoneNumber;
-  final String? customerEmail;
-  final Map<String, dynamic> metadata;
+  final DateTime? expiresAt;
+  final PaymentStatus status;
 
-  const PaymentRequest({
-    required this.accountId,
-    required this.planId,
+  const CheckoutSession({
+    required this.paymentId,
+    required this.merchantReference,
+    this.paymentUrl,
+    this.invoiceId,
+    required this.amountMinor,
     required this.currency,
-    required this.countryCode,
-    required this.billingPeriod,
-    required this.method,
-    required this.provider,
-    this.phoneNumber,
-    this.customerEmail,
-    this.metadata = const {},
+    this.expiresAt,
+    required this.status,
   });
+
+  bool get mustRedirect =>
+      status == PaymentStatus.initialized || status == PaymentStatus.pending;
 }
 
 class PaymentResult {
@@ -83,65 +62,164 @@ class PaymentResult {
   });
 
   bool get isSuccessful => status == PaymentStatus.succeeded;
-
   bool get isPending =>
       status == PaymentStatus.pending ||
       status == PaymentStatus.processing ||
       status == PaymentStatus.initialized;
-
   bool get isFailed => status == PaymentStatus.failed;
 }
 
 class PaymentService {
-  final SupabaseClient _client;
+  PaymentService({SupabaseClient? client}) : _injected = client;
 
-  /// Noms des Edge Functions à créer ultérieurement.
+  final SupabaseClient? _injected;
+  SupabaseClient? _lazy;
+  SupabaseClient get _client => _injected ?? (_lazy ??= Supabase.instance.client);
+
   static const String initiateFunction = 'cinetpay-initiate';
   static const String verifyFunction = 'cinetpay-verify';
   static const String cancelFunction = 'cinetpay-cancel';
   static const String refundFunction = 'cinetpay-refund';
 
-  PaymentService({
-    SupabaseClient? client,
-  }) : _client = client ?? Supabase.instance.client;
+  static String newIdempotencyKey() => const Uuid().v4();
 
-  // ===========================================================
-  // INITIALISATION DU PAIEMENT
-  // ===========================================================
-
-  Future<PaymentResult> initiatePayment(
-    PaymentRequest request,
-  ) async {
-    _validateRequest(request);
+  // ----------------------------------------------------------
+  // INITIALISATION (plan / prix / facture)
+  // ----------------------------------------------------------
+  Future<CheckoutSession> initiate({
+    String? planId,
+    String? planCode,
+    String? priceId,
+    String? invoiceId,
+    String? subscriptionId,
+    String? billingAccountId,
+    String billingPeriod = 'monthly',
+    PaymentMethodType method = PaymentMethodType.mobileMoney,
+    String? phoneNumber,
+    String? customerEmail,
+    String? customerName,
+    String? providerCode,
+    String? idempotencyKey,
+  }) async {
     _requireAuthenticatedUser();
+    if (invoiceId == null && planId == null && planCode == null && priceId == null) {
+      throw const PaymentServiceException('Plan ou facture obligatoire.');
+    }
+    if (method == PaymentMethodType.mobileMoney &&
+        (phoneNumber == null || phoneNumber.trim().isEmpty)) {
+      throw const PaymentServiceException('Numéro Mobile Money obligatoire.');
+    }
+    final key = idempotencyKey ?? newIdempotencyKey();
 
+    final body = <String, dynamic>{
+      'billing_period': billingPeriod == 'yearly' ? 'yearly' : 'monthly',
+      'payment_method': method == PaymentMethodType.bankCard ? 'card' : 'mobile_money',
+      'idempotency_key': key,
+      if (billingAccountId != null) 'billing_account_id': billingAccountId,
+      if (planId != null) 'plan_id': planId,
+      if (planCode != null) 'plan_code': planCode,
+      if (priceId != null) 'price_id': priceId,
+      if (invoiceId != null) 'invoice_id': invoiceId,
+      if (subscriptionId != null && subscriptionId.isNotEmpty)
+        'subscription_id': subscriptionId,
+      if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
+        'phone_number': phoneNumber.trim(),
+      if (customerEmail != null) 'customer_email': customerEmail,
+      if (customerName != null) 'customer_name': customerName,
+      if (providerCode != null && providerCode.isNotEmpty)
+        'provider_code': providerCode,
+    };
+
+    final json = await _invoke(initiateFunction, body, idem: key);
+    return CheckoutSession(
+      paymentId: json['payment_id'].toString(),
+      merchantReference: json['transaction_reference']?.toString() ?? '',
+      paymentUrl: json['payment_url']?.toString(),
+      invoiceId: json['invoice_id']?.toString(),
+      amountMinor: _int(json['amount_minor']),
+      currency: json['currency']?.toString() ?? '',
+      expiresAt: DateTime.tryParse(json['expires_at']?.toString() ?? ''),
+      status: _parseStatus(json['status']?.toString()),
+    );
+  }
+
+  // ----------------------------------------------------------
+  // VÉRIFICATION (source de vérité = backend -> CinetPay GET)
+  // ----------------------------------------------------------
+  Future<PaymentResult> verifyPayment({required String paymentId}) async {
+    _requireAuthenticatedUser();
+    final json = await _invoke(verifyFunction, {'payment_id': paymentId.trim()});
+    return _result(json);
+  }
+
+  Future<PaymentResult> cancelPayment({
+    required String paymentId,
+    String? reason,
+  }) async {
+    _requireAuthenticatedUser();
+    final json = await _invoke(cancelFunction, {
+      'payment_id': paymentId.trim(),
+      if (reason != null) 'reason': reason,
+    });
+    return _result(json);
+  }
+
+  Future<PaymentResult> requestRefund({
+    required String paymentId,
+    required int amountMinor,
+    required String reason,
+  }) async {
+    _requireAuthenticatedUser();
+    if (amountMinor <= 0) {
+      throw const PaymentServiceException('Montant de remboursement invalide.');
+    }
+    if (reason.trim().isEmpty) {
+      throw const PaymentServiceException('Motif de remboursement obligatoire.');
+    }
+    final json = await _invoke(refundFunction, {
+      'payment_id': paymentId.trim(),
+      'amount_minor': amountMinor,
+      'reason': reason.trim(),
+    });
+    return _result(json);
+  }
+
+  // ----------------------------------------------------------
+  // INTERNALS
+  // ----------------------------------------------------------
+  Future<Map<String, dynamic>> _invoke(
+    String function,
+    Map<String, dynamic> body, {
+    String? idem,
+  }) async {
     try {
-      final response = await _client.functions.invoke(
-        initiateFunction,
-        body: {
-          'billing_account_id': request.accountId,
-          'plan_id': request.planId,
-          'currency': request.currency.toUpperCase(),
-          'country_code': request.countryCode.toUpperCase(),
-          'billing_period': request.billingPeriod,
-          'payment_method': _methodToApi(request.method),
-          'provider': _providerToApi(request.provider),
-          'phone_number': request.phoneNumber,
-          'customer_email': request.customerEmail,
-          'metadata': request.metadata,
-        },
+      final res = await _client.functions.invoke(
+        function,
+        body: body,
+        headers: {if (idem != null) 'Idempotency-Key': idem},
       );
-
-      return _parseResponse(response.data);
+      final data = res.data;
+      if (data is! Map) {
+        throw const PaymentServiceException('Réponse serveur invalide.');
+      }
+      final json = Map<String, dynamic>.from(data);
+      if (json['success'] != true) {
+        throw PaymentServiceException(
+          json['message']?.toString() ?? 'Le serveur a refusé la demande.',
+        );
+      }
+      return json;
     } on FunctionException catch (e) {
+      final details = e.details;
+      final msg = details is Map ? details['message']?.toString() : null;
       throw PaymentServiceException(
-        'Erreur backend lors de l’initialisation du paiement.',
+        msg ?? 'Erreur backend paiement (${e.status}).',
         statusCode: e.status,
         cause: e.details,
       );
+    } on PaymentServiceException {
+      rethrow;
     } catch (e) {
-      if (e is PaymentServiceException) rethrow;
-
       throw PaymentServiceException(
         'Impossible de contacter le service de paiement.',
         cause: e,
@@ -149,355 +227,47 @@ class PaymentService {
     }
   }
 
-  // ===========================================================
-  // VÉRIFICATION DU PAIEMENT
-  // ===========================================================
-
-  Future<PaymentResult> verifyPayment({
-    required String paymentId,
-  }) async {
-    _validateRequired(paymentId, 'Identifiant de paiement');
-    _requireAuthenticatedUser();
-
-    try {
-      final response = await _client.functions.invoke(
-        verifyFunction,
-        body: {
-          'payment_id': paymentId.trim(),
-        },
+  PaymentResult _result(Map<String, dynamic> json) => PaymentResult(
+        paymentId: json['payment_id']?.toString(),
+        transactionReference: json['transaction_reference']?.toString(),
+        status: _parseStatus(json['status']?.toString()),
+        message: json['message']?.toString() ?? 'Demande traitée.',
+        checkoutUrl: json['payment_url']?.toString(),
+        expiresAt: DateTime.tryParse(json['expires_at']?.toString() ?? ''),
+        metadata: json['metadata'] is Map
+            ? Map<String, dynamic>.from(json['metadata'] as Map)
+            : const {},
       );
 
-      return _parseResponse(response.data);
-    } on FunctionException catch (e) {
-      throw PaymentServiceException(
-        'La vérification du paiement a échoué côté serveur.',
-        statusCode: e.status,
-        cause: e.details,
-      );
-    } catch (e) {
-      if (e is PaymentServiceException) rethrow;
-
-      throw PaymentServiceException(
-        'Impossible de vérifier cette transaction.',
-        cause: e,
-      );
-    }
+  static int _int(dynamic v) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v?.toString() ?? '') ?? 0;
   }
 
-  // ===========================================================
-  // ANNULATION D'UNE TENTATIVE
-  // ===========================================================
-
-  Future<PaymentResult> cancelPayment({
-    required String paymentId,
-    String? reason,
-  }) async {
-    _validateRequired(paymentId, 'Identifiant de paiement');
-    _requireAuthenticatedUser();
-
-    try {
-      final response = await _client.functions.invoke(
-        cancelFunction,
-        body: {
-          'payment_id': paymentId.trim(),
-          'reason': reason?.trim(),
-        },
-      );
-
-      return _parseResponse(response.data);
-    } on FunctionException catch (e) {
-      throw PaymentServiceException(
-        'Impossible d’annuler cette tentative de paiement.',
-        statusCode: e.status,
-        cause: e.details,
-      );
-    } catch (e) {
-      if (e is PaymentServiceException) rethrow;
-
-      throw PaymentServiceException(
-        'Erreur lors de l’annulation du paiement.',
-        cause: e,
-      );
-    }
-  }
-
-  // ===========================================================
-  // DEMANDE DE REMBOURSEMENT
-  // ===========================================================
-
-  Future<PaymentResult> requestRefund({
-    required String paymentId,
-    required int amountMinor,
-    required String reason,
-  }) async {
-    _validateRequired(paymentId, 'Identifiant de paiement');
-    _validateRequired(reason, 'Motif du remboursement');
-
-    if (amountMinor <= 0) {
-      throw const PaymentServiceException(
-        'Le montant du remboursement doit être positif.',
-      );
-    }
-
-    _requireAuthenticatedUser();
-
-    try {
-      final response = await _client.functions.invoke(
-        refundFunction,
-        body: {
-          'payment_id': paymentId.trim(),
-          'amount_minor': amountMinor,
-          'reason': reason.trim(),
-        },
-      );
-
-      return _parseResponse(response.data);
-    } on FunctionException catch (e) {
-      throw PaymentServiceException(
-        'La demande de remboursement a été refusée par le backend.',
-        statusCode: e.status,
-        cause: e.details,
-      );
-    } catch (e) {
-      if (e is PaymentServiceException) rethrow;
-
-      throw PaymentServiceException(
-        'Impossible de demander ce remboursement.',
-        cause: e,
-      );
-    }
-  }
-
-  // ===========================================================
-  // PRESTATAIRES PROPOSÉS
-  // La disponibilité réelle sera contrôlée par le backend.
-  // ===========================================================
-
-  List<PaymentProvider> getSupportedProviders(
-    String countryCode,
-  ) {
-    switch (countryCode.trim().toUpperCase()) {
-      case 'CD':
-        return const [
-          PaymentProvider.airtelMoney,
-          PaymentProvider.orangeMoney,
-        ];
-
-      case 'CI':
-      case 'SN':
-      case 'BJ':
-      case 'TG':
-      case 'BF':
-      case 'ML':
-        return const [
-          PaymentProvider.orangeMoney,
-          PaymentProvider.visa,
-          PaymentProvider.mastercard,
-        ];
-
-      case 'CM':
-        return const [
-          PaymentProvider.orangeMoney,
-          PaymentProvider.visa,
-          PaymentProvider.mastercard,
-        ];
-
-      case 'KE':
-        return const [
-          PaymentProvider.mPesa,
-          PaymentProvider.airtelMoney,
-          PaymentProvider.visa,
-          PaymentProvider.mastercard,
-        ];
-
-      case 'TZ':
-        return const [
-          PaymentProvider.mPesa,
-          PaymentProvider.tigoPesa,
-          PaymentProvider.airtelMoney,
-          PaymentProvider.mixxByYas,
-          PaymentProvider.visa,
-          PaymentProvider.mastercard,
-        ];
-
-      case 'RW':
-      case 'UG':
-        return const [
-          PaymentProvider.mPesa,
-          PaymentProvider.airtelMoney,
-          PaymentProvider.visa,
-          PaymentProvider.mastercard,
-        ];
-
-      default:
-        return const [
-          PaymentProvider.visa,
-          PaymentProvider.mastercard,
-        ];
-    }
-  }
-
-  // ===========================================================
-  // CONVERSION DES TYPES
-  // ===========================================================
-
-  String _methodToApi(PaymentMethodType method) {
-    switch (method) {
-      case PaymentMethodType.mobileMoney:
-        return 'MOBILE_MONEY';
-
-      case PaymentMethodType.bankCard:
-        return 'CARD';
-    }
-  }
-
-  String _providerToApi(PaymentProvider provider) {
-    switch (provider) {
-      case PaymentProvider.airtelMoney:
-        return 'AIRTEL_MONEY';
-
-      case PaymentProvider.mPesa:
-        return 'MPESA';
-
-      case PaymentProvider.orangeMoney:
-        return 'ORANGE_MONEY';
-
-      case PaymentProvider.tigoPesa:
-        return 'TIGO_PESA';
-
-      case PaymentProvider.mixxByYas:
-        return 'MIXX_BY_YAS';
-
-      case PaymentProvider.visa:
-        return 'VISA';
-
-      case PaymentProvider.mastercard:
-        return 'MASTERCARD';
-
-      case PaymentProvider.unknown:
-        return 'UNKNOWN';
-    }
-  }
-
-  // ===========================================================
-  // PARSING DE LA RÉPONSE BACKEND
-  // ===========================================================
-
-  PaymentResult _parseResponse(dynamic data) {
-    if (data is! Map) {
-      throw const PaymentServiceException(
-        'Réponse invalide du serveur de paiement.',
-      );
-    }
-
-    final json = Map<String, dynamic>.from(data);
-
-    final success = json['success'] == true;
-
-    if (!success) {
-      throw PaymentServiceException(
-        json['message']?.toString() ??
-            'Le serveur n’a pas accepté la demande.',
-      );
-    }
-
-    final rawStatus = json['status']?.toString().toLowerCase();
-
-    final expiresAtRaw = json['expires_at'];
-
-    return PaymentResult(
-      paymentId: json['payment_id']?.toString(),
-      transactionReference:
-          json['transaction_reference']?.toString(),
-      status: _parseStatus(rawStatus),
-      message: json['message']?.toString() ?? 'Demande traitée.',
-      checkoutUrl: json['payment_url']?.toString(),
-      expiresAt: expiresAtRaw == null
-          ? null
-          : DateTime.tryParse(expiresAtRaw.toString()),
-      metadata: json['metadata'] is Map
-          ? Map<String, dynamic>.from(json['metadata'] as Map)
-          : const {},
-    );
-  }
-
-  PaymentStatus _parseStatus(String? status) {
-    switch (status) {
+  PaymentStatus _parseStatus(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
       case 'initialized':
         return PaymentStatus.initialized;
-
       case 'pending':
         return PaymentStatus.pending;
-
       case 'processing':
         return PaymentStatus.processing;
-
       case 'success':
       case 'successful':
       case 'succeeded':
         return PaymentStatus.succeeded;
-
       case 'failed':
         return PaymentStatus.failed;
-
       case 'cancelled':
       case 'canceled':
         return PaymentStatus.cancelled;
-
       case 'expired':
         return PaymentStatus.expired;
-
       case 'refunded':
         return PaymentStatus.refunded;
-
       default:
         return PaymentStatus.unknown;
-    }
-  }
-
-  // ===========================================================
-  // VALIDATIONS
-  // ===========================================================
-
-  void _validateRequest(PaymentRequest request) {
-    _validateRequired(request.accountId, 'Compte de facturation');
-    _validateRequired(request.planId, 'Plan');
-    _validateRequired(request.currency, 'Devise');
-    _validateRequired(request.countryCode, 'Pays');
-
-    if (!const ['monthly', 'yearly'].contains(request.billingPeriod)) {
-      throw const PaymentServiceException(
-        'Périodicité invalide.',
-      );
-    }
-
-    if (request.method == PaymentMethodType.mobileMoney) {
-      _validateRequired(
-        request.phoneNumber ?? '',
-        'Numéro Mobile Money',
-      );
-    }
-
-    if (request.provider == PaymentProvider.unknown) {
-      throw const PaymentServiceException(
-        'Prestataire de paiement invalide.',
-      );
-    }
-
-    if (request.method == PaymentMethodType.bankCard &&
-        request.provider != PaymentProvider.visa &&
-        request.provider != PaymentProvider.mastercard) {
-      throw const PaymentServiceException(
-        'Le prestataire sélectionné ne correspond pas à une carte.',
-      );
-    }
-  }
-
-  void _validateRequired(String value, String field) {
-    if (value.trim().isEmpty) {
-      throw PaymentServiceException(
-        '$field obligatoire.',
-      );
     }
   }
 
@@ -510,25 +280,11 @@ class PaymentService {
   }
 }
 
-/// =============================================================
-/// EXCEPTION PAYMENT
-/// =============================================================
-
 class PaymentServiceException implements Exception {
   final String message;
   final int? statusCode;
   final Object? cause;
-
-  const PaymentServiceException(
-    this.message, {
-    this.statusCode,
-    this.cause,
-  });
-
+  const PaymentServiceException(this.message, {this.statusCode, this.cause});
   @override
-  String toString() {
-    return cause == null
-        ? message
-        : '$message Cause: $cause';
-  }
+  String toString() => cause == null ? message : '$message Cause: $cause';
 }
