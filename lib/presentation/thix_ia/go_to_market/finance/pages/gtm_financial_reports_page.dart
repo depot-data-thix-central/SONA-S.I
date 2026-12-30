@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_financial_reports_page.dart
 //
-// SONA S.I — Go to Market · Finance / Reports
+// NYIKA IA — Go to Market · Finance / Reports
 // Centre de rapports financiers : génération, consultation, téléchargement, archivage.
 // Les calculs sont produits côté serveur ; cette page orchestre l'affichage et le workflow.
 

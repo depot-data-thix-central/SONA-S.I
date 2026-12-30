@@ -2,7 +2,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// =============================================================
-/// SONA S.I — CINETPAY PAYMENT SERVICE
+/// NYIKA IA — CINETPAY PAYMENT SERVICE
 ///
 /// Client Flutter vers Supabase Edge Functions.
 /// Les identifiants et secrets CinetPay restent exclusivement

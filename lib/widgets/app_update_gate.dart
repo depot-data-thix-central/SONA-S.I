@@ -1,4 +1,4 @@
-// SONA S.I — Gate de mise à jour : bannière souple (snooze 24 h) ou overlay forcé.
+// NYIKA IA — Gate de mise à jour : bannière souple (snooze 24 h) ou overlay forcé.
 // Se branche dans le builder de MaterialApp.router → couvre tout, invités inclus.
 import 'package:flutter/material.dart';
 import '../core/theme/sona_violet.dart';

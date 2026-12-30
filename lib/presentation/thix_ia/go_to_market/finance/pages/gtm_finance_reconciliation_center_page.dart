@@ -1,6 +1,6 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_reconciliation_center_page.dart
-// SONA S.I — Go to Market · Financial Reconciliation & Anomaly Control Center
+// NYIKA IA — Go to Market · Financial Reconciliation & Anomaly Control Center
 // Contrôle préliminaire des transactions et comptes.
 // Aucune modification directe des soldes ou validation comptable n'est effectuée ici.
 

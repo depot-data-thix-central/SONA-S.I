@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/gtm_home_page.dart
-// SONA S.I — Go to Market · Hub de services boutique
+// NYIKA IA — Go to Market · Hub de services boutique
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -457,10 +457,10 @@ class _GtmState extends ConsumerState<GtmHomePage>
   }
 
   // ---------------------------------------------------------------------------
-  // CONTENUS SONA IA
+  // CONTENUS NYIKA IA
   // ---------------------------------------------------------------------------
   Future<void> _generate(String shop) async {
-    final v = await gtmForm(context, 'SONA IA', [
+    final v = await gtmForm(context, 'NYIKA IA', [
       GtmField(
         'kind',
         'Type',
@@ -1207,8 +1207,8 @@ class _GtmState extends ConsumerState<GtmHomePage>
     final addLabel = switch (_tab.index) {
       1 => gs(context, 'Ajouter un produit', 'Add product', 'Ongeza bidhaa'),
       2 => gs(context, 'Ajouter un client', 'Add customer', 'Ongeza mteja'),
-      3 => gs(context, 'Générer avec SONA IA', 'Generate with SONA AI',
-          'Tengeneza na SONA AI'),
+      3 => gs(context, 'Générer avec NYIKA IA', 'Generate with NYIKA IA',
+          'Tengeneza na NYIKA IA'),
       _ => null,
     };
 
@@ -1251,7 +1251,7 @@ class _GtmState extends ConsumerState<GtmHomePage>
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'SONA S.I · Go to Market',
+                'NYIKA IA · Go to Market',
                 style: TextStyle(
                     fontSize: 11,
                     color: _violet,

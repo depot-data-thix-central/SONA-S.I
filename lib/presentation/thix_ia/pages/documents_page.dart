@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/pages/documents_page.dart
-// SONA S.I — Studio documents v2 · Document Intelligence Center (charte violette).
+// NYIKA IA — Studio documents v2 · Document Intelligence Center (charte violette).
 // Fondations préservées : import FilePicker (25 Mo), upload + indexation + polling 10 s,
 // génération PDF legacy (DocumentGenerationService), URLs signées, PAS de suppression (AC-13).
 // ★ v2 : 4 onglets (Bibliothèque · Intelligence · Questions · Génération),

@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/gtm_invoice_settings.dart
-// SONA S.I — Go to Market · Paramètres documents (models + provider)
+// NYIKA IA — Go to Market · Paramètres documents (models + provider)
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../gtm_core.dart';

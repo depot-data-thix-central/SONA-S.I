@@ -1253,7 +1253,7 @@ const Map<String, String> _fr = {
   'risk_probability': 'Probabilité',
   'risk_assessment': 'Évaluation des risques',
   
-  // THIX IA - HOME
+  // NYIKA IA - HOME
   'common_see_all': 'Voir tout',
   'ia_home_brand_tagline': 'Votre co-fondateur intelligent',
   'ia_greeting_morning': 'Bonjour',
@@ -3817,7 +3817,7 @@ const Map<String, String> _en = {
   'risk_probability': 'Probability',
   'risk_assessment': 'Risk assessment',
 
-  // THIX IA - HOME
+  // NYIKA IA - HOME
   'common_see_all': 'See all',
   'ia_home_brand_tagline': 'Your intelligent co-founder',
   'ia_greeting_morning': 'Good morning',
@@ -6433,7 +6433,7 @@ const Map<String, String> _sw = {
   'risk_probability': 'Uwezekano',
   'risk_assessment': 'Tathmini ya hatari',
 
-  // THIX IA - HOME
+  // NYIKA IA - HOME
   'common_see_all': 'Tazama zote',
   'ia_home_brand_tagline': 'Mwanzilishi mwenza wako mwenye akili',
   'ia_greeting_morning': 'Habari ya asubuhi',
@@ -9016,7 +9016,7 @@ const Map<String, String> _pt = {
 'risk_impact': 'Impacto',
 'risk_probability': 'Probabilidade',
 'risk_assessment': 'Avaliação de riscos',
-// THIX IA - HOME
+// NYIKA IA - HOME
 'common_see_all': 'Ver tudo',
 'ia_home_brand_tagline': 'O seu cofundador inteligente',
 'ia_greeting_morning': 'Bom dia',
@@ -11594,7 +11594,7 @@ const Map<String, String> _ar = {
 'risk_impact': 'التأثير',
 'risk_probability': 'الاحتمالية',
 'risk_assessment': 'تقييم المخاطر',
-// THIX IA - HOME
+// NYIKA IA - HOME
 'common_see_all': 'عرض الكل',
 'ia_home_brand_tagline': 'شريكك المؤسس الذكي',
 'ia_greeting_morning': 'صباح الخير',
@@ -14168,7 +14168,7 @@ const Map<String, String> _zh = {
 'risk_impact': '影响程度',
 'risk_probability': '发生概率',
 'risk_assessment': '风险评估',
-// THIX IA - HOME
+// NYIKA IA - HOME
 'common_see_all': '查看全部',
 'ia_home_brand_tagline': '您的智能联合创始人',
 'ia_greeting_morning': '早上好',
@@ -15986,7 +15986,7 @@ const Map<String, String> _es = {
 'error_timeout': 'Tiempo de espera agotado',
 'error_server': 'Error del servidor',
 'error_not_found': 'No encontrado',
-// THIX IA - HOME
+// NYIKA IA - HOME
 'common_see_all': 'Ver todo',
 'ia_home_brand_tagline': 'Tu cofundador inteligente',
 'ia_greeting_morning': 'Buenos días',

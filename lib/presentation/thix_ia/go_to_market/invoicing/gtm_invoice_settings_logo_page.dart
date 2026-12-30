@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/gtm_invoice_settings_logo_page.dart
-// SONA S.I — Go to Market · Logo de l'entreprise (page dédiée)
+// NYIKA IA — Go to Market · Logo de l'entreprise (page dédiée)
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';

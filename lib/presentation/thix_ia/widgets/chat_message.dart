@@ -37,7 +37,7 @@ class ChatMessageWidget extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!isUser)...[
-              Row(children: [Container(width: 20, height: 20, decoration: BoxDecoration(color: ThixPolicy.primary.withOpacity(0.12), shape: BoxShape.circle), child: Icon(Icons.auto_awesome_rounded, size: 12, color: ThixPolicy.primary)), SizedBox(width: 6), Text('THIX IA', style: ThixPolicy.microStyle.copyWith(fontWeight: ThixPolicy.bold, color: ThixPolicy.primary))]),
+              Row(children: [Container(width: 20, height: 20, decoration: BoxDecoration(color: ThixPolicy.primary.withOpacity(0.12), shape: BoxShape.circle), child: Icon(Icons.auto_awesome_rounded, size: 12, color: ThixPolicy.primary)), SizedBox(width: 6), Text('NYIKA IA', style: ThixPolicy.microStyle.copyWith(fontWeight: ThixPolicy.bold, color: ThixPolicy.primary))]),
               SizedBox(height: 8),
             ],
             Text(message.content, style: ThixPolicy.bodySmallStyle.copyWith(color: isUser ? Colors.white : Colors.black87, height: 1.4)),

@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 
 /// ---------------------------------------------------------------------------
-/// SONA S.I — BILLING USAGE CARD
+/// NYIKA IA — BILLING USAGE CARD
 ///
 /// Affiche la consommation des ressources d'un compte entreprise.
 ///

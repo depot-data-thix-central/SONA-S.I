@@ -2,7 +2,7 @@
 import 'package:flutter/foundation.dart';
 
 /// ============================================================================
-/// THIX IA CONSTANTS - Source unique des constantes métier
+/// NYIKA IA CONSTANTS - Source unique des constantes métier
 /// ============================================================================
 
 class ThixIAConstants {

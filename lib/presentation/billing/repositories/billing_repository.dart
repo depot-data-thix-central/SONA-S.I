@@ -4,7 +4,7 @@
 import '../models/subscription_model.dart';
 
 /// ===============================================================
-/// SONA S.I — BILLING DATA SOURCE
+/// NYIKA IA — BILLING DATA SOURCE
 /// ===============================================================
 /// Contrat entre le repository Flutter et la future infrastructure.
 /// L'implémentation Supabase sera ajoutée ultérieurement.
@@ -146,7 +146,7 @@ class BillingPageResult<T> {
 }
 
 /// ===============================================================
-/// SONA S.I BILLING REPOSITORY
+/// NYIKA IA BILLING REPOSITORY
 /// ===============================================================
 
 class BillingRepository {

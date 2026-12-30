@@ -1,7 +1,7 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_recurring_center_page.dart
 //
-// SONA S.I — Go to Market · Finance Recurring Center
+// NYIKA IA — Go to Market · Finance Recurring Center
 // Centre consolidé : récurrences, calendrier, échéances et suivi des générations.
 
 import 'package:flutter/material.dart';

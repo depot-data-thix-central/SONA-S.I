@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_profit_loss_page.dart
 //
-// SONA S.I — Go to Market · Finance
+// NYIKA IA — Go to Market · Finance
 // Compte de résultat : revenus, dépenses, bénéfice net et ratios financiers.
 // Comparaisons temporelles et analyse par catégorie.
 

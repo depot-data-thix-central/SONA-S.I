@@ -95,7 +95,7 @@ class ThixIaDependencies {
     try {
       await supabase.from('thix_projects').select('id').limit(1);
     } catch (e) {
-      throw Exception('THIX IA Supabase not ready: $e');
+      throw Exception('NYIKA IA Supabase not ready: $e');
     }
   }
 

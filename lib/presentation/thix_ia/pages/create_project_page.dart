@@ -1,4 +1,4 @@
-// SONA S.I — Création de projet (White Frosted Glass, responsive, i18n FR/EN).
+// NYIKA IA — Création de projet (White Frosted Glass, responsive, i18n FR/EN).
 // Logique préservée : quota serveur (RPC sona_check_quota + repli), createFromIdea,
 // updateProject(sector/country/city/summary/name), sélecteur pays monde entier.
 // Ajout : structuration de l'idée par l'IA via la même Edge Function thix_ai

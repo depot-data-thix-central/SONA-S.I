@@ -429,7 +429,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
       child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 30), children: [
         Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(10)))),
         const SizedBox(height: 20),
-        const Row(children: [Icon(Icons.auto_awesome, color: _gold), SizedBox(width: 9), Text('SONA IA', style: TextStyle(color: _primary, fontWeight: FontWeight.bold, letterSpacing: 1))]),
+        const Row(children: [Icon(Icons.auto_awesome, color: _gold), SizedBox(width: 9), Text('NYIKA IA', style: TextStyle(color: _primary, fontWeight: FontWeight.bold, letterSpacing: 1))]),
         const SizedBox(height: 12),
         Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _primary)),
         const SizedBox(height: 14),
@@ -855,7 +855,7 @@ class SupplierDetailPage extends ConsumerWidget {
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(color: const Color(0xFFFFFCF5), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFE9D8B5))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Row(children: [Icon(Icons.auto_awesome, color: Color(0xFFC9A45C)), SizedBox(width: 8), Text('Évaluation SONA IA', style: TextStyle(color: Color(0xFF172B5C), fontWeight: FontWeight.bold))]),
+            const Row(children: [Icon(Icons.auto_awesome, color: Color(0xFFC9A45C)), SizedBox(width: 8), Text('Évaluation NYIKA IA', style: TextStyle(color: Color(0xFF172B5C), fontWeight: FontWeight.bold))]),
             const SizedBox(height: 8),
             const Text('Analyse la fiabilité, la compétitivité et les points de vigilance de ce partenaire.', style: TextStyle(fontSize: 11, height: 1.5, color: Colors.black54)),
             const SizedBox(height: 12),
@@ -976,7 +976,7 @@ class _AiSupplierCard extends StatelessWidget {
   const _AiSupplierCard({required this.loading, required this.onAnalyze});
   @override
   Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFFFFFCF5), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE9D8B5))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    const Row(children: [Icon(Icons.auto_awesome, color: Color(0xFFC9A45C), size: 21), SizedBox(width: 9), Expanded(child: Text('SONA IA · Intelligence fournisseurs', style: TextStyle(color: Color(0xFF172B5C), fontWeight: FontWeight.bold, fontSize: 13)))]),
+    const Row(children: [Icon(Icons.auto_awesome, color: Color(0xFFC9A45C), size: 21), SizedBox(width: 9), Expanded(child: Text('NYIKA IA · Intelligence fournisseurs', style: TextStyle(color: Color(0xFF172B5C), fontWeight: FontWeight.bold, fontSize: 13)))]),
     const SizedBox(height: 10),
     const Text('Compare les partenaires, identifie les risques et découvre les meilleures opportunités pour ton projet.', style: TextStyle(fontSize: 11, height: 1.5, color: Colors.black87)),
     const SizedBox(height: 13),

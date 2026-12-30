@@ -647,7 +647,7 @@ class _HomeState extends ConsumerState<TestLabHomePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('SONA S.I',
+          Text('NYIKA IA',
               style: TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w800,

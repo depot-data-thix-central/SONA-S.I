@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/pages/chat_page.dart
-// SONA S.I — Business Copilot v2 (thème « Iris » — design inchangé).
+// NYIKA IA — Business Copilot v2 (thème « Iris » — design inchangé).
 // ─────────────────────────────────────────────────────────────────────────────
 // Logique métier préservée : chatProvider (sendMessage / clear / historique).
 // ★ v2 — améliorations techniques (zéro changement visuel, zéro dépendance neuve) :
@@ -810,7 +810,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 pw.Font reg, bold;
                 try { reg = await PdfGoogleFonts.notoSansRegular(); bold = await PdfGoogleFonts.notoSansBold(); }
                 catch (_) { reg = pw.Font.helvetica(); bold = pw.Font.helveticaBold(); }
-                final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold), author: 'SONA S.I');
+                final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold), author: 'NYIKA IA');
                 doc.addPage(pw.MultiPage(
                   pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(32),
                   build: (_) => [

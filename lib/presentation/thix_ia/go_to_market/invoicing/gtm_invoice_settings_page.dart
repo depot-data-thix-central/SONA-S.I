@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/gtm_invoice_settings_page.dart
-// SONA S.I — Go to Market · Paramètres documents (ultra complet)
+// NYIKA IA — Go to Market · Paramètres documents (ultra complet)
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

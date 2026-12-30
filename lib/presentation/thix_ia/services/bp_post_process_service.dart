@@ -195,7 +195,7 @@ class BpPostProcessService {
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pw.Text('THIX IA',
+              pw.Text('NYIKA IA',
                   style: pw.TextStyle(
                       fontWeight: pw.FontWeight.bold,
                       color: PdfColors.indigo900)),
@@ -277,7 +277,7 @@ class BpPostProcessService {
         'file_size': bytes.length,
         'mime_type': 'application/pdf',
         'status': 'indexed',
-        'summary': 'Business Plan généré par THIX IA (format A4)',
+        'summary': 'Business Plan généré par NYIKA IA (format A4)',
       });
     } catch (_) {}
   }

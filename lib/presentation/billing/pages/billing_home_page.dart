@@ -1,5 +1,5 @@
 // lib/presentation/billing/pages/billing_home_page.dart
-// SONA S.I — Facturation. Les montants, droits et statuts viennent du backend :
+// NYIKA IA — Facturation. Les montants, droits et statuts viennent du backend :
 // cette page n'active jamais un abonnement et ne valide jamais un paiement.
 
 import 'package:flutter/material.dart';
@@ -203,7 +203,7 @@ class _BillingHomePageState extends ConsumerState<BillingHomePage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('SONA S.I', style: _ts(9.5, c: _iris, w: FontWeight.w800)),
+            Text('NYIKA IA', style: _ts(9.5, c: _iris, w: FontWeight.w800)),
             Text('Facturation', style: _ts(14, w: FontWeight.w700)),
           ],
         ),

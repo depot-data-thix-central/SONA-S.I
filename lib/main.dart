@@ -1,5 +1,5 @@
 // lib/main.dart
-// SONA S.I — v2 : + Play Update Watch (AppUpdateGate).
+// NYIKA IA — v2 : + Play Update Watch (AppUpdateGate).
 // ★ Ajouts (2 lignes effectives) :
 //   1. import 'widgets/app_update_gate.dart';
 //   2. builder: du MaterialApp.router → couvre TOUTES les pages (invités inclus).
@@ -93,7 +93,7 @@ class _SonaAppState extends State<SonaApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
-    title: 'SONA S.I',
+    title: 'NYIKA IA',
     debugShowCheckedModeBanner: false,
     routerConfig: _router,
     // ★ Play Update Watch : bannière souple (snooze 24 h) ou overlay forcé.
@@ -138,7 +138,7 @@ class _SonaErrorScreen extends StatelessWidget {
                     Row(children: const [
                       Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 28),
                       SizedBox(width: 10),
-                      Text('SONA S.I — erreur d’affichage',
+                      Text('NYIKA IA — erreur d’affichage',
                           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF0E1530))),
                     ]),
                     const SizedBox(height: 12),

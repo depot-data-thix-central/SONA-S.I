@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_revenues_page.dart
 //
-// SONA S.I — Go to Market · Finance / Revenues
+// NYIKA IA — Go to Market · Finance / Revenues
 // Gestion des revenus : création, workflow (reçu/annulé), paiements, historique.
 
 import 'package:flutter/material.dart';

@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_expense_detail_page.dart
 //
-// SONA S.I — Go to Market · Expenses & Finance
+// NYIKA IA — Go to Market · Expenses & Finance
 // Expense Detail Page : détails, workflow complet, historique des paiements.
 
 import 'package:flutter/material.dart';

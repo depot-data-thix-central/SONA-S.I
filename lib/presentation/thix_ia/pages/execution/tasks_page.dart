@@ -611,7 +611,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
       builder: (ctx) => AlertDialog(
         title: Row(children: [Icon(Icons.auto_awesome, color: SonaDesign.iris), SizedBox(width: 8), Expanded(child: Text('Génération IA'))]),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text("Décris l'objectif que tu souhaites atteindre. SONA IA générera une liste de tâches pour ton projet."),
+          const Text("Décris l'objectif que tu souhaites atteindre. NYIKA IA générera une liste de tâches pour ton projet."),
           const SizedBox(height: 14),
           TextField(controller: ctrl, autofocus: true, maxLines: 3, decoration: const InputDecoration(labelText: 'Objectif du projet', hintText: 'Ex : Lancer mon application en 60 jours', border: OutlineInputBorder())),
         ]),
@@ -647,7 +647,7 @@ class _TasksPageState extends ConsumerState<TasksPage> with SingleTickerProvider
       showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Row(children: [Icon(Icons.auto_awesome, color: SonaDesign.orchid), SizedBox(width: 8), Expanded(child: Text('Recommandation SONA IA'))]),
+          title: Row(children: [Icon(Icons.auto_awesome, color: SonaDesign.orchid), SizedBox(width: 8), Expanded(child: Text('Recommandation NYIKA IA'))]),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             if (reason.isNotEmpty) ...[const SizedBox(height: 10), Text(reason, style: TextStyle(color: Colors.grey.shade700))],
@@ -1705,7 +1705,7 @@ class _TaskCard extends StatelessWidget {
                 _MiniChip(task.category, const Color(0xFFEFF1FA), const Color(0xFF394A83)),
                 _MiniChip(task.priority.toUpperCase(), _priorityColor.withOpacity(0.11), _priorityColor),
                 _MiniChip(_labels[task.status] ?? task.status, _statusColor.withOpacity(0.11), _statusColor),
-                if (task.isAiSuggested) _MiniChip('✦ SONA IA', Color(0xFFFFF5E2), Color(0xFF9A7029)),
+                if (task.isAiSuggested) _MiniChip('✦ NYIKA IA', Color(0xFFFFF5E2), Color(0xFF9A7029)),
                 if (task.isLate) _MiniChip('EN RETARD', Color(0xFFFFEBEE), Colors.red),
                 if (risk.level == 'high' || risk.level == 'critical')
                   _MiniChip('RISQUE ${risk.level.toUpperCase()}', SonaDesign.coral.withOpacity(0.1), SonaDesign.coral),

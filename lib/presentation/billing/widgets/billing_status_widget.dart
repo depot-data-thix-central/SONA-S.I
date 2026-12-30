@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 
 /// ---------------------------------------------------------------------------
-/// SONA S.I — BILLING STATUS WIDGET
+/// NYIKA IA — BILLING STATUS WIDGET
 ///
 /// Composant de présentation du statut d'un abonnement.
 ///
@@ -182,7 +182,7 @@ class BillingStatusWidget extends StatelessWidget {
 
     switch (status) {
       case BillingSubscriptionStatus.free:
-        return 'Vous utilisez le plan gratuit de SONA S.I.';
+        return 'Vous utilisez le plan gratuit de NYIKA IA.';
       case BillingSubscriptionStatus.trialing:
         return 'Votre période d’essai est actuellement active.';
       case BillingSubscriptionStatus.active:

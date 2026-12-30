@@ -4,8 +4,8 @@
 // ============================================================================
 // Routes conservées :
 //   1. CORE, AUTH & MAIN
-//   2. BILLING (SONA S.I)
-//   3. PORTFOLIO / THIX IA
+//   2. BILLING (NYIKA IA)
+//   3. PORTFOLIO / NYIKA IA
 // ============================================================================
 
 import 'package:flutter/material.dart';
@@ -40,12 +40,12 @@ class AppRoutes {
       '/company/$slug/dashboard/$section';
 
   // ═══════════════════════════════════════════════════════════════════
-  // 2. BILLING (SONA S.I)
+  // 2. BILLING (NYIKA IA)
   // ═══════════════════════════════════════════════════════════════════
   static const String billing             = '/billing';
 
   // ═══════════════════════════════════════════════════════════════════
-  // 3. PORTFOLIO / THIX IA
+  // 3. PORTFOLIO / NYIKA IA
   // ═══════════════════════════════════════════════════════════════════
   static const String portfolio           = '/portfolio';
   static const String thixIa              = '/thix-ia';

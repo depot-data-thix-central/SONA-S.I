@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_detail_page.dart
-// SONA S.I — Go to Market · Détail document (devis cycle de vie + reçus liés)
+// NYIKA IA — Go to Market · Détail document (devis cycle de vie + reçus liés)
 import 'dart:convert';
 
 import 'package:flutter/material.dart';

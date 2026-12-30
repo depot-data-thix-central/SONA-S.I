@@ -1,7 +1,7 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/providers/gtm_recurring_expense_providers.dart
 //
-// SONA S.I — Go to Market · Recurring Expense Providers
+// NYIKA IA — Go to Market · Recurring Expense Providers
 // Providers Riverpod pour les dépenses récurrentes.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

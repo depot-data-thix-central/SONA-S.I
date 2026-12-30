@@ -7,7 +7,7 @@ class AiCommandBar extends StatefulWidget {
   const AiCommandBar({
     super.key,
     required this.onSubmit,
-    this.hintText = 'Demandez à THIX IA...',
+    this.hintText = 'Demandez à NYIKA IA...',
     this.isLoading = false,
     this.showSuggestions = true,
   });

@@ -1,4 +1,4 @@
-// SONA S.I — Accueil : hub d'icônes rondes, recherche Portfolio intégrée, FR / EN / SW.
+// NYIKA IA — Accueil : hub d'icônes rondes, recherche Portfolio intégrée, FR / EN / SW.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -578,7 +578,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
           automaticallyImplyLeading: false,
           toolbarHeight: 54,
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('SONA S.I', style: _ts(9.5, c: SonaDesign.iris, w: FontWeight.w800)),
+            Text('NYIKA IA', style: _ts(9.5, c: SonaDesign.iris, w: FontWeight.w800)),
             // Nom réduit à un seul nom (plus de « Bonjour, »)
             Text(name, overflow: TextOverflow.ellipsis, style: _ts(13.5, w: FontWeight.w600)),
           ]),
@@ -594,7 +594,7 @@ class _HomeState extends ConsumerState<ThixIaHomePage> {
                 PopupMenuItem(value: 'sw', child: Text('Kiswahili')),
               ],
             ),
-            // ── SONA S.I BILLING ──────────────────────────────────────
+            // ── NYIKA IA BILLING ──────────────────────────────────────
             IconButton(
               tooltip: context.t(
                 'Abonnements et facturation',

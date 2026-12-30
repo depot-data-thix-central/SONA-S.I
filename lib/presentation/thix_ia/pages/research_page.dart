@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/pages/research_page.dart
-// SONA S.I — Research & Intelligence Center v2 (White Frosted Glass).
+// NYIKA IA — Research & Intelligence Center v2 (White Frosted Glass).
 // 6 onglets : Cockpit · Recherche · Sources · Preuves · Intelligence · Rapports.
 // Pipeline : thix_research (Tavily + Claude/OpenAI) → thix_analyses(type:'research')
 // → spec JSON (claims + evidence + sources) → validation vers Mémoire projet.
@@ -973,10 +973,10 @@ class _ResearchPageState extends ConsumerState<ResearchPage> {
         for (final x in s.sources) { if (seen.add(_normUrl(x.url))) refs.add(x); }
       }
       final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold),
-        title: 'Research Report', author: 'SONA S.I — thix_research');
+        title: 'Research Report', author: 'NYIKA IA — thix_research');
       doc.addPage(pw.MultiPage(
         pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(36, 30, 36, 30),
-        footer: (ctx) => pw.Text('SONA S.I · Research & Intelligence Center · ${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())} · p.${ctx.pageNumber}',
+        footer: (ctx) => pw.Text('NYIKA IA · Research & Intelligence Center · ${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())} · p.${ctx.pageNumber}',
           style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
         build: (_) => [
           ...blocks,

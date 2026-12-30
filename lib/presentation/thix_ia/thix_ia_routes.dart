@@ -1,10 +1,10 @@
 // lib/presentation/thix_ia/thix_ia_routes.dart
-// Configuration GoRouter du module SONA S.I.
+// Configuration GoRouter du module NYIKA IA.
 // Toutes les routes existantes sont préservées (noms + chemins identiques).
 import 'package:go_router/go_router.dart';
 import 'core/constants/thix_ia_routes.dart';
 
-// ── Core SONA S.I ─────────────────────────────────────────────
+// ── Core NYIKA IA ─────────────────────────────────────────────
 import 'pages/thix_ia_home_page.dart';
 import 'pages/projects_page.dart';
 import 'pages/create_project_page.dart';

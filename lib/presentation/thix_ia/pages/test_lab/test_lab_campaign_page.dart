@@ -10,7 +10,7 @@
 // score, barres par critère, prix moyen, taux de problèmes, comparaison A/B
 // avec meneur), candidatures filtrables, formulaire testeur (étoiles animées,
 // progression live, consentement), modération avec confirmations, squelettes
-// shimmer, export PDF & analyse SONA IA conservés à l’identique.
+// shimmer, export PDF & analyse NYIKA IA conservés à l’identique.
 // ============================================================================
 
 import 'dart:math';
@@ -1306,14 +1306,14 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
 
       _gradientButton(
         analysis == null
-            ? 'Analyser avec SONA IA'
-            : 'Relancer l’analyse SONA IA',
+            ? 'Analyser avec NYIKA IA'
+            : 'Relancer l’analyse NYIKA IA',
         Icons.auto_awesome_outlined,
         stats.n < 3 || (c.status != 'completed' && c.status != 'testing')
             ? null
             : () => _run(
                   () => _repo.analyze(c.id),
-                  successMessage: 'Analyse demandée à SONA IA.',
+                  successMessage: 'Analyse demandée à NYIKA IA.',
                 ),
         color: _C.violet,
       ),
@@ -1818,7 +1818,7 @@ class _CampaignState extends ConsumerState<TestLabCampaignPage> {
             children: [
               Icon(Icons.auto_awesome_outlined, color: _C.violet, size: 18),
               SizedBox(width: 8),
-              Text('Analyse SONA IA',
+              Text('Analyse NYIKA IA',
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,

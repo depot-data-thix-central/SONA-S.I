@@ -1,6 +1,6 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_commitments_center_page.dart
-// SONA S.I — Go to Market · Recurring Commitments Control Center
+// NYIKA IA — Go to Market · Recurring Commitments Control Center
 // Centre de pilotage des engagements et dépenses récurrentes.
 // Réutilise GtmRecurringExpenseModel et les providers existants.
 

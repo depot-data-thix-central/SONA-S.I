@@ -1,4 +1,4 @@
-// SONA S.I — Play Update Watch : comparaison version installée vs app_releases.
+// NYIKA IA — Play Update Watch : comparaison version installée vs app_releases.
 // Zéro dépendance neuve : package_info_plus, supabase_flutter, shared_preferences,
 // connectivity_plus, url_launcher (déjà au pubspec).
 import 'package:flutter/foundation.dart';

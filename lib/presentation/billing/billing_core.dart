@@ -1,6 +1,6 @@
 
 
-/// SONA S.I — Subscription & Billing Core
+/// NYIKA IA — Subscription & Billing Core
 ///
 /// Contrat central du système de facturation SaaS.
 ///
@@ -32,7 +32,7 @@ library sona_billing_core;
 // ============================================================
 
 abstract final class BillingConfig {
-  static const String moduleName = 'SONA S.I Billing Core';
+  static const String moduleName = 'NYIKA IA Billing Core';
   static const String moduleVersion = '1.1.0';
 
   static const String defaultPlan = BillingPlan.free;

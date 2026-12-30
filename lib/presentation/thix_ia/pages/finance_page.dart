@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/pages/finance_page.dart
 //
-// SONA S.I — Financial Intelligence (Lot 2 refonte White Frosted Glass).
+// NYIKA IA — Financial Intelligence (Lot 2 refonte White Frosted Glass).
 // Cahier des charges : §4.4 (calculs déterministes testés, l'IA explique mais
 // ne calcule pas), §1.3 (honnêteté), §7.2 (sources/confiance), §8 (design).
 //

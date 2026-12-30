@@ -1,4 +1,4 @@
-// SONA S.I — Rapport d'analyse (White Frosted Glass, responsive, i18n FR/EN).
+// NYIKA IA — Rapport d'analyse (White Frosted Glass, responsive, i18n FR/EN).
 // Logique d'extraction JSON → Markdown préservée intégralement.
 import 'dart:convert';
 import 'dart:ui';

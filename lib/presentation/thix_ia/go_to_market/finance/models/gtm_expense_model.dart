@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/expenses/gtm_expense_model.dart
-// SONA S.I — GTM · Expense Management
+// NYIKA IA — GTM · Expense Management
 // Contrat de données entre Flutter, Supabase (public.gtm_expenses) et Finance.
 //
 // Les statuts de validation (approval) et de paiement (payment) sont SÉPARÉS :

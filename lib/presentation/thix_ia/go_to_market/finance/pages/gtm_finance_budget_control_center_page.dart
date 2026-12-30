@@ -1,6 +1,6 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_budget_control_center_page.dart
-// SONA S.I — Go to Market · Budget Control Center
+// NYIKA IA — Go to Market · Budget Control Center
 // Pilotage des budgets, consommations, engagements et dépassements.
 // Les montants dépensés et engagés proviennent des données serveur.
 

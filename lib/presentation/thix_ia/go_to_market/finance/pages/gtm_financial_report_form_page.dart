@@ -1,7 +1,7 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_financial_report_form_page.dart
 import 'package:supabase_flutter/supabase_flutter.dart';
 //
-// SONA S.I — Go to Market · Finance / Reports
+// NYIKA IA — Go to Market · Finance / Reports
 // Formulaire de création/édition de rapports financiers avec filtres avancés.
 
 import 'package:flutter/material.dart';

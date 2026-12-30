@@ -1,7 +1,7 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/repositories/gtm_recurring_expense_repository.dart
 //
-// SONA S.I — Go to Market · Recurring Expense Repository
+// NYIKA IA — Go to Market · Recurring Expense Repository
 // Accès aux données des dépenses récurrentes via Supabase.
 // Les occurrences et les compteurs sont contrôlés côté serveur.
 

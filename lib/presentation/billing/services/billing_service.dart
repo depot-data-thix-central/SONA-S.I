@@ -10,7 +10,7 @@ import '../models/billing_invoice_model.dart';
 import '../repositories/billing_repository.dart';
 
 /// ---------------------------------------------------------------------------
-/// SONA S.I — BILLING SERVICE
+/// NYIKA IA — BILLING SERVICE
 ///
 /// Couche métier centrale du système Subscription & Billing.
 ///

@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_pdf_preview_page.dart
-// SONA S.I — Go to Market · Aperçu PDF (connecté aux paramètres entreprise)
+// NYIKA IA — Go to Market · Aperçu PDF (connecté aux paramètres entreprise)
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

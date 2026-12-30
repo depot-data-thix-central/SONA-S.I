@@ -2,7 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../providers/gtm_finance_providers.dart';
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_budget_form_page.dart
 //
-// SONA S.I — Go to Market · Finance / Budgets
+// NYIKA IA — Go to Market · Finance / Budgets
 // Formulaire de création/édition de budget avec validation complète,
 // préréglages de période, sélection de catégorie et workflow avancé.
 

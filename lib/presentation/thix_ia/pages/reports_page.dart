@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/pages/reports_page.dart
 //
-// SONA S.I — Rapports (Lot 4 refonte White Frosted Glass).
+// NYIKA IA — Rapports (Lot 4 refonte White Frosted Glass).
 // Cahier des charges : §4.10 / §14 (rapports, versioning), §1.3 / AC-13
 // (pas d'action non connectée), §8 (design).
 //

@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'thix_ia_exception.dart';
 
 /// ============================================================================
-/// THIX IA ERROR MAPPER - Centralise la traduction Dio -> Domaine
+/// NYIKA IA ERROR MAPPER - Centralise la traduction Dio -> Domaine
 /// ============================================================================
 
 class ThixIAErrorMapper {

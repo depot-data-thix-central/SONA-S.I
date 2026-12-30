@@ -1,6 +1,6 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_accounts_center_page.dart
-// SONA S.I — Go to Market · Finance Accounts Center
+// NYIKA IA — Go to Market · Finance Accounts Center
 // Centre des comptes, trésorerie, mouvements et transferts.
 
 import 'package:flutter/material.dart';

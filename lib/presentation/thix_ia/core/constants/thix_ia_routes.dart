@@ -1,7 +1,7 @@
 // lib/presentation/thix_ia/core/constants/thix_ia_routes.dart
 
 /// ============================================================================
-/// THIX IA ROUTE NAMES - Constantes de routing module
+/// NYIKA IA ROUTE NAMES - Constantes de routing module
 /// ============================================================================
 
 class ThixIARoutes {

@@ -270,7 +270,7 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
         }
       }
       if (result == null) {
-        _showAiResult('SONA IA a retourné une réponse dans un format non reconnu.');
+        _showAiResult('NYIKA IA a retourné une réponse dans un format non reconnu.');
         return;
       }
       _showAiResultFromMap(result);
@@ -299,7 +299,7 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
     final actions = result['actions'];
     if (actions is List && actions.isNotEmpty) sections.add(_aiListSection('Actions prioritaires', actions, Icons.flag_outlined));
     if (sections.isEmpty) {
-      sections.add(_aiResultSection('Réponse de SONA IA', const JsonEncoder.withIndent('  ').convert(result), Icons.auto_awesome_rounded));
+      sections.add(_aiResultSection('Réponse de NYIKA IA', const JsonEncoder.withIndent('  ').convert(result), Icons.auto_awesome_rounded));
     }
     showModalBottomSheet<void>(
       context: context,
@@ -322,7 +322,7 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
               Container(width: 42, height: 42, decoration: BoxDecoration(gradient: _C.grad, borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.auto_awesome_rounded, color: Colors.white)),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('SONA IA', style: _ts(16, w: FontWeight.w800)),
+                Text('NYIKA IA', style: _ts(16, w: FontWeight.w800)),
                 Text('Analyse stratégique du projet', style: _ts(11, c: _C.soft)),
               ])),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
@@ -492,7 +492,7 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
       header: (ctx) => pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text('SONA IA — Rapport Exécutif', style: pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+          pw.Text('NYIKA IA — Rapport Exécutif', style: pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
           pw.Text(DateFormat('dd/MM/yyyy').format(DateTime.now()), style: pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
         ],
       ),
@@ -908,7 +908,7 @@ class _DashState extends ConsumerState<ExecutionDashboardFinal> with TickerProvi
       Container(width: 42, height: 42, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.17), borderRadius: BorderRadius.circular(14)), child: _aiAnalyzing ? const Padding(padding: EdgeInsets.all(11), child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 23)),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_aiAnalyzing ? 'Analyse en cours…' : 'Analyser avec SONA IA', style: _ts(14, c: Colors.white, w: FontWeight.w800)),
+        Text(_aiAnalyzing ? 'Analyse en cours…' : 'Analyser avec NYIKA IA', style: _ts(14, c: Colors.white, w: FontWeight.w800)),
         const SizedBox(height: 3),
         Text('Diagnostic, recommandations et prochaines actions', style: _ts(10.5, c: Colors.white.withValues(alpha: 0.88))),
       ])),

@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/pages/market_page.dart
 //
-// SONA S.I — Market Intelligence (Lot 1 refonte White Frosted Glass).
+// NYIKA IA — Market Intelligence (Lot 1 refonte White Frosted Glass).
 // Cahier des charges : §4.3 (TAM/SAM/SOM, concurrents, sources, fraîcheur),
 // §1.3 (honnêteté : estimation ≠ fait), §7.2 (sources/confiance), §8 (design).
 //

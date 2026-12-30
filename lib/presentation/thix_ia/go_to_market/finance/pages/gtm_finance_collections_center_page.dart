@@ -1,6 +1,6 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_collections_center_page.dart
-// SONA S.I — Go to Market · Collections & Receivables Center
+// NYIKA IA — Go to Market · Collections & Receivables Center
 // Suivi des créances, des retards et des encaissements.
 // Un encaissement est une collecte de revenu existant, pas un nouveau revenu.
 

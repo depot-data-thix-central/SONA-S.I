@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_account_model.dart
 //
-// SONA S.I — GTM · Expense Management / Finance
+// NYIKA IA — GTM · Expense Management / Finance
 // Comptes financiers : caisse, banque, mobile money, carte, autre.
 //
 // Important : le solde initial (opening) est distinct du solde courant (current).

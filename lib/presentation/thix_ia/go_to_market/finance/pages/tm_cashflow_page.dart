@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_cashflow_page.dart
 //
-// SONA S.I — Go to Market · Finance / Cash Flow
+// NYIKA IA — Go to Market · Finance / Cash Flow
 // Page de trésorerie : flux réels, prévisionnels, historique et alertes.
 
 import 'package:flutter/material.dart';

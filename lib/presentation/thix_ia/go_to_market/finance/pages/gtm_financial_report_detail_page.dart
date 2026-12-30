@@ -1,6 +1,6 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_financial_report_detail_page.dart
-// SONA S.I — Go to Market · Financial Report Detail
+// NYIKA IA — Go to Market · Financial Report Detail
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

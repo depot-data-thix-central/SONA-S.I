@@ -85,7 +85,7 @@ class AnalysisService {
           : 'Aucune donnée fondateur en base (thix_bp_config).';
 
       final query = '''
-Tu es le directeur stratégique de THIX IA.
+Tu es le directeur stratégique de NYIKA IA.
 
 **IDÉE DE PROJET EXACTE :**
 "$idea"

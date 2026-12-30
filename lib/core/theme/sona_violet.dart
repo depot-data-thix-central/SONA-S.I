@@ -1,4 +1,4 @@
-// SONA S.I — Charte violette (homepage/détail). Réutilisable par toutes les pages.
+// NYIKA IA — Charte violette (homepage/détail). Réutilisable par toutes les pages.
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 

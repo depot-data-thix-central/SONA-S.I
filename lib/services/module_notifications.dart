@@ -571,7 +571,7 @@ class ModuleNotifications {
   }
 
   // ═══════════════════════════════════════════════════════════════════
-  // THIX IA
+  // NYIKA IA
   // ═══════════════════════════════════════════════════════════════════
 
   Future<void> iaResponseReady({
@@ -582,7 +582,7 @@ class ModuleNotifications {
       toUid: toUid,
       type: 'ia',
       category: 'ia',
-      title: 'THIX IA',
+      title: 'NYIKA IA',
       body: preview,
       route: '/ia',
     );

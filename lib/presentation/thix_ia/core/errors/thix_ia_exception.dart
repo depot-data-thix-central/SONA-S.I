@@ -2,7 +2,7 @@
 import 'package:equatable/equatable.dart';
 
 /// ============================================================================
-/// THIX IA EXCEPTIONS - Hiérarchie d'erreurs métier
+/// NYIKA IA EXCEPTIONS - Hiérarchie d'erreurs métier
 /// ============================================================================
 
 abstract class ThixIAException extends Equatable implements Exception {

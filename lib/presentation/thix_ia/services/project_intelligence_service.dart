@@ -11,7 +11,7 @@ import 'project_service.dart';
 
 /// ============================================================================
 /// PROJECT INTELLIGENCE SERVICE - Agrégateur §16 du cahier
-/// Construit la vue 360° d'un projet pour THIX IA
+/// Construit la vue 360° d'un projet pour NYIKA IA
 /// ============================================================================
 
 class ProjectIntelligence {

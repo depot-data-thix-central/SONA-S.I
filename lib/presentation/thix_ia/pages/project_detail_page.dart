@@ -1,4 +1,4 @@
-// SONA S.I — Fiche projet (thème « Iris » : verre dépoli, dégradé iris/orchidée).
+// NYIKA IA — Fiche projet (thème « Iris » : verre dépoli, dégradé iris/orchidée).
 // Design aligné sur l'accueil (sona_home). Logique métier intégralement préservée.
 import 'dart:ui';
 
