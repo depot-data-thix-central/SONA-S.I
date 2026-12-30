@@ -1,4 +1,4 @@
-# NYIKA IA — BUILD QA (NON-OTA) : tests internes + publication APK dans Release
+# NYIKA IA — BUILD QA (NON-OTA) : tests internes + publication APK + AAB dans Release
 name: Build QA APK (non-OTA)
 
 on:
@@ -70,10 +70,10 @@ jobs:
           fail_ci_if_error: false
 
   build:
-    name: Build QA APKs (non-OTA, obfuscated)
+    name: Build QA APK + AAB (non-OTA, obfuscated)
     runs-on: ubuntu-latest
     needs: test-and-analyze
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -193,15 +193,30 @@ jobs:
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_KEY" \
             --android-skip-build-dependency-validation
 
+      - name: Build AAB
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build appbundle --release \
+            --build-name=${{ steps.version.outputs.version }} \
+            --build-number=${{ steps.version.outputs.build_number }} \
+            --obfuscate \
+            --split-debug-info="$SYMBOLS_DIR/aab" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_KEY" \
+            --android-skip-build-dependency-validation
+
       - name: Generate checksums and compress symbols
         run: |
           set -euo pipefail
-          (cd build/app/outputs/flutter-apk && sha256sum *.apk > checksums.sha256)
+          cp build/app/outputs/bundle/release/app-release.aab build/app/outputs/flutter-apk/
+          (cd build/app/outputs/flutter-apk && sha256sum *.apk *.aab > checksums.sha256)
           if [ -d "$SYMBOLS_DIR" ] && [ -n "$(ls -A "$SYMBOLS_DIR")" ]; then
             tar -czf build/app/outputs/symbols.tar.gz -C build/app/outputs symbols
           fi
 
-      - name: Attach APK to GitHub Release
+      - name: Attach APK and AAB to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.version.outputs.full }}
@@ -209,18 +224,20 @@ jobs:
           set -euo pipefail
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" \
-              --notes "QA APK $TAG (non-OTA)"
+              --notes "QA APK + AAB $TAG (non-OTA)"
           gh release upload "$TAG" \
             build/app/outputs/flutter-apk/*.apk \
+            build/app/outputs/flutter-apk/*.aab \
             build/app/outputs/flutter-apk/checksums.sha256 \
             --clobber
 
-      - name: Upload QA APKs
+      - name: Upload QA APK and AAB
         uses: actions/upload-artifact@v4
         with:
           name: qa-apks-split-NON-OTA
           path: |
             build/app/outputs/flutter-apk/*.apk
+            build/app/outputs/flutter-apk/*.aab
             build/app/outputs/flutter-apk/checksums.sha256
           if-no-files-found: error
           retention-days: 14
