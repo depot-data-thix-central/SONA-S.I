@@ -8,7 +8,6 @@ import '../models/subscription_model.dart';
 import '../repositories/billing_repository.dart';
 import '../repositories/supabase_billing_data_source.dart';
 
-/// Repository partagé — branché sur Supabase (RLS + Edge Functions).
 final billingRepositoryProvider = Provider<BillingRepository>((ref) {
   return BillingRepository(dataSource: SupabaseBillingDataSource());
 });
@@ -106,8 +105,7 @@ class BillingState {
       prices: prices ?? this.prices,
       limits: limits ?? this.limits,
       featureLabels: featureLabels ?? this.featureLabels,
-      subscription:
-          clearSubscription ? null : subscription ?? this.subscription,
+      subscription: clearSubscription ? null : subscription ?? this.subscription,
       subscriptionHistory: subscriptionHistory ?? this.subscriptionHistory,
       invoices: invoices ?? this.invoices,
       transactions: transactions ?? this.transactions,
@@ -205,13 +203,14 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
   }
 
   void clearError() => _update((s) => s.copyWith(clearError: true));
+
   void resetState() {
     _repository.clearLocalCache();
     state = const AsyncData(BillingState());
   }
 
   // ----------------------------------------------------------
-  // CHARGEMENT GLOBAL (tolérant : une section en erreur ne vide pas le reste)
+  // CHARGEMENT GLOBAL
   // ----------------------------------------------------------
   Future<void> loadBilling() => refreshAll();
 
@@ -232,7 +231,8 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
       final account = accountRows.isEmpty
           ? null
           : BillingAccountModel.fromJson(accountRows.first);
-      final currency = account?.currency ?? sub?.currency ?? BillingConfig.defaultCurrency;
+      final currency =
+          account?.currency ?? sub?.currency ?? BillingConfig.defaultCurrency;
 
       final priceRows = await _repository
           .getCollection(
@@ -295,9 +295,10 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
 
       Map<String, dynamic> dashboard = {};
       try {
-        dashboard = await _ds.execute('get_billing_dashboard', {
-          'billing_account_id': account?.id,
-        });
+        dashboard = await _ds.execute(
+          operation: 'get_billing_dashboard',
+          parameters: {'billing_account_id': account?.id},
+        );
       } catch (_) {
         dashboard = {};
       }
@@ -334,8 +335,10 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
 
   Future<void> refreshPayments() async {
     final account = currentState.account;
-    final transactions = await _repository.getTransactions(accountId: account?.id, limit: 50);
-    final attempts = await _repository.getPaymentAttempts(accountId: account?.id, limit: 50);
+    final transactions =
+        await _repository.getTransactions(accountId: account?.id, limit: 50);
+    final attempts =
+        await _repository.getPaymentAttempts(accountId: account?.id, limit: 50);
     final invoices = await _repository.getInvoices(accountId: account?.id, limit: 50);
     _update((s) => s.copyWith(
           transactions: transactions,
@@ -349,7 +352,10 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
   // ----------------------------------------------------------
   Future<Map<String, dynamic>> subscribeFree() async {
     return _execute(() async {
-      final r = await _ds.execute('create_subscription', {'plan_code': 'free'});
+      final r = await _ds.execute(
+        operation: 'create_subscription',
+        parameters: {'plan_code': 'free'},
+      );
       await refreshAll();
       return r;
     });
@@ -357,11 +363,12 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
 
   Future<Map<String, dynamic>> renewSubscription(String subscriptionId) async {
     return _execute(() async {
-      final r = await _ds.execute('renew_subscription', {
-        'subscription_id': subscriptionId,
-      });
+      final r = await _ds.execute(
+        operation: 'renew_subscription',
+        parameters: {'subscription_id': subscriptionId},
+      );
       await refreshAll();
-      return r; // {invoice_id, amount_minor, currency}
+      return r;
     });
   }
 
@@ -370,11 +377,14 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
     required String newPlanId,
     required String newPriceId,
   }) {
-    return _execute(() => _ds.execute('preview_plan_change', {
-          'subscription_id': subscriptionId,
-          'new_plan_id': newPlanId,
-          'new_price_id': newPriceId,
-        }));
+    return _execute(() => _ds.execute(
+          operation: 'preview_plan_change',
+          parameters: {
+            'subscription_id': subscriptionId,
+            'new_plan_id': newPlanId,
+            'new_price_id': newPriceId,
+          },
+        ));
   }
 
   Future<Map<String, dynamic>> changePlan({
@@ -383,15 +393,18 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
     required String newPriceId,
   }) async {
     return _execute(() async {
-      final r = await _ds.execute('change_subscription_plan', {
-        'subscription_id': subscriptionId,
-        'new_plan_id': newPlanId,
-        'new_price_id': newPriceId,
-        'proration': true,
-        'effective_mode': 'immediate',
-      });
+      final r = await _ds.execute(
+        operation: 'change_subscription_plan',
+        parameters: {
+          'subscription_id': subscriptionId,
+          'new_plan_id': newPlanId,
+          'new_price_id': newPriceId,
+          'proration': true,
+          'effective_mode': 'immediate',
+        },
+      );
       await refreshAll();
-      return r; // {ok, effective, invoice_id, amount_due_minor}
+      return r;
     });
   }
 
@@ -401,18 +414,21 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
     bool immediately = false,
   }) async {
     return _execute(() async {
-      final r = await _ds.execute('cancel_subscription', {
-        'subscription_id': subscriptionId,
-        'reason': reason,
-        'immediately': immediately,
-      });
+      final r = await _ds.execute(
+        operation: 'cancel_subscription',
+        parameters: {
+          'subscription_id': subscriptionId,
+          'reason': reason,
+          'immediately': immediately,
+        },
+      );
       await refreshAll();
       return r;
     });
   }
 
   // ----------------------------------------------------------
-  // FACTURES / PDF / CRÉDITS / NOTIFICATIONS
+  // FACTURES / CRÉDITS / NOTIFICATIONS / MOYENS
   // ----------------------------------------------------------
   Future<Map<String, dynamic>?> loadInvoice(String invoiceId) {
     return _execute(() => _repository.getInvoiceById(invoiceId));
@@ -422,10 +438,10 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
     required String invoiceId,
     required String reason,
   }) {
-    return _execute(() => _ds.execute('void_invoice', {
-          'invoice_id': invoiceId,
-          'reason': reason,
-        }));
+    return _execute(() => _ds.execute(
+          operation: 'void_invoice',
+          parameters: {'invoice_id': invoiceId, 'reason': reason},
+        ));
   }
 
   Future<Map<String, dynamic>> applyCredit({
@@ -434,18 +450,24 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
     required int amountMinor,
   }) async {
     return _execute(() async {
-      final r = await _ds.execute('apply_billing_credit', {
-        'credit_id': creditId,
-        'invoice_id': invoiceId,
-        'amount': amountMinor,
-      });
+      final r = await _ds.execute(
+        operation: 'apply_billing_credit',
+        parameters: {
+          'credit_id': creditId,
+          'invoice_id': invoiceId,
+          'amount': amountMinor,
+        },
+      );
       await refreshAll();
       return r;
     });
   }
 
   Future<void> markNotificationRead(String id) async {
-    await _ds.execute('mark_billing_notification_read', {'notification_id': id});
+    await _ds.execute(
+      operation: 'mark_billing_notification_read',
+      parameters: {'notification_id': id},
+    );
     _update((s) => s.copyWith(
           notifications: s.notifications
               .map((n) => n['id'] == id ? {...n, 'is_read': true} : n)
@@ -456,9 +478,10 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
   Future<void> markAllNotificationsRead() async {
     final account = currentState.account;
     if (account == null) return;
-    await _ds.execute('mark_all_billing_notifications_read', {
-      'billing_account_id': account.id,
-    });
+    await _ds.execute(
+      operation: 'mark_all_billing_notifications_read',
+      parameters: {'billing_account_id': account.id},
+    );
     _update((s) => s.copyWith(
           notifications:
               s.notifications.map((n) => {...n, 'is_read': true}).toList(),
@@ -499,17 +522,19 @@ class BillingNotifier extends AsyncNotifier<BillingState> {
   Future<Map<String, dynamic>> checkEntitlement(String featureKey) async {
     final account = currentState.account;
     if (account == null) return {'allowed': false, 'reason': 'NO_ACCOUNT'};
-    return _ds.execute('check_entitlement', {
-      'billing_account_id': account.id,
-      'feature_code': featureKey,
-    });
+    return _ds.execute(
+      operation: 'check_entitlement',
+      parameters: {
+        'billing_account_id': account.id,
+        'feature_code': featureKey,
+      },
+    );
   }
 }
 
 final billingProvider =
     AsyncNotifierProvider<BillingNotifier, BillingState>(BillingNotifier.new);
 
-/// Alias de compatibilité.
 final billingNotifierProvider = billingProvider;
 
 // ============================================================
