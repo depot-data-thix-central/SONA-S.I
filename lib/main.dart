@@ -1,3 +1,10 @@
+// lib/main.dart
+// SONA S.I — v2 : + Play Update Watch (AppUpdateGate).
+// ★ Ajouts (2 lignes effectives) :
+//   1. import 'widgets/app_update_gate.dart';
+//   2. builder: du MaterialApp.router → couvre TOUTES les pages (invités inclus).
+// Le gate est silencieux sur web/iOS, hors ligne, ou si Supabase n'est pas
+// initialisé (toute erreur du check est avalée — jamais de blocage de l'app).
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +19,7 @@ import 'presentation/auth/sona_auth_page.dart';
 import 'presentation/billing/billing_routes.dart';
 import 'presentation/thix_ia/thix_ia_routes.dart';
 import 'presentation/thix_portfolio/router.dart';
+import 'widgets/app_update_gate.dart'; // ★ Play Update Watch
 
 const _url = String.fromEnvironment('SUPABASE_URL');
 const _key = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -88,6 +96,9 @@ class _SonaAppState extends State<SonaApp> {
     title: 'SONA S.I',
     debugShowCheckedModeBanner: false,
     routerConfig: _router,
+    // ★ Play Update Watch : bannière souple (snooze 24 h) ou overlay forcé.
+    // Android uniquement ; check au démarrage + reprise (throttle 6 h).
+    builder: (context, child) => AppUpdateGate(child: child ?? const SizedBox.shrink()),
     theme: ThixPolicy.lightTheme(),
     // ✅ Indispensable : sans ceci, AppLocalizations.of() renvoie null → crash gris.
     locale: const Locale('fr'),
