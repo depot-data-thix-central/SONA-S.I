@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'sona_home_style.dart'; 
+import '../../../core/theme/sona_violet.dart';
 import '../models/doc_intel.dart';
 import '../models/document.dart';
 import '../providers/analysis_provider.dart';
