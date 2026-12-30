@@ -5,6 +5,7 @@ import 'package:printing/printing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// PDF produits CÔTÉ SERVEUR (billing-invoice-pdf) à partir de données fiables.
+/// Le client ne fait que décoder et afficher — jamais générer de montant.
 class InvoicePdfService {
   InvoicePdfService({SupabaseClient? client}) : _injected = client;
 
@@ -12,7 +13,7 @@ class InvoicePdfService {
   SupabaseClient? _lazy;
   SupabaseClient get _client => _injected ?? (_lazy ??= Supabase.instance.client);
 
-  Future<Uint8Array> fetchPdf({
+  Future<Uint8List> fetchPdf({
     required String invoiceId,
     bool receipt = false,
   }) async {
