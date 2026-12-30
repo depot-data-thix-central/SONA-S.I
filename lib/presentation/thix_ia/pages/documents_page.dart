@@ -20,7 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/theme/sona_glass.dart';
+import 'sona_home_style.dart';
 import '../models/document.dart';
 import '../providers/analysis_provider.dart';
 import '../providers/document_provider.dart';
