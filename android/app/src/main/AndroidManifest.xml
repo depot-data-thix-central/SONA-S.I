@@ -102,10 +102,10 @@
             android:value="true" />
         <meta-data
             android:name="shorebird.app_id"
-            android:value="6c8cacf3-a2a5-430b-9d9e-67d244ff3316" />
+            android:value="084afebd-463c-4052-bd29-e3e7a6e6d963" />
         <meta-data
             android:name="shorebird.updater_config_url"
-            android:value="https://api.shorebird.dev/api/v1/apps/6c8cacf3-a2a5-430b-9d9e-67d244ff3316/releases" />
+            android:value="https://api.shorebird.dev/api/v1/apps/084afebd-463c-4052-bd29-e3e7a6e6d963/releases" />
     </application>
 
     <queries>
