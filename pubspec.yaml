@@ -18,8 +18,8 @@ dependencies:
 
   # UI & MARKDOWN
   cupertino_icons: ^1.0.8
-  google_fonts: ^8.2.1
-  go_router: ^17.4.0
+  google_fonts: ^6.2.1          # ← compatible Dart 3.7
+  go_router: ^16.2.0            # ← rétrogradé pour Dart 3.7.2
   iconsax: ^0.0.8
   flutter_svg: ^2.0.10+1
   shimmer: ^3.0.0
@@ -58,7 +58,7 @@ dependencies:
   path: ^1.9.0
   connectivity_plus: ^6.1.0
 
-  # SÉCURITÉ & AUDIO OPTIONNEL (à retirer si tu veux un build Web minimal)
+  # SÉCURITÉ & AUDIO OPTIONNEL
   flutter_secure_storage: ^9.2.2
   speech_to_text: ^7.4.0
   record: ^7.1.1
