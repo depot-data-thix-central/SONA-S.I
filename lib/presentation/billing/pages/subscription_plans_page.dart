@@ -1,27 +1,29 @@
-
- // lib/presentation/billing/pages/subscription_plans_page.dart
+// lib/presentation/billing/pages/subscription_plans_page.dart
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../providers/billing_provider.dart';
 import '../billing_core.dart';
 import '../billing_routes.dart';
+import '../models/billing_models.dart';
+import '../providers/billing_provider.dart';
+import '../widgets/billing_theme.dart';
 
 /// =============================================================
-/// NYIKA IA — SUBSCRIPTION PLANS
+/// NYIKA IA — SUBSCRIPTION PLANS (v2, contrat backend réel)
 ///
-/// Catalogue complet des offres SaaS.
-/// Plans : FREE / STARTER / PRO / ENTERPRISE.
-/// Tarification : mensuelle et annuelle.
-/// Prix chargés depuis le repository.
-/// Aucun prix commercial n'est inventé ici.
+/// - Plans / prix / limites : chargés via refreshAll() (serveur).
+/// - Devise : verrouillée sur le compte marchand (jamais choisie
+///   librement côté client).
+/// - FREE : RPC create_subscription.
+/// - Upgrade : aperçu prorata serveur -> changePlan -> checkout
+///   du solde si dû. Downgrade : effectif en fin de période.
+/// - ENTERPRISE : contact commercial.
+/// - Aucun prix inventé, aucun paiement confirmé côté client.
 /// =============================================================
 
-enum PlanBillingPeriod {
-  monthly,
-  yearly,
-}
+enum PlanBillingPeriod { monthly, yearly }
 
 class SubscriptionPlansPage extends ConsumerStatefulWidget {
   const SubscriptionPlansPage({super.key});
@@ -34,69 +36,43 @@ class SubscriptionPlansPage extends ConsumerStatefulWidget {
 class _SubscriptionPlansPageState
     extends ConsumerState<SubscriptionPlansPage> {
   PlanBillingPeriod _period = PlanBillingPeriod.monthly;
-  String _currency = 'USD';
   bool _showComparison = false;
+  bool _busy = false;
   bool _loading = false;
-
-  static const List<String> _currencies = [
-    'USD',
-    'CDF',
-    'TZS',
-    'KES',
-    'RWF',
-    'UGX',
-    'XOF',
-    'XAF',
-    'EUR',
-  ];
 
   @override
   void initState() {
     super.initState();
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _loadPlans();
+      if (mounted) _load();
     });
   }
 
-  Future<void> _loadPlans() async {
+  Future<void> _load() async {
     if (_loading) return;
-
     _loading = true;
-
     try {
-      await ref
-          .read(billingNotifierProvider.notifier)
-          .loadPlans();
-
-      if (!mounted) return;
-
-      final plans = ref.read(billingNotifierProvider).value?.plans ?? [];
-
-      for (final plan in plans) {
-        final id = _string(plan, 'id');
-
-        if (id.isNotEmpty) {
-          await ref
-              .read(billingNotifierProvider.notifier)
-              .loadPlanPrices(id);
-        }
-      }
+      await ref.read(billingNotifierProvider.notifier).refreshAll();
     } catch (_) {
-      // Les erreurs sont affichées à partir du provider.
+      // L'erreur est exposée via state.errorMessage.
     } finally {
       _loading = false;
     }
   }
 
+  // ===========================================================
+  // BUILD
+  // ===========================================================
+
   @override
   Widget build(BuildContext context) {
     final asyncState = ref.watch(billingNotifierProvider);
-    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: BillingColors.bg,
       appBar: AppBar(
+        backgroundColor: BillingColors.deepBlue,
+        foregroundColor: Colors.white,
         title: const Text(
           'Plans & abonnements',
           style: TextStyle(fontWeight: FontWeight.w800),
@@ -104,138 +80,144 @@ class _SubscriptionPlansPageState
         actions: [
           IconButton(
             tooltip: 'Actualiser les plans',
-            onPressed: _loadPlans,
+            onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
       body: asyncState.when(
         loading: () => const Center(
-          child: CircularProgressIndicator(),
+          child: CircularProgressIndicator(color: BillingColors.deepBlue),
         ),
-        error: (error, stack) => _ErrorState(
-          message: error.toString(),
-          onRetry: _loadPlans,
+        error: (error, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline,
+                    size: 44, color: BillingColors.danger),
+                const SizedBox(height: 12),
+                Text('$error', textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: BillingColors.deepBlue),
+                  onPressed: _load,
+                  child: const Text('Réessayer'),
+                ),
+              ],
+            ),
+          ),
         ),
-        data: (billing) {
-          final plans = billing.plans;
-
-          return RefreshIndicator(
-            onRefresh: _loadPlans,
+        data: (state) => AbsorbPointer(
+          absorbing: _busy,
+          child: RefreshIndicator(
+            color: BillingColors.deepBlue,
+            onRefresh: _load,
             child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                _buildIntro(context),
-                const SizedBox(height: 22),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (state.errorMessage != null)
+                          BillingErrorBanner(
+                            message: state.errorMessage!,
+                            onRetry: _load,
+                          ),
 
-                _buildPeriodSelector(context),
-                const SizedBox(height: 16),
+                        _buildIntro(),
+                        const SizedBox(height: 18),
 
-                _buildCurrencySelector(context),
-                const SizedBox(height: 22),
+                        _buildPeriodSelector(),
+                        const SizedBox(height: 14),
 
-                _buildCurrentPlan(context, billing.subscription),
-                const SizedBox(height: 22),
+                        _buildCurrencyNotice(state),
+                        const SizedBox(height: 14),
 
-                const _SectionTitle(
-                  title: 'Choisissez votre offre',
-                  subtitle:
-                      'Des outils adaptés à chaque étape de votre entreprise.',
-                ),
-                const SizedBox(height: 14),
+                        _buildCurrentPlan(state),
 
-                if (plans.isEmpty)
-                  const _EmptyState(
-                    message:
-                        'Aucun plan disponible pour le moment. '
-                        'Vérifiez la configuration de facturation.',
-                  )
-                else
-                  ...plans.map((plan) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: _buildPlanCard(
-                        context,
-                        plan,
-                        billing,
-                      ),
-                    );
-                  }),
+                        BillingSection(
+                          title: 'Choisissez votre offre',
+                          child: state.plans.isEmpty
+                              ? const BillingCard(
+                                  child: BillingEmpty(
+                                    label:
+                                        'Aucun plan disponible pour le moment. '
+                                        'Vérifiez la configuration de facturation.',
+                                    icon: Icons.inventory_2_outlined,
+                                  ),
+                                )
+                              : Column(
+                                  children: [
+                                    for (final plan in state.plans) ...[
+                                      _buildPlanCard(state, plan),
+                                      const SizedBox(height: 14),
+                                    ],
+                                  ],
+                                ),
+                        ),
 
-                const SizedBox(height: 12),
+                        _buildComparisonToggle(),
+                        if (_showComparison) ...[
+                          const SizedBox(height: 12),
+                          _buildComparisonTable(state),
+                        ],
 
-                _buildComparisonToggle(context),
+                        const SizedBox(height: 18),
+                        _buildBillingInformation(),
+                        const SizedBox(height: 10),
+                        _buildPaymentInformation(),
 
-                if (_showComparison) ...[
-                  const SizedBox(height: 14),
-                  _buildComparisonTable(context, plans),
-                ],
-
-                const SizedBox(height: 22),
-
-                _buildBillingInformation(context),
-
-                const SizedBox(height: 22),
-
-                _buildPaymentInformation(context),
-
-                const SizedBox(height: 20),
-
-                if (billing.errorMessage != null)
-                  _ErrorBanner(
-                    message: billing.errorMessage.toString(),
+                        if (_busy) ...[
+                          const SizedBox(height: 16),
+                          const Center(
+                            child: CircularProgressIndicator(
+                                color: BillingColors.deepBlue),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                      ],
+                    ),
                   ),
+                ),
               ],
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 
   // ===========================================================
-  // INTRODUCTION
+  // INTRO
   // ===========================================================
 
-  Widget _buildIntro(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(21),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colors.outlineVariant,
-        ),
-      ),
+  Widget _buildIntro() {
+    return const BillingCard(
+      padding: EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.workspace_premium_rounded,
-            size: 34,
-            color: colors.primary,
-          ),
-          const SizedBox(height: 15),
-          const Text(
+          Icon(Icons.workspace_premium_rounded,
+              size: 32, color: BillingColors.deepBlue),
+          SizedBox(height: 12),
+          Text(
             'Développez votre entreprise avec NYIKA IA',
             style: TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-              height: 1.25,
-            ),
+                fontSize: 20, fontWeight: FontWeight.w800, height: 1.25),
           ),
-          const SizedBox(height: 9),
+          SizedBox(height: 8),
           Text(
-            'Accédez à un environnement professionnel '
-            'pour gérer vos projets, vos clients, vos finances '
-            'et votre croissance.',
+            'Accédez à un environnement professionnel pour gérer vos projets, '
+            'vos clients, vos finances et votre croissance.',
             style: TextStyle(
-              color: colors.onSurfaceVariant,
-              fontSize: 13,
-              height: 1.6,
-            ),
+                color: BillingColors.soft, fontSize: 13, height: 1.6),
           ),
         ],
       ),
@@ -243,235 +225,186 @@ class _SubscriptionPlansPageState
   }
 
   // ===========================================================
-  // BILLING PERIOD
+  // PÉRIODICITÉ
   // ===========================================================
 
-  Widget _buildPeriodSelector(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionTitle(
-          title: 'Périodicité',
-          subtitle: 'Choisissez votre fréquence de facturation.',
-        ),
-        const SizedBox(height: 12),
-        SegmentedButton<PlanBillingPeriod>(
-          segments: const [
-            ButtonSegment(
-              value: PlanBillingPeriod.monthly,
-              label: Text('Mensuel'),
-              icon: Icon(Icons.calendar_month_rounded),
-            ),
-            ButtonSegment(
-              value: PlanBillingPeriod.yearly,
-              label: Text('Annuel'),
-              icon: Icon(Icons.event_repeat_rounded),
-            ),
-          ],
-          selected: {_period},
-          onSelectionChanged: (selection) {
-            setState(() {
-              _period = selection.first;
-            });
-          },
-        ),
-      ],
-    );
-  }
-
-  // ===========================================================
-  // CURRENCY
-  // ===========================================================
-
-  Widget _buildCurrencySelector(BuildContext context) {
-    return Row(
-      children: [
-        const Expanded(
-          child: _SectionTitle(
-            title: 'Devise',
-            subtitle: 'Sélectionnez une devise disponible.',
+  Widget _buildPeriodSelector() {
+    return BillingCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Périodicité',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          const SizedBox(height: 4),
+          const Text('Choisissez votre fréquence de facturation.',
+              style: TextStyle(fontSize: 12, color: BillingColors.soft)),
+          const SizedBox(height: 12),
+          SegmentedButton<PlanBillingPeriod>(
+            segments: const [
+              ButtonSegment(
+                value: PlanBillingPeriod.monthly,
+                label: Text('Mensuel'),
+                icon: Icon(Icons.calendar_month_rounded),
+              ),
+              ButtonSegment(
+                value: PlanBillingPeriod.yearly,
+                label: Text('Annuel'),
+                icon: Icon(Icons.event_repeat_rounded),
+              ),
+            ],
+            selected: {_period},
+            onSelectionChanged: (s) => setState(() => _period = s.first),
           ),
-        ),
-        DropdownButton<String>(
-          value: _currency,
-          items: _currencies.map((currency) {
-            return DropdownMenuItem(
-              value: currency,
-              child: Text(currency),
-            );
-          }).toList(),
-          onChanged: (value) {
-            if (value == null) return;
-
-            setState(() {
-              _currency = value;
-            });
-          },
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   // ===========================================================
-  // CURRENT SUBSCRIPTION
+  // DEVISE (verrouillée serveur — pas de sélecteur libre)
   // ===========================================================
 
-  Widget _buildCurrentPlan(
-    BuildContext context,
-    dynamic subscription,
-  ) {
-    if (subscription == null) {
-      return const SizedBox.shrink();
-    }
-
-    final plan = _string(
-      subscription,
-      'plan_name',
-      fallback: _string(
-        subscription,
-        'plan_code',
-        fallback: 'FREE',
-      ),
-    );
-
-    final status = _string(
-      subscription,
-      'status',
-      fallback: 'unknown',
-    );
-
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Theme.of(context)
-            .colorScheme
-            .primaryContainer
-            .withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(15),
-      ),
+  Widget _buildCurrencyNotice(BillingState state) {
+    return BillingCard(
+      padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          const Icon(Icons.verified_rounded),
-          const SizedBox(width: 12),
+          const Icon(Icons.currency_exchange_rounded,
+              color: BillingColors.gold, size: 20),
+          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Votre abonnement actuel',
-                  style: TextStyle(fontSize: 11),
-                ),
-                Text(
-                  plan.toUpperCase(),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
+            child: Text(
+              'Devise de facturation : ${state.currency}. '
+              'Elle est fixée par votre compte marchand ; les prix affichés '
+              'proviennent du serveur et font foi.',
+              style: const TextStyle(fontSize: 12, color: BillingColors.soft),
             ),
           ),
-          _StatusLabel(status: status),
         ],
       ),
     );
   }
 
   // ===========================================================
-  // PLAN CARD
+  // ABONNEMENT ACTUEL
   // ===========================================================
 
-  Widget _buildPlanCard(
-    BuildContext context,
-    Map<String, dynamic> plan,
-    dynamic billing,
-  ) {
-    final code = _string(
-      plan,
-      'code',
-      fallback: _string(plan, 'slug'),
-    ).toUpperCase();
+  Widget _buildCurrentPlan(BillingState state) {
+    final sub = state.subscription;
+    if (sub == null) return const SizedBox.shrink();
 
-    final id = _string(plan, 'id');
-
-    final name = _string(
-      plan,
-      'name',
-      fallback: code,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: BillingCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            const Icon(Icons.verified_rounded, color: BillingColors.deepBlue),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Votre abonnement actuel',
+                      style:
+                          TextStyle(fontSize: 11, color: BillingColors.soft)),
+                  Text(
+                    sub.planCode,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 16),
+                  ),
+                  Text(
+                    'Échéance : ${BillingFormat.date(sub.currentPeriodEnd)}',
+                    style: const TextStyle(
+                        fontSize: 11.5, color: BillingColors.soft),
+                  ),
+                ],
+              ),
+            ),
+            BillingStatusChip(status: sub.status),
+            const SizedBox(width: 6),
+            IconButton(
+              tooltip: 'Gérer mon abonnement',
+              onPressed: () => context.go(BillingRoutes.management),
+              icon: const Icon(Icons.settings_outlined,
+                  color: BillingColors.deepBlue),
+            ),
+          ],
+        ),
+      ),
     );
+  }
 
-    final description = _string(
-      plan,
-      'description',
-      fallback: 'Offre professionnelle NYIKA IA.',
-    );
+  // ===========================================================
+  // CARTE PLAN
+  // ===========================================================
 
-    final isPopular = code == 'PRO';
+  Widget _buildPlanCard(BillingState state, SubscriptionPlanModel plan) {
+    final sub = state.subscription;
+    final isCurrent = sub?.planCode == plan.code;
+    final isEnterprise = plan.isEnterprise;
+    final isFree = plan.isFree;
+    final price = state.priceFor(plan.id, _period.name);
+    final limits = state.limitsFor(plan.id);
 
-    final currentCode = _string(
-      billing.subscription,
-      'plan_code',
-    ).toUpperCase();
+    final String priceLabel;
+    if (isEnterprise) {
+      priceLabel = 'Sur contrat';
+    } else if (isFree) {
+      priceLabel = '0 ${state.currency}';
+    } else if (price == null) {
+      priceLabel = 'Tarif ${state.currency} à configurer';
+    } else {
+      priceLabel = BillingFormat.money(price.amountMinor, price.currency);
+    }
 
-    final currentPlan = currentCode == code;
+    final buttonLabel = isCurrent
+        ? 'Plan actuel'
+        : isEnterprise
+            ? 'Contacter l’équipe commerciale'
+            : isFree
+                ? 'Passer à FREE'
+                : sub == null ||
+                        sub.isFreePlan ||
+                        sub.isCancelled ||
+                        sub.isSuspended ||
+                        SubscriptionStatus.isTerminal(sub.status)
+                    ? 'Choisir cette offre'
+                    : BillingPlan.isHigherPlan(sub.planCode, plan.code)
+                        ? 'Upgrader'
+                        : 'Downgrader';
 
-    final prices = _pricesForPlan(
-      billing,
-      id,
-    );
-
-    final price = _findPrice(prices);
-
-    final priceAvailable = price != null;
-
-    final amount = price == null
-        ? 0.0
-        : _planPriceAmount(price);
-
-    final formattedAmount = price == null
-        ? code == 'FREE'
-            ? '0'
-            : 'Tarif indisponible'
-        : _formatPrice(
-            amount,
-            decimalDigits: BillingCurrency.decimalDigits(_currency),
-          );
-
-    final limits = billing.planLimits[id];
-
-    final features = billing.planFeatures;
-
-    final colors = Theme.of(context).colorScheme;
+    final buttonEnabled = !isCurrent &&
+        (isEnterprise || isFree || price != null) &&
+        !_busy;
 
     return Container(
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: BillingColors.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isPopular
-              ? colors.primary
-              : colors.outlineVariant,
-          width: isPopular ? 2 : 1,
+          color: plan.isFeatured
+              ? BillingColors.deepBlue
+              : BillingColors.line,
+          width: plan.isFeatured ? 2 : 1,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (isPopular)
+          if (plan.isFeatured)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(
-                color: colors.primary,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(17),
-                ),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: const BoxDecoration(
+                color: BillingColors.deepBlue,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
               ),
               child: const Text(
                 'OFFRE RECOMMANDÉE',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: BillingColors.gold,
                   fontWeight: FontWeight.w800,
                   fontSize: 11,
                   letterSpacing: 1,
@@ -487,53 +420,48 @@ class _SubscriptionPlansPageState
                   children: [
                     Expanded(
                       child: Text(
-                        name.toUpperCase(),
+                        plan.name.toUpperCase(),
                         style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.w900,
-                        ),
+                            fontSize: 22, fontWeight: FontWeight.w900),
                       ),
                     ),
-                    if (currentPlan)
-                      const _StatusLabel(status: 'active'),
+                    if (isCurrent)
+                      const BillingStatusChip(status: 'active', compact: true),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  description,
-                  style: TextStyle(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 12,
-                    height: 1.5,
+                if ((plan.subtitle ?? plan.description ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    plan.subtitle ?? plan.description ?? '',
+                    style: const TextStyle(
+                        color: BillingColors.soft, fontSize: 12, height: 1.5),
                   ),
-                ),
-                const SizedBox(height: 20),
+                ],
+                const SizedBox(height: 16),
 
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Flexible(
                       child: Text(
-                        formattedAmount,
+                        priceLabel,
                         style: TextStyle(
-                          fontSize: priceAvailable || code == 'FREE'
-                              ? 31
-                              : 17,
+                          fontSize: price != null || isFree || isEnterprise
+                              ? 28
+                              : 15,
                           fontWeight: FontWeight.w900,
-                          color: colors.primary,
+                          color: BillingColors.deepBlue,
                         ),
                       ),
                     ),
-                    if (priceAvailable && code != 'FREE') ...[
+                    if (price != null && !isFree) ...[
                       const SizedBox(width: 7),
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 5),
+                        padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
-                          '$_currency / ${_period == PlanBillingPeriod.monthly ? 'mois' : 'an'}',
-                          style: TextStyle(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 11,
-                          ),
+                          '/ ${_period == PlanBillingPeriod.monthly ? 'mois' : 'an'}',
+                          style: const TextStyle(
+                              color: BillingColors.soft, fontSize: 12),
                         ),
                       ),
                     ],
@@ -542,76 +470,43 @@ class _SubscriptionPlansPageState
 
                 if (_period == PlanBillingPeriod.yearly &&
                     price != null &&
-                    _number(
-                          price,
-                          'annual_discount_percent',
-                        ) > 0) ...[
+                    price.annualDiscountPercent > 0) ...[
                   const SizedBox(height: 5),
                   Text(
                     'Réduction annuelle : '
-                    '${_number(price, 'annual_discount_percent')} %',
+                    '${price.annualDiscountPercent.toStringAsFixed(0)} %',
                     style: const TextStyle(
-                      color: Colors.green,
+                      color: BillingColors.success,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
 
-                const SizedBox(height: 20),
-                const Divider(),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
+                const Divider(color: BillingColors.line),
+                const SizedBox(height: 10),
+                const Text('Fonctionnalités incluses',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                const SizedBox(height: 10),
 
-                const Text(
-                  'Fonctionnalités incluses',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                ..._buildFeatureItems(state, plan, limits),
 
-                ..._buildFeatureItems(
-                  features,
-                  limits,
-                  code,
+                const SizedBox(height: 18),
+                BillingPrimaryButton(
+                  gold: plan.isFeatured && !isCurrent,
+                  label: buttonLabel,
+                  onPressed: buttonEnabled ? () => _choose(state, plan) : null,
                 ),
 
-                const SizedBox(height: 20),
-
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: currentPlan
-                        ? null
-                        : priceAvailable || code == 'FREE'
-                            ? () => _selectPlan(
-                                  context,
-                                  plan,
-                                  price,
-                                )
-                            : null,
-                    child: Text(
-                      currentPlan
-                          ? 'Plan actuel'
-                          : code == 'ENTERPRISE'
-                              ? 'Contacter l’équipe commerciale'
-                              : 'Choisir cette offre',
-                    ),
-                  ),
-                ),
-
-                if (!priceAvailable &&
-                    code != 'FREE' &&
-                    code != 'ENTERPRISE') ...[
+                if (price == null && !isFree && !isEnterprise) ...[
                   const SizedBox(height: 7),
                   Text(
-                    'Tarif non disponible pour $_currency '
-                    'et cette périodicité.',
-                    style: TextStyle(
-                      color: colors.error,
-                      fontSize: 10,
-                    ),
+                    'Tarif non disponible pour ${state.currency} '
+                    'et cette périodicité. Contactez le support.',
+                    style: const TextStyle(
+                        color: BillingColors.danger, fontSize: 10.5),
                   ),
                 ],
               ],
@@ -622,355 +517,358 @@ class _SubscriptionPlansPageState
     );
   }
 
-  // ===========================================================
-  // FEATURES
-  // ===========================================================
-
   List<Widget> _buildFeatureItems(
-    dynamic features,
-    dynamic limits,
-    String planCode,
+    BillingState state,
+    SubscriptionPlanModel plan,
+    List<PlanFeatureLimitModel> limits,
   ) {
-    final List<Widget> result = [];
+    final widgets = <Widget>[];
 
-    if (features is Map) {
-      for (final entry in features.entries.take(8)) {
-        final feature = entry.value;
-
-        final name = feature is Map
-            ? _string(
-                feature,
-                'name',
-                fallback: _string(
-                  feature,
-                  'feature_code',
-                  fallback: entry.key.toString(),
-                ),
-              )
-            : entry.key.toString();
-
-        result.add(
-          _FeatureLine(
-            title: name,
-            included: true,
-          ),
-        );
+    for (final limit in limits.take(8)) {
+      final label = state.featureLabels[limit.featureKey] ?? limit.featureKey;
+      final String detail;
+      if (!limit.isEnabled) {
+        detail = 'Non inclus';
+      } else if (limit.isUnlimited) {
+        detail = 'Illimité';
+      } else if (limit.limitValue != null) {
+        detail = '${limit.limitValue}${limit.unit != null ? ' ${limit.unit}' : ''}';
+      } else {
+        detail = '—';
       }
+      widgets.add(_FeatureLine(
+        title: label,
+        detail: detail,
+        included: limit.isEnabled,
+      ));
     }
 
-    if (limits is List) {
-      for (final limit in limits.take(5)) {
-        result.add(
-          _FeatureLine(
-            title: _string(
-              limit,
-              'feature_name',
-              fallback: _string(
-                limit,
-                'feature_code',
-                fallback: 'Ressource',
-              ),
-            ),
-            detail: _string(
-              limit,
-              'limit_value',
-              fallback: '',
-            ),
-            included: true,
-          ),
-        );
-      }
-    }
-
-    if (result.isEmpty) {
-      result.add(
-        const _FeatureLine(
-          title: 'Fonctionnalités configurées dans le plan',
+    if (widgets.isEmpty) {
+      for (final key in plan.featureKeys.take(8)) {
+        widgets.add(_FeatureLine(
+          title: state.featureLabels[key] ?? key,
           included: true,
+        ));
+      }
+    }
+
+    if (widgets.isEmpty) {
+      widgets.add(const _FeatureLine(
+        title: 'Fonctionnalités configurées dans le plan',
+        included: true,
+      ));
+    }
+
+    return widgets;
+  }
+
+  // ===========================================================
+  // SÉLECTION D'UN PLAN
+  // ===========================================================
+
+  Future<void> _choose(BillingState state, SubscriptionPlanModel plan) async {
+    final notifier = ref.read(billingNotifierProvider.notifier);
+    final sub = state.subscription;
+
+    // ---- ENTERPRISE : contact commercial ----
+    if (plan.isEnterprise) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('NYIKA IA ENTERPRISE'),
+          content: const Text(
+            'L’offre Enterprise est établie sur contrat : volumes, SLA, '
+            'facturation personnalisée. Contactez l’équipe commerciale '
+            'SONATHIX GROUP pour une proposition adaptée à votre organisation.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Fermer'),
+            ),
+          ],
         ),
       );
-    }
-
-    return result;
-  }
-
-  // ===========================================================
-  // PLAN SELECTION
-  // ===========================================================
-
-  Future<void> _selectPlan(
-    BuildContext context,
-    Map<String, dynamic> plan,
-    Map<String, dynamic>? price,
-  ) async {
-    final code = _string(plan, 'code').toUpperCase();
-
-    if (code == 'ENTERPRISE') {
-      _showEnterpriseDialog(context);
       return;
     }
 
-    final planId = _string(plan, 'id');
-
-    if (planId.isEmpty) return;
-
-    final subscription = ref
-        .read(billingNotifierProvider)
-        .value
-        ?.subscription;
-
-    final subscriptionId = _string(
-      subscription,
-      'id',
-    );
-
-    if (subscriptionId.isNotEmpty) {
-      if (price == null || _string(price, 'id').isEmpty) {
-        _showMessage(
-          context,
-          'Aucun tarif actif disponible pour cette devise et cette périodicité.',
+    // ---- FREE : activation serveur (RPC) ----
+    if (plan.isFree) {
+      if (sub?.planCode == BillingPlan.free) return;
+      if (sub != null && !sub.isFreePlan) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Passer à l’offre FREE'),
+            content: const Text(
+              'Votre abonnement payant actuel sera remplacé immédiatement '
+              'par l’offre gratuite. Les quotas payants seront désactivés. '
+              'Cette action ne donne lieu à aucun remboursement automatique.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: BillingColors.danger),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Confirmer'),
+              ),
+            ],
+          ),
         );
-        return;
+        if (confirmed != true || !mounted) return;
       }
-
-      await _previewChange(
-        context,
-        subscriptionId,
-        planId,
-        price,
-      );
+      setState(() => _busy = true);
+      try {
+        await notifier.subscribeFree();
+        if (!mounted) return;
+        _showMessage('Offre FREE activée.');
+        context.go(BillingRoutes.home);
+      } catch (e) {
+        _showError(e);
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
       return;
     }
 
-    if (!context.mounted) return;
-
-    Navigator.pushNamed(
-      context,
-      BillingRoutes.checkout,
-      arguments: {
-        'plan_id': planId,
-        'plan_code': code,
-        'currency': _currency,
-        'billing_period': _period.name,
-        'price': price,
-      },
-    );
-  }
-
-  // ===========================================================
-  // PLAN CHANGE PREVIEW
-  // ===========================================================
-
-  Future<void> _previewChange(
-    BuildContext context,
-    String subscriptionId,
-    String newPlanId,
-    Map<String, dynamic> selectedPrice,
-  ) async {
-    final newPriceId = _string(selectedPrice, 'id');
-
-    if (newPriceId.isEmpty) {
+    // ---- Plans payants : tarif serveur obligatoire ----
+    final price = state.priceFor(plan.id, _period.name);
+    if (price == null) {
       _showMessage(
-        context,
-        'Identifiant du tarif indisponible. Réessayez après actualisation.',
+        'Aucun tarif actif ${state.currency} pour cette périodicité. '
+        'Contactez le support.',
       );
       return;
     }
 
-    try {
-      final preview = await ref
-          .read(billingNotifierProvider.notifier)
-          .previewPlanChange(
-            subscriptionId: subscriptionId,
-            newPlanId: newPlanId,
-            newPriceId: newPriceId,
-          );
+    final needsNewCheckout = sub == null ||
+        sub.isFreePlan ||
+        sub.isCancelled ||
+        sub.isSuspended ||
+        SubscriptionStatus.isTerminal(sub.status);
 
-      if (!context.mounted) return;
-
-      if (preview is! Map) {
-        _showMessage(
-          context,
-          'Aucun aperçu de changement disponible.',
-        );
-        return;
-      }
-
-      _showPlanChangeDialog(
-        context,
-        Map<String, dynamic>.from(preview),
+    if (needsNewCheckout) {
+      context.go(
+        '${BillingRoutes.checkout}'
+        '?plan_id=${plan.id}&price_id=${price.id}&period=${_period.name}',
       );
-    } catch (e) {
-      if (!context.mounted) return;
-
-      _showMessage(context, e.toString());
+      return;
     }
+
+    await _previewAndChange(state, sub!.id, plan, price);
   }
 
-  void _showPlanChangeDialog(
-    BuildContext context,
-    Map<String, dynamic> preview,
-  ) {
-    final colors = Theme.of(context).colorScheme;
+  // ===========================================================
+  // CHANGEMENT DE PLAN (aperçu serveur -> confirmation -> RPC)
+  // ===========================================================
 
-    final amount = _number(preview, 'amount_due');
-    final credit = _number(preview, 'credit_amount');
-    final currency = _string(
-      preview,
-      'currency',
-      fallback: _currency,
-    );
+  Future<void> _previewAndChange(
+    BillingState state,
+    String subscriptionId,
+    SubscriptionPlanModel plan,
+    PlanPriceModel price,
+  ) async {
+    final notifier = ref.read(billingNotifierProvider.notifier);
+    setState(() => _busy = true);
+    try {
+      final preview = await notifier.previewPlanChange(
+        subscriptionId: subscriptionId,
+        newPlanId: plan.id,
+        newPriceId: price.id,
+      );
+      if (!mounted) return;
 
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Changement de plan'),
+      final currency = preview['currency']?.toString() ?? state.currency;
+      final changeType = preview['change_type']?.toString() ?? 'same_level';
+      final isDowngrade = changeType == 'downgrade';
+      final due = (preview['amount_due_minor'] as num?)?.toInt() ?? 0;
+      final creditBal =
+          (preview['credit_balance_minor'] as num?)?.toInt() ?? 0;
+      final unused = (preview['unused_credit_minor'] as num?)?.toInt() ?? 0;
+      final newCost = (preview['new_plan_cost_minor'] as num?)?.toInt() ?? 0;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(isDowngrade
+              ? 'Downgrade vers ${plan.code}'
+              : 'Upgrade vers ${plan.code}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Voici l’aperçu calculé par le système de facturation.',
-              ),
-              const SizedBox(height: 16),
-              _PreviewLine(
-                label: 'Montant à payer',
-                value: '${_formatPrice(
-                  amount,
-                  decimalDigits: BillingCurrency.decimalDigits(currency),
-                )} $currency',
-              ),
-              _PreviewLine(
-                label: 'Crédit disponible',
-                value: '${_formatPrice(
-                  credit,
-                  decimalDigits: BillingCurrency.decimalDigits(currency),
-                )} $currency',
-              ),
-              const SizedBox(height: 12),
               Text(
-                'Le changement sera immédiat après validation '
-                'et confirmation du paiement lorsque nécessaire.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colors.onSurfaceVariant,
+                isDowngrade
+                    ? 'Le changement prendra effet à la fin de la période '
+                        'en cours. Aucun débit immédiat.'
+                    : 'Changement immédiat avec prorata calculé par le serveur.',
+                style: const TextStyle(fontSize: 13),
+              ),
+              if (!isDowngrade) ...[
+                const SizedBox(height: 14),
+                _PreviewLine(
+                  label: 'Crédit temps restant',
+                  value: BillingFormat.money(unused, currency),
                 ),
+                _PreviewLine(
+                  label: 'Coût prorata nouveau plan',
+                  value: BillingFormat.money(newCost, currency),
+                ),
+                _PreviewLine(
+                  label: 'À payer maintenant',
+                  value: BillingFormat.money(due, currency),
+                  bold: true,
+                ),
+                if (creditBal > 0)
+                  _PreviewLine(
+                    label: 'Crédit reporté',
+                    value: BillingFormat.money(creditBal, currency),
+                  ),
+              ],
+              const SizedBox(height: 12),
+              const Text(
+                'Le paiement n’est confirmé qu’après vérification serveur '
+                'de la transaction CinetPay.',
+                style: TextStyle(fontSize: 11.5, color: BillingColors.soft),
               ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Fermer'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler'),
             ),
             FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-
-                _showMessage(
-                  context,
-                  'Le changement sera poursuivi depuis '
-                  'le parcours de souscription.',
-                );
-              },
-              child: const Text('Continuer'),
+              style: FilledButton.styleFrom(
+                  backgroundColor: BillingColors.deepBlue),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Confirmer'),
             ),
           ],
-        );
-      },
-    );
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+
+      final result = await notifier.changePlan(
+        subscriptionId: subscriptionId,
+        newPlanId: plan.id,
+        newPriceId: price.id,
+      );
+      if (!mounted) return;
+
+      final invoiceId = result['invoice_id']?.toString();
+      final amountDue = (result['amount_due_minor'] as num?)?.toInt() ?? 0;
+
+      if (invoiceId != null && invoiceId.isNotEmpty && amountDue > 0) {
+        context.go('${BillingRoutes.checkout}?invoice_id=$invoiceId');
+      } else {
+        _showMessage(result['effective'] == 'at_period_end'
+            ? 'Changement programmé à la fin de la période.'
+            : 'Formule mise à jour.');
+        context.go(BillingRoutes.home);
+      }
+    } catch (e) {
+      _showError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   // ===========================================================
-  // COMPARISON
+  // COMPARAISON (données réelles, plus de tableau codé en dur)
   // ===========================================================
 
-  Widget _buildComparisonToggle(BuildContext context) {
+  Widget _buildComparisonToggle() {
     return OutlinedButton.icon(
-      onPressed: () {
-        setState(() {
-          _showComparison = !_showComparison;
-        });
-      },
+      style: OutlinedButton.styleFrom(
+        foregroundColor: BillingColors.deepBlue,
+        side: const BorderSide(color: BillingColors.line),
+        minimumSize: const Size.fromHeight(46),
+      ),
+      onPressed: () => setState(() => _showComparison = !_showComparison),
       icon: Icon(
-        _showComparison
-            ? Icons.expand_less
-            : Icons.compare_arrows_rounded,
+        _showComparison ? Icons.expand_less : Icons.compare_arrows_rounded,
       ),
       label: Text(
-        _showComparison
-            ? 'Masquer la comparaison'
-            : 'Comparer les offres',
+        _showComparison ? 'Masquer la comparaison' : 'Comparer les offres',
       ),
     );
   }
 
-  Widget _buildComparisonTable(
-    BuildContext context,
-    List<Map<String, dynamic>> plans,
-  ) {
-    final colors = Theme.of(context).colorScheme;
+  Widget _buildComparisonTable(BillingState state) {
+    if (state.plans.isEmpty) {
+      return const BillingCard(
+        child: BillingEmpty(label: 'Comparaison indisponible'),
+      );
+    }
 
-    return Card(
-      elevation: 0,
+    // Union ordonnée des feature keys de tous les plans.
+    final keys = <String>[];
+    for (final plan in state.plans) {
+      for (final limit in state.limitsFor(plan.id)) {
+        if (!keys.contains(limit.featureKey)) keys.add(limit.featureKey);
+      }
+    }
+    if (keys.isEmpty) {
+      return const BillingCard(
+        child: BillingEmpty(
+          label: 'Aucune limite configurée pour comparer les offres.',
+        ),
+      );
+    }
+
+    String cell(SubscriptionPlanModel plan, String key) {
+      if (plan.isEnterprise) return 'Sur devis';
+      PlanFeatureLimitModel? limit;
+      for (final l in state.limitsFor(plan.id)) {
+        if (l.featureKey == key) {
+          limit = l;
+          break;
+        }
+      }
+      if (limit == null || !limit.isEnabled) return '—';
+      if (limit.isUnlimited) return 'Illimité';
+      if (limit.limitValue == null) return '—';
+      return '${limit.limitValue}${limit.unit != null ? ' ${limit.unit}' : ''}';
+    }
+
+    return BillingCard(
+      padding: const EdgeInsets.all(8),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
-          headingRowColor: WidgetStatePropertyAll(
-            colors.surfaceContainerHigh,
-          ),
+          headingRowColor: const WidgetStatePropertyAll(BillingColors.bg),
+          columnSpacing: 18,
           columns: [
-            const DataColumn(label: Text('Fonctionnalités')),
-            ...plans.map(
-              (plan) => DataColumn(
-                label: Text(
-                  _string(
-                    plan,
-                    'code',
-                    fallback: _string(plan, 'name'),
-                  ).toUpperCase(),
-                ),
+            const DataColumn(
+              label: Text('Fonctionnalité',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            for (final plan in state.plans)
+              DataColumn(
+                label: Text(plan.code,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
-            ),
           ],
-          rows: const [
-            DataRow(
-              cells: [
-                DataCell(Text('Projets')),
-                DataCell(Text('Configuré')),
-                DataCell(Text('Configuré')),
-                DataCell(Text('Configuré')),
-                DataCell(Text('Sur devis')),
-              ],
-            ),
-            DataRow(
-              cells: [
-                DataCell(Text('CRM')),
-                DataCell(Text('Selon plan')),
-                DataCell(Text('Selon plan')),
-                DataCell(Text('Selon plan')),
-                DataCell(Text('Sur devis')),
-              ],
-            ),
-            DataRow(
-              cells: [
-                DataCell(Text('Finance')),
-                DataCell(Text('Selon plan')),
-                DataCell(Text('Selon plan')),
-                DataCell(Text('Selon plan')),
-                DataCell(Text('Sur devis')),
-              ],
-            ),
-            DataRow(
-              cells: [
-                DataCell(Text('Intelligence artificielle')),
-                DataCell(Text('Selon plan')),
-                DataCell(Text('Selon plan')),
-                DataCell(Text('Selon plan')),
-                DataCell(Text('Sur devis')),
-              ],
-            ),
+          rows: [
+            for (final key in keys.take(10))
+              DataRow(
+                cells: [
+                  DataCell(Text(
+                    state.featureLabels[key] ?? key,
+                    style: const TextStyle(fontSize: 12),
+                  )),
+                  for (final plan in state.plans)
+                    DataCell(Text(
+                      cell(plan, key),
+                      style: const TextStyle(fontSize: 12),
+                    )),
+                ],
+              ),
           ],
         ),
       ),
@@ -978,174 +876,55 @@ class _SubscriptionPlansPageState
   }
 
   // ===========================================================
-  // BILLING INFORMATION
+  // INFORMATIONS
   // ===========================================================
 
-  Widget _buildBillingInformation(BuildContext context) {
+  Widget _buildBillingInformation() {
     return const _InformationCard(
       icon: Icons.event_repeat_rounded,
       title: 'Renouvellement manuel',
       description:
-          'Les renouvellements sont effectués manuellement. '
-          'Vous gardez le contrôle de chaque paiement. '
-          'Aucun prélèvement automatique ne sera déclenché.',
+          'Les renouvellements sont effectués manuellement. Vous gardez le '
+          'contrôle de chaque paiement. Aucun prélèvement automatique ne '
+          'sera déclenché. Période de grâce : 7 jours après l’échéance.',
     );
   }
 
-  Widget _buildPaymentInformation(BuildContext context) {
+  Widget _buildPaymentInformation() {
     return const _InformationCard(
       icon: Icons.security_rounded,
       title: 'Paiements sécurisés',
       description:
-          'Les transactions seront traitées via le backend '
-          'sécurisé NYIKA IA et l’intégration CinetPay. '
-          'Les clés secrètes ne sont jamais stockées dans Flutter.',
+          'Les transactions sont traitées via le backend sécurisé NYIKA IA '
+          'et l’intégration CinetPay. Le montant final est recalculé par le '
+          'serveur ; les clés secrètes ne sont jamais stockées dans Flutter.',
     );
   }
 
   // ===========================================================
-  // ENTERPRISE
+  // MESSAGES
   // ===========================================================
 
-  void _showEnterpriseDialog(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('NYIKA IA ENTERPRISE'),
-          content: const Text(
-            'L’offre Enterprise est configurée sur devis. '
-            'Elle permet une tarification adaptée aux besoins '
-            'de votre organisation.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Fermer'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  // ===========================================================
-  // HELPERS
-  // ===========================================================
-
-  List<Map<String, dynamic>> _pricesForPlan(
-    dynamic billing,
-    String planId,
-  ) {
-    final prices = billing.planPrices;
-
-    if (prices is Map) {
-      final result = prices[planId];
-
-      if (result is List) {
-        return result
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-      }
-    }
-
-    if (prices is List) {
-      return prices
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .where(
-            (price) =>
-                _string(price, 'plan_id') == planId,
-          )
-          .toList();
-    }
-
-    return [];
-  }
-
-  Map<String, dynamic>? _findPrice(
-    List<Map<String, dynamic>> prices,
-  ) {
-    for (final price in prices) {
-      final currency = _string(
-        price,
-        'currency',
-      ).toUpperCase();
-
-      final active = price['is_active'] != false;
-
-      final interval = _string(
-        price,
-        'interval',
-        fallback: _string(
-          price,
-          'billing_period',
-          fallback: _string(price, 'period'),
-        ),
-      );
-
-      if (interval == _period.name &&
-          currency == _currency &&
-          active) {
-        return price;
-      }
-    }
-
-    return null;
-  }
-
-  double _planPriceAmount(Map<String, dynamic> price) {
-    // Compatibilité avec un ancien champ amount déjà exprimé
-    // en unité majeure.
-    if (price['amount_minor'] == null) {
-      return _number(price, 'amount');
-    }
-
-    final currency = _string(
-      price,
-      'currency',
-      fallback: _currency,
-    ).toUpperCase();
-
-    final digits = BillingCurrency.decimalDigits(currency);
-
-    if (digits < 0) {
-      throw FormatException(
-        'Nombre de décimales inconnu pour la devise $currency.',
-      );
-    }
-
-    final minor = _number(price, 'amount_minor');
-    var factor = 1;
-
-    for (var i = 0; i < digits; i++) {
-      factor *= 10;
-    }
-
-    return minor / factor;
-  }
-
-  String _formatPrice(
-    double amount, {
-    int decimalDigits = 2,
-  }) {
-    if (decimalDigits < 0) {
-      return amount.toString();
-    }
-
-    return amount.toStringAsFixed(decimalDigits);
-  }
-
-  void _showMessage(BuildContext context, String message) {
+  void _showMessage(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
+    );
+  }
+
+  void _showError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error.toString()),
+        backgroundColor: BillingColors.danger,
+      ),
     );
   }
 }
 
 // =============================================================
-// FEATURE LINE
+// WIDGETS LOCAUX
 // =============================================================
 
 class _FeatureLine extends StatelessWidget {
@@ -1161,117 +940,31 @@ class _FeatureLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            included ? Icons.check_circle_rounded : Icons.cancel,
+            included ? Icons.check_circle_rounded : Icons.cancel_rounded,
             size: 17,
-            color: included ? Colors.green : colors.error,
+            color: included ? BillingColors.success : BillingColors.soft,
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(fontSize: 12),
-            ),
+            child: Text(title, style: const TextStyle(fontSize: 12.5)),
           ),
           if (detail.isNotEmpty)
             Text(
               detail,
               style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
+                  fontSize: 11.5, fontWeight: FontWeight.w700),
             ),
         ],
       ),
     );
   }
 }
-
-// =============================================================
-// SECTION TITLE
-// =============================================================
-
-class _SectionTitle extends StatelessWidget {
-  final String title;
-  final String subtitle;
-
-  const _SectionTitle({
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
-    );
-  }
-}
-
-// =============================================================
-// STATUS
-// =============================================================
-
-class _StatusLabel extends StatelessWidget {
-  final String status;
-
-  const _StatusLabel({
-    required this.status,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final active = status.toLowerCase() == 'active';
-
-    final color = active
-        ? Colors.green
-        : Theme.of(context).colorScheme.secondary;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 6,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Text(
-        status.toUpperCase(),
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w800,
-          fontSize: 10,
-        ),
-      ),
-    );
-  }
-}
-
-// =============================================================
-// INFORMATION CARD
-// =============================================================
 
 class _InformationCard extends StatelessWidget {
   final IconData icon;
@@ -1286,39 +979,26 @@ class _InformationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return BillingCard(
+      padding: const EdgeInsets.all(15),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: colors.primary,
-          ),
+          Icon(icon, color: BillingColors.gold, size: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 7),
+                Text(title,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
                 Text(
                   description,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12,
                     height: 1.5,
-                    color: colors.onSurfaceVariant,
+                    color: BillingColors.soft,
                   ),
                 ),
               ],
@@ -1330,156 +1010,35 @@ class _InformationCard extends StatelessWidget {
   }
 }
 
-// =============================================================
-// PREVIEW LINE
-// =============================================================
-
 class _PreviewLine extends StatelessWidget {
   final String label;
   final String value;
+  final bool bold;
 
   const _PreviewLine({
     required this.label,
     required this.value,
+    this.bold = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          Expanded(child: Text(label)),
+          Expanded(
+            child: Text(label, style: const TextStyle(fontSize: 13)),
+          ),
           Text(
             value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
+            style: TextStyle(
+              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+              fontSize: bold ? 14.5 : 13,
             ),
           ),
         ],
       ),
     );
   }
-}
-
-// =============================================================
-// EMPTY STATE
-// =============================================================
-
-class _EmptyState extends StatelessWidget {
-  final String message;
-
-  const _EmptyState({
-    required this.message,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 35),
-      child: Column(
-        children: [
-          const Icon(
-            Icons.inventory_2_outlined,
-            size: 42,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// =============================================================
-// ERROR
-// =============================================================
-
-class _ErrorState extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const _ErrorState({
-    required this.message,
-    required this.onRetry,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 45),
-            const SizedBox(height: 14),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 18),
-            FilledButton(
-              onPressed: onRetry,
-              child: const Text('Réessayer'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorBanner extends StatelessWidget {
-  final String message;
-
-  const _ErrorBanner({
-    required this.message,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(message),
-    );
-  }
-}
-
-// =============================================================
-// DATA HELPERS
-// =============================================================
-
-String _string(
-  dynamic object,
-  String key, {
-  String fallback = '',
-}) {
-  if (object is Map && object[key] != null) {
-    return object[key].toString();
-  }
-
-  return fallback;
-}
-
-double _number(
-  dynamic object,
-  String key,
-) {
-  if (object is! Map || object[key] == null) {
-    return 0;
-  }
-
-  final value = object[key];
-
-  if (value is num) return value.toDouble();
-
-  return double.tryParse(value.toString()) ?? 0;
 }
