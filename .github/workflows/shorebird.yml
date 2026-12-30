@@ -1,0 +1,141 @@
+name: NYIKA IA - Shorebird
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Action à exécuter"
+        required: true
+        type: choice
+        options:
+          - release
+          - patch
+        default: release
+      release_version:
+        description: "Version de la release à patcher (ex: 1.0.0+1)"
+        required: false
+        type: string
+        default: "1.0.0+1"
+
+permissions:
+  contents: read
+
+jobs:
+  shorebird:
+    name: Build Android with Shorebird
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify required secrets
+        shell: bash
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          for name in SHOREBIRD_TOKEN KEYSTORE STORE_PASSWORD KEY_PASSWORD KEY_ALIAS SUPABASE_URL SUPABASE_KEY; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Secret manquant : $name"
+              exit 1
+            fi
+          done
+
+      - name: Configure Android signing
+        shell: bash
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE" | base64 --decode > android/app/keystore.jks
+
+          cat > android/key.properties <<EOF
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=app/keystore.jks
+          EOF
+
+      - name: Install dependencies
+        run: shorebird flutter pub get
+
+      - name: Generate launcher icons
+        run: shorebird flutter pub run flutter_launcher_icons
+
+      - name: Read application version
+        id: app-version
+        shell: bash
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Shorebird Release
+        if: inputs.mode == 'release'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          shorebird release android \
+            --artifact=aab \
+            -- \
+            --obfuscate \
+            --split-debug-info=build/app/outputs/symbols/shorebird \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_KEY" \
+            --android-skip-build-dependency-validation
+
+      - name: Shorebird Patch
+        if: inputs.mode == 'patch'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          shorebird patch android \
+            --release-version="${{ inputs.release_version }}" \
+            -- \
+            --split-debug-info=build/app/outputs/symbols/shorebird \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_KEY" \
+            --android-skip-build-dependency-validation
+
+      - name: Upload Android App Bundle
+        if: inputs.mode == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyika-ia-release-${{ steps.app-version.outputs.version }}
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload symbols
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyika-ia-shorebird-symbols
+          path: build/app/outputs/symbols/shorebird
+          if-no-files-found: ignore
+          retention-days: 30
