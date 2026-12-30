@@ -1,7 +1,7 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/widgets/gtm_recurring_expense_card.dart
 //
-// SONA S.I — Go to Market · Recurring Expense Card
+// NYIKA IA — Go to Market · Recurring Expense Card
 // Carte de présentation d'une dépense récurrente.
 
 import 'package:flutter/material.dart';

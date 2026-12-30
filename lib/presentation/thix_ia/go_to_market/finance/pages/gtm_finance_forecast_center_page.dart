@@ -1,6 +1,6 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_forecast_center_page.dart
-// SONA S.I — Go to Market · Finance Forecast Center
+// NYIKA IA — Go to Market · Finance Forecast Center
 // Prévisions de trésorerie, analyse des flux et alertes financières.
 // Réutilise les transactions et comptes financiers existants.
 

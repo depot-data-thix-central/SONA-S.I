@@ -1,7 +1,7 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_recurring_expenses_page.dart
 //
-// SONA S.I — Go to Market · Recurring Expenses
+// NYIKA IA — Go to Market · Recurring Expenses
 // Liste, filtres, navigation et gestion des dépenses récurrentes.
 
 import 'package:flutter/material.dart';

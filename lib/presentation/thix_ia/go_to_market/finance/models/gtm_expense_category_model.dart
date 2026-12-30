@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/finance/models/gtm_expense_category_model.dart
-// SONA S.I — GTM · Expense Management
+// NYIKA IA — GTM · Expense Management
 // Catégories et sous-catégories de dépenses (hiérarchie ≤ 2 niveaux).
 //
 // Mapping table attendu (migration lot 2) : public.gtm_expense_categories

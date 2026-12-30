@@ -30,7 +30,7 @@ class ComplianceService {
         'project_code': projectCode,
         'title': title,
         'status': title == 'RCCM' || title.contains('NIF') ? 'valid' : title.contains('Licence') || title.contains('Assurance') ? 'warning' : 'missing',
-        'source': 'THIX IA - Source officielle RDC',
+        'source': 'NYIKA IA - Source officielle RDC',
         'verified_at': DateTime.now().toIso8601String(),
         'confidence': 'high',
       });

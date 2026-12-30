@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/pages/legal_page.dart
-// SONA S.I — Regulatory Intelligence Center, style de l'accueil.
+// NYIKA IA — Regulatory Intelligence Center, style de l'accueil.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -273,7 +273,7 @@ class _LegalPageState extends ConsumerState<LegalPage> {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('SONA S.I · Juridique',
+              Text('NYIKA IA · Juridique',
                   style: _ts(9.5, c: _iris, w: FontWeight.w800)),
               Text(
                 project?.name ?? widget.projectCode,

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/thix_design_policy.dart';
 
 class ThixIaLoading extends StatelessWidget {
-  const ThixIaLoading({super.key, this.message = 'THIX IA analyse...', this.progress});
+  const ThixIaLoading({super.key, this.message = 'NYIKA IA analyse...', this.progress});
 
   final String message;
   final int? progress;

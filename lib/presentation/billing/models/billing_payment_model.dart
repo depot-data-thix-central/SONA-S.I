@@ -1,6 +1,6 @@
 
 /// ============================================================
-/// SONA S.I — BILLING CORE
+/// NYIKA IA — BILLING CORE
 /// File: lib/presentation/billing/models/billing_payment_model.dart
 /// Version: 1.0.0
 ///

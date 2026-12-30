@@ -1,7 +1,7 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_recurring_expense_form_page.dart
 //
-// SONA S.I — Go to Market · Recurring Expense Form
+// NYIKA IA — Go to Market · Recurring Expense Form
 // Création et modification des dépenses récurrentes.
 // La génération automatique des occurrences doit être exécutée côté serveur.
 

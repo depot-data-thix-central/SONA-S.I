@@ -45,7 +45,7 @@ String _s(BuildContext c, String fr, String en) =>
 // ────────────────────────────────────────────────────────────────────────────
 
 // ============================================================================
-// ROUTES (cohérentes avec le FAB/Spotlight de Thix IA)
+// ROUTES (cohérentes avec le FAB/Spotlight de NYIKA IA)
 // ============================================================================
 
 const String _kRouteHome = '/';

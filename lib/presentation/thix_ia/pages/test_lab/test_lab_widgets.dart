@@ -1837,8 +1837,8 @@ Future<void> tlSharePdf(
               ),
             ),
 
-        // ── 8. Analyse SONA IA ──
-        sectionTitle('8', 'Analyse SONA IA', violet),
+        // ── 8. Analyse NYIKA IA ──
+        sectionTitle('8', 'Analyse NYIKA IA', violet),
         pw.Container(
           width: double.infinity,
           padding: const pw.EdgeInsets.all(12),
@@ -1851,7 +1851,7 @@ Future<void> tlSharePdf(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               for (final l in (analysis?.split('\n') ??
-                  ['Analyse SONA IA non encore générée.']))
+                  ['Analyse NYIKA IA non encore générée.']))
                 if (l.trim().isNotEmpty)
                   pw.Padding(
                     padding: const pw.EdgeInsets.only(bottom: 4),

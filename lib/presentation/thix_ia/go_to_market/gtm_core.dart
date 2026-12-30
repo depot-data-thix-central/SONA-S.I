@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/gtm_core.dart
-// SONA S.I — Go to Market · Core (providers, helpers, forms, cart)
+// NYIKA IA — Go to Market · Core (providers, helpers, forms, cart)
 import 'dart:async';
 
 import 'package:flutter/material.dart';

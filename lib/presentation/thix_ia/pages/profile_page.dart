@@ -1,4 +1,4 @@
-// SONA S.I — Mon profil (thème « Iris » équilibré).
+// NYIKA IA — Mon profil (thème « Iris » équilibré).
 // Déconnexion, suppression de compte, édition, avatar, langue, sécurité, à propos,
 // et EXPORT COMPLET des données personnelles (RGPD).
 import 'dart:convert';
@@ -338,7 +338,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       final payload = <String, dynamic>{
         'export_meta': {
           'exported_at': DateTime.now().toIso8601String(),
-          'exported_by': 'SONA S.I',
+          'exported_by': 'NYIKA IA',
           'format_version': '1.0',
         },
         'account': {
@@ -358,8 +358,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
       await Share.shareXFiles(
         [XFile.fromData(bytes, mimeType: 'application/json', name: fileName)],
-        subject: 'SONA S.I — Export de mes données',
-        text: 'Export complet des données personnelles SONA S.I.',
+        subject: 'NYIKA IA — Export de mes données',
+        text: 'Export complet des données personnelles NYIKA IA.',
       );
     }, success: _t(context, 'Export prêt', 'Export ready', 'Hamisha tayari'));
   }
@@ -1002,7 +1002,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               ),
               const SizedBox(height: 16),
               Center(
-                child: Text('SONA S.I · v1.0.0', style: _ts(11, c: _Iris.soft)),
+                child: Text('NYIKA IA · v1.0.0', style: _ts(11, c: _Iris.soft)),
               ),
               const SizedBox(height: 8),
             ]),

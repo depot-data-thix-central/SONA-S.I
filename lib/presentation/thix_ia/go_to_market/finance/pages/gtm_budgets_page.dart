@@ -1,7 +1,7 @@
 
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_budgets_page.dart
-// SONA S.I — Go to Market · Budgets
+// NYIKA IA — Go to Market · Budgets
 // Suivi des budgets et de leur consommation.
 // spentAmount et committedAmount sont calculés côté serveur.
 

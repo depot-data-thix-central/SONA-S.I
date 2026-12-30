@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/pages/business_page.dart
-// SONA S.I — Business Studio v2 (White Frosted Glass).
+// NYIKA IA — Business Studio v2 (White Frosted Glass).
 // Fondations préservées : config fondateur (thix_bp_config + preflight), mémoire,
 // faits, analyses business_plan legacy, Studio documents, Éditeur BP, polling.
 // Nouveautés : 6 espaces (Modèle · Plan · Pitch · Finances · Readiness · Profil),

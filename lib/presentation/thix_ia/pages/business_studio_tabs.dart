@@ -107,10 +107,10 @@ Future<void> shareMdPdf(BuildContext context, String md, String filename,
       else if (t.startsWith('- ')) { blocks.add(pw.Padding(padding: const pw.EdgeInsets.only(left: 10, bottom: 2), child: pw.Paragraph(text: '•  ${t.substring(2)}', margin: pw.EdgeInsets.zero))); }
       else { blocks.add(pw.Paragraph(text: t, margin: const pw.EdgeInsets.only(bottom: 3))); }
     }
-    final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold), author: 'SONA S.I');
+    final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold), author: 'NYIKA IA');
     doc.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.fromLTRB(36, 30, 36, 30),
-      footer: (ctx) => pw.Text('SONA S.I · Business Studio · ${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())} · p.${ctx.pageNumber}',
+      footer: (ctx) => pw.Text('NYIKA IA · Business Studio · ${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now())} · p.${ctx.pageNumber}',
         style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
       build: (_) => blocks));
     await Printing.sharePdf(bytes: await doc.save(), filename: filename);
@@ -650,7 +650,7 @@ class _PitchTabState extends ConsumerState<PitchTab> {
         if (latin) t = t.replaceAll(RegExp(r'[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]'), '');
         return t;
       }
-      final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold), author: 'SONA S.I');
+      final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold), author: 'NYIKA IA');
       for (var i = 0; i < spec.deck.length; i++) {
         final s = spec.deck[i];
         doc.addPage(pw.Page(

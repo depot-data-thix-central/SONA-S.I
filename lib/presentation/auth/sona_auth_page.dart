@@ -322,7 +322,7 @@ class _SonaAuthPageState extends State<SonaAuthPage> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const Icon(Icons.verified_user_outlined, size: 34, color: _iris),
                   const SizedBox(height: 10),
-                  const Text('SONA S.I', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _ink)),
+                  const Text('NYIKA IA', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _ink)),
                   const SizedBox(height: 4),
                   Text(
                     _verifying ? 'Confirmez votre email' : (signIn ? 'Connectez-vous' : 'Créez votre compte'),

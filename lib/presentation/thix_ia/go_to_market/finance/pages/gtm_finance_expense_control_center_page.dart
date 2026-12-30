@@ -1,6 +1,6 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expense_control_center_page.dart
-// SONA S.I — Go to Market · Expense Control Center
+// NYIKA IA — Go to Market · Expense Control Center
 // Centre complémentaire : analyse des catégories, budgets et contrôles de dépenses.
 // Les pages et providers de dépenses existants sont réutilisés.
 

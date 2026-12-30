@@ -9,7 +9,7 @@ import '../billing_core.dart';
 import '../billing_routes.dart';
 
 /// =============================================================
-/// SONA S.I — SUBSCRIPTION PLANS
+/// NYIKA IA — SUBSCRIPTION PLANS
 ///
 /// Catalogue complet des offres SaaS.
 /// Plans : FREE / STARTER / PRO / ENTERPRISE.
@@ -219,7 +219,7 @@ class _SubscriptionPlansPageState
           ),
           const SizedBox(height: 15),
           const Text(
-            'Développez votre entreprise avec SONA S.I',
+            'Développez votre entreprise avec NYIKA IA',
             style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.w800,
@@ -403,7 +403,7 @@ class _SubscriptionPlansPageState
     final description = _string(
       plan,
       'description',
-      fallback: 'Offre professionnelle SONA S.I.',
+      fallback: 'Offre professionnelle NYIKA IA.',
     );
 
     final isPopular = code == 'PRO';
@@ -998,7 +998,7 @@ class _SubscriptionPlansPageState
       title: 'Paiements sécurisés',
       description:
           'Les transactions seront traitées via le backend '
-          'sécurisé SONA S.I et l’intégration CinetPay. '
+          'sécurisé NYIKA IA et l’intégration CinetPay. '
           'Les clés secrètes ne sont jamais stockées dans Flutter.',
     );
   }
@@ -1012,7 +1012,7 @@ class _SubscriptionPlansPageState
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('SONA S.I ENTERPRISE'),
+          title: const Text('NYIKA IA ENTERPRISE'),
           content: const Text(
             'L’offre Enterprise est configurée sur devis. '
             'Elle permet une tarification adaptée aux besoins '

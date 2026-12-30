@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/models/gtm_revenue_model.dart
 //
-// SONA S.I — GTM · Finance / Revenues
+// NYIKA IA — GTM · Finance / Revenues
 // income side of the ledger, symétrique de GtmExpenseModel.
 //
 // Règle d'or : SEULE une transaction income « posted » fait bouger

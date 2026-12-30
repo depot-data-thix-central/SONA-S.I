@@ -1,6 +1,6 @@
 
  // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_performance_center_page.dart
-// SONA S.I — Go to Market · Finance Performance Center
+// NYIKA IA — Go to Market · Finance Performance Center
 // Dashboard global en lecture seule : dépenses, revenus, trésorerie et budgets.
 // Les montants sont toujours agrégés séparément par devise.
 

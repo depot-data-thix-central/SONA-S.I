@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/widgets/empty_state_widget.dart
-// SONA S.I — États vides réutilisables (White Frosted Glass).
+// NYIKA IA — États vides réutilisables (White Frosted Glass).
 // API publique préservée à l'identique : EmptyStateWidget, EmptyProjects,
 // EmptyAnalyses, EmptyFacts (mêmes constructeurs) → tous les importateurs compilent.
 // Import cassé ../../../../core supprimé ; design unifié SonaGlass.

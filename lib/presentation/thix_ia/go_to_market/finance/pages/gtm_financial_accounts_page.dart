@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_financial_accounts_page.dart
 //
-// SONA S.I — Go to Market · Finance
+// NYIKA IA — Go to Market · Finance
 // Gestion des comptes financiers : caisse, banque, mobile money, cartes.
 // Les soldes courants sont maintenus côté serveur via les transactions.
 

@@ -116,7 +116,7 @@ class _DesignStudioViewerState extends State<DesignStudioViewer> {
     setState(() => _busy = true);
     _toast('Préparation du PDF…');
     try {
-      final doc = pw.Document(title: widget.analysis.title ?? 'Design', author: 'SONA S.I');
+      final doc = pw.Document(title: widget.analysis.title ?? 'Design', author: 'NYIKA IA');
       if (_isTrifold) {
         await _buildTrifoldPdf(doc);
       } else {
@@ -194,7 +194,7 @@ class _DesignStudioViewerState extends State<DesignStudioViewer> {
         margin: const pw.EdgeInsets.all(20),
         build: (ctx) => pw.Column(children: [
           pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-            pw.Text('SONA S.I · Dépliant 3 volets · $label',
+            pw.Text('NYIKA IA · Dépliant 3 volets · $label',
                 style: pw.TextStyle(font: reg, fontSize: 7, color: PdfColors.grey600)),
             pw.Text('A4 paysage · plis à 1/3 et 2/3 · fond perdu 3 mm chez l’imprimeur',
                 style: pw.TextStyle(font: reg, fontSize: 7, color: PdfColors.grey600)),
@@ -292,7 +292,7 @@ class _DesignStudioViewerState extends State<DesignStudioViewer> {
   }
 }
 
-// ── Peinture : orbes concentriques (style SONA IA) ────────────────────────
+// ── Peinture : orbes concentriques (style NYIKA IA) ────────────────────────
 class _Orbs extends CustomPainter {
   _Orbs(this.ink);
   final Color ink;

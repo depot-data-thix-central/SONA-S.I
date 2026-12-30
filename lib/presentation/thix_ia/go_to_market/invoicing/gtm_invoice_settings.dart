@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/gtm_invoice_settings.dart
-// SONA S.I — Go to Market · Paramètres documents (MODEL uniquement)
+// NYIKA IA — Go to Market · Paramètres documents (MODEL uniquement)
 import 'gtm_invoice_models.dart';
 
 // ═══════════════════════════════════════════════════════════════

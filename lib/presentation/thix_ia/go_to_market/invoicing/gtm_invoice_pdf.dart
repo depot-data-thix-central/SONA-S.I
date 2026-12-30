@@ -190,7 +190,7 @@ class GtmInvoicePdf {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text(
-              business.footer.isEmpty ? 'Document généré par SONA S.I' : business.footer,
+              business.footer.isEmpty ? 'Document généré par NYIKA IA' : business.footer,
               style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
             ),
             pw.Text('Page ${context.pageNumber}/${context.pagesCount}',

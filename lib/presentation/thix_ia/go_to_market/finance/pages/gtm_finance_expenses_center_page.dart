@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_finance_expenses_center_page.dart
 //
-// SONA S.I — Go to Market · Finance Expenses Center
+// NYIKA IA — Go to Market · Finance Expenses Center
 // Dépenses, approbations, paiements, alertes, analyses et export.
 
 import 'package:flutter/material.dart';

@@ -435,7 +435,7 @@ class _GtmInvoiceTaxSettingsPageState
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Cette configuration est fournie par votre entreprise. Vérifiez les règles fiscales applicables dans votre pays avant de facturer. SONA S.I ne détermine pas automatiquement vos obligations fiscales.',
+                            'Cette configuration est fournie par votre entreprise. Vérifiez les règles fiscales applicables dans votre pays avant de facturer. NYIKA IA ne détermine pas automatiquement vos obligations fiscales.',
                             style: TextStyle(
                                 color: Color(0xFF76551B), fontSize: 11),
                           ),

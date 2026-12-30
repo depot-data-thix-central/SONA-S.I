@@ -3,7 +3,7 @@
 import '../billing_core.dart';
 import 'billing_models.dart';
 
-/// Configuration d'une devise prise en charge par SONA S.I.
+/// Configuration d'une devise prise en charge par NYIKA IA.
 class BillingCurrencyModel {
   final BillingCurrency code;
   final String name;

@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_tax_calculator.dart
-// SONA S.I — Calculs fiscaux déterministes (HT/TTC, multi-taxes, arrondis).
+// NYIKA IA — Calculs fiscaux déterministes (HT/TTC, multi-taxes, arrondis).
 // Ne dépend ni de Supabase ni de Riverpod — pure Dart.
 
 // ═══════════════════════════════════════════════════════════════

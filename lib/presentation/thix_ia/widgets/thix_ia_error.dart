@@ -25,7 +25,7 @@ class ThixIaError extends StatelessWidget {
               child: Icon(Icons.error_outline_rounded, size: 36, color: ThixPolicy.danger),
             ),
             const SizedBox(height: 20),
-            Text('Erreur THIX IA', style: ThixPolicy.h3Style.copyWith(color: ThixPolicy.danger)),
+            Text('Erreur NYIKA IA', style: ThixPolicy.h3Style.copyWith(color: ThixPolicy.danger)),
             const SizedBox(height: 8),
             Text(message, style: ThixPolicy.bodySmallStyle.copyWith(color: ThixPolicy.textSecondary), textAlign: TextAlign.center),
             if (code != null)...[

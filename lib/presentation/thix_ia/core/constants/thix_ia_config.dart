@@ -2,7 +2,7 @@
 import 'package:flutter/foundation.dart';
 
 /// ============================================================================
-/// THIX IA CONFIG - Configuration par environnement
+/// NYIKA IA CONFIG - Configuration par environnement
 /// ============================================================================
 
 enum ThixEnvironment { dev, staging, prod }

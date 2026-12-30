@@ -54,7 +54,7 @@ class EmptyProjects extends StatelessWidget {
   const EmptyProjects({super.key, this.onCreate});
   final VoidCallback? onCreate;
   @override
-  Widget build(BuildContext context) => ThixIaEmpty(icon: Icons.folder_open_rounded, title: 'Aucun projet THX', subtitle: 'Créez votre premier projet. THIX IA génère automatiquement THX-BIZ-..., mémoire et analyses.', actionLabel: 'Créer projet avec THIX IA', onAction: onCreate);
+  Widget build(BuildContext context) => ThixIaEmpty(icon: Icons.folder_open_rounded, title: 'Aucun projet THX', subtitle: 'Créez votre premier projet. NYIKA IA génère automatiquement THX-BIZ-..., mémoire et analyses.', actionLabel: 'Créer projet avec NYIKA IA', onAction: onCreate);
 }
 
 class EmptyAnalyses extends StatelessWidget {

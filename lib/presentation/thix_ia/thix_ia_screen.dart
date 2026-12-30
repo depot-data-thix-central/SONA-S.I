@@ -9,7 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sona_ai/core/theme/thix_design_policy.dart';
 
 // 🌟 Ton vrai service IA
-import '../../services/ai/ai_service.dart'; 
+import '../../services/ai/ai_service.dart';
 
 class ThixIaScreen extends ConsumerStatefulWidget {
   const ThixIaScreen({super.key});
@@ -22,21 +22,21 @@ class _ThixIaScreenState extends ConsumerState<ThixIaScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  
+
   // 🌟 Vrai service activé
   late final AiService _aiService;
-  final AiProvider _selectedProvider = AiProvider.mistral; 
-  
+  final AiProvider _selectedProvider = AiProvider.mistral;
+
   final List<Map<String, dynamic>> _messages = [];
   bool _isLoading = false;
-  bool _useTavilyWebSearch = true; 
-  
+  bool _useTavilyWebSearch = true;
+
   String _userName = "Partenaire";
 
   // 🌟 PROMPT ENTREPRISE (Focus RDC, OHADA, Afrique)
   final String _enterpriseSystemPrompt = """
-Tu es THIX IA, un assistant exécutif et conseiller stratégique d'entreprise de haut niveau. 
-Ton expertise principale couvre le marché de la République Démocratique du Congo (RDC), 
+Tu es NYIKA IA, un assistant exécutif et conseiller stratégique d'entreprise de haut niveau.
+Ton expertise principale couvre le marché de la République Démocratique du Congo (RDC),
 le droit OHADA, l'écosystème tech est-africain, et les réalités économiques du continent africain.
 Tes réponses doivent être professionnelles, précises et directement applicables par un entrepreneur ou un décideur.
 N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), des numéros (1, 2, 3) et des sauts de ligne pour structurer les longs textes.
@@ -61,7 +61,7 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
         if (profile != null && mounted) {
           setState(() {
             _userName = profile['display_name'] ?? profile['full_name'] ?? "Partenaire";
-            _userName = _userName.split(' ').first; 
+            _userName = _userName.split(' ').first;
           });
         }
       }
@@ -84,7 +84,7 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
       _messages.add({'role': 'user', 'text': text, 'time': DateTime.now()});
       _isLoading = true;
     });
-    
+
     _messageController.clear();
     _scrollToBottom();
 
@@ -104,7 +104,7 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
       if (mounted) {
         setState(() {
           _messages.add({
-            'role': 'ai', 
+            'role': 'ai',
             'text': cleanResponse,
             'time': DateTime.now(),
             'usedWeb': _useTavilyWebSearch,
@@ -112,11 +112,11 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
         });
       }
     } catch (e) {
-      debugPrint("Erreur THIX IA: $e");
+      debugPrint("Erreur NYIKA IA: $e");
       if (mounted) {
         setState(() {
           _messages.add({
-            'role': 'ai', 
+            'role': 'ai',
             'text': 'Erreur de connexion sécurisée au serveur THIX. Veuillez vérifier votre connexion.',
             'isError': true,
             'time': DateTime.now(),
@@ -183,7 +183,7 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
               children: const [
                 Icon(Icons.graphic_eq_rounded, color: ThixPolicy.primary, size: 18),
                 SizedBox(width: 8),
-                Text('THIX IA', style: TextStyle(fontWeight: FontWeight.w900, color: ThixPolicy.textMain, fontSize: 16, letterSpacing: -0.5)),
+                Text('NYIKA IA', style: TextStyle(fontWeight: FontWeight.w900, color: ThixPolicy.textMain, fontSize: 16, letterSpacing: -0.5)),
               ],
             ),
             const Text('Expertise RDC & Afrique', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: ThixPolicy.textSecondary)),
@@ -210,11 +210,11 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
           Column(
             children: [
               Expanded(
-                child: _messages.isEmpty 
+                child: _messages.isEmpty
                     ? _buildEnterpriseWelcome()
                     : _buildChatList(),
               ),
-              
+
               if (_isLoading) _buildTypingIndicator(),
 
               _buildPremiumInputArea(),
@@ -293,9 +293,9 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.8), 
-                shape: BoxShape.circle, 
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))], 
+                color: Colors.white.withValues(alpha: 0.8),
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
                 border: Border.all(color: Colors.white, width: 2)
               ),
               child: const Icon(Icons.graphic_eq_rounded, color: ThixPolicy.primaryDeep, size: 40),
@@ -305,7 +305,7 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
             const SizedBox(height: ThixPolicy.s8),
             const Text('Votre conseiller stratégique est prêt.\nComment puis-je vous assister aujourd\'hui ?', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: ThixPolicy.textSecondary, height: 1.4)),
             const SizedBox(height: ThixPolicy.s32),
-            
+
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -329,8 +329,8 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
                         child: Container(
                           padding: const EdgeInsets.all(ThixPolicy.s12),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.65), 
-                            borderRadius: BorderRadius.circular(20), 
+                            color: Colors.white.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
                             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2))]
                           ),
@@ -411,7 +411,7 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
                         children: [
                           Row(
                             children: [
-                              Text(isError ? "Erreur" : "THIX IA", style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: ThixPolicy.textMain)),
+                              Text(isError ? "Erreur" : "NYIKA IA", style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: ThixPolicy.textMain)),
                               if (usedWeb) ...[
                                 const SizedBox(width: 8),
                                 Container(
@@ -544,7 +544,7 @@ N'utilise JAMAIS d'astérisques (*) dans tes réponses. Utilise des tirets (-), 
                   ],
                 ),
               ),
-              
+
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [

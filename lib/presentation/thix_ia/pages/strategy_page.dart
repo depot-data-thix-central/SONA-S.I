@@ -1,4 +1,4 @@
-// SONA S.I — Strategic Planner (White Frosted Glass).
+// NYIKA IA — Strategic Planner (White Frosted Glass).
 // Correctif majeur : lance une analyse 'strategy' réellement typée via thix_ai
 // (AiService.call), persistée par analysisRepository. L'ancien code créait une
 // analyse 'finance' invisible dans le filtre 'strategy', et affichait des cartes

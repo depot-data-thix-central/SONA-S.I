@@ -1,4 +1,4 @@
-// SONA S.I — Mes projets (thème « Iris » équilibré, cohérent avec l'accueil et le chat).
+// NYIKA IA — Mes projets (thème « Iris » équilibré, cohérent avec l'accueil et le chat).
 // Logique préservée : projectsProvider, filteredProjectsProvider,
 // projectSearchQueryProvider, loadMore() au scroll, setActive, création, refresh.
 import 'dart:async';

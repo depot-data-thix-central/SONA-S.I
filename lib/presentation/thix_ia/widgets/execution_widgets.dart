@@ -38,7 +38,7 @@ class NextBestActionCard extends StatelessWidget {
       decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.deepPurple.shade400, Colors.indigo.shade600]), borderRadius: BorderRadius.circular(20)),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(children: [Icon(Icons.auto_awesome, color: Colors.white, size: 16), SizedBox(width: 6), Text('THIX IA RECOMMANDE', style: TextStyle(color: Colors.white, fontSize: 10, letterSpacing: 1))]),
+          const Row(children: [Icon(Icons.auto_awesome, color: Colors.white, size: 16), SizedBox(width: 6), Text('NYIKA IA RECOMMANDE', style: TextStyle(color: Colors.white, fontSize: 10, letterSpacing: 1))]),
           const SizedBox(height: 8),
           Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
           const SizedBox(height: 4),

@@ -8,7 +8,7 @@ import '../models/subscription_model.dart';
 import '../repositories/billing_repository.dart';
 
 /// ===============================================================
-/// SONA S.I — BILLING PROVIDER
+/// NYIKA IA — BILLING PROVIDER
 /// ===============================================================
 /// Contrôleur central du système SaaS Billing.
 ///

@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_page.dart
-// SONA S.I — Go to Market · Facturation · PANNEAU INTÉGRÉ (sans Scaffold/AppBar/FAB).
+// NYIKA IA — Go to Market · Facturation · PANNEAU INTÉGRÉ (sans Scaffold/AppBar/FAB).
 // Un seul scroll, bouton de création en bas (aucun chevauchement des cartes).
 import 'dart:convert';
 import 'dart:math' as math;

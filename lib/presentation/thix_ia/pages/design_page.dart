@@ -1,4 +1,4 @@
-// SONA S.I — Design & Prototype v3 (White Frosted Glass + Design Studio).
+// NYIKA IA — Design & Prototype v3 (White Frosted Glass + Design Studio).
 // ─────────────────────────────────────────────────────────────────────────────
 // v3 :双 moteur de génération.
 //  • _DesignKind.system  → thix_ai (design system UX/UI markdown, inchangé).
@@ -1385,7 +1385,7 @@ class _DesignPageState extends ConsumerState<DesignPage> with WidgetsBindingObse
                         ],
                         const SizedBox(height: 26),
                         Center(
-                          child: Text('SONA S.I · thix_ai + design_studio · White Frosted Glass',
+                          child: Text('NYIKA IA · thix_ai + design_studio · White Frosted Glass',
                               style: SonaGlass.body(size: 10)),
                         ),
                       ]),
@@ -3033,7 +3033,7 @@ Future<void> _shareDesignPdf({
   final doc = pw.Document(
     theme: pw.ThemeData.withFont(base: regular, bold: bold, italic: regular, boldItalic: bold),
     title: title,
-    author: 'SONA S.I — thix_ai',
+    author: 'NYIKA IA — thix_ai',
   );
   final stamp = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
   doc.addPage(pw.MultiPage(
@@ -3042,7 +3042,7 @@ Future<void> _shareDesignPdf({
     header: (ctx) => pw.Container(
       margin: const pw.EdgeInsets.only(bottom: 10),
       child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-        pw.Text('SONA S.I · Design & Prototype',
+        pw.Text('NYIKA IA · Design & Prototype',
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
         pw.Text(clean(projectCode),
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),

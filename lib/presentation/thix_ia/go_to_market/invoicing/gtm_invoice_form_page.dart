@@ -1,5 +1,5 @@
 // lib/presentation/thix_ia/go_to_market/invoicing/gtm_invoice_form_page.dart
-// SONA S.I — Go to Market · Facturation (formulaire connecté aux paramètres)
+// NYIKA IA — Go to Market · Facturation (formulaire connecté aux paramètres)
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

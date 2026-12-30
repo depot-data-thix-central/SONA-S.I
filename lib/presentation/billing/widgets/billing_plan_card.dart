@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 
 /// ---------------------------------------------------------------------------
-/// SONA S.I — BILLING PLAN CARD
+/// NYIKA IA — BILLING PLAN CARD
 ///
 /// Composant réutilisable pour présenter un plan d'abonnement.
 ///
@@ -400,7 +400,7 @@ class BillingPlanCard extends StatelessWidget {
       case 'ENTERPRISE':
         return 'Une solution adaptée aux besoins de votre organisation.';
       default:
-        return 'Une formule SONA S.I adaptée à votre activité.';
+        return 'Une formule NYIKA IA adaptée à votre activité.';
     }
   }
 

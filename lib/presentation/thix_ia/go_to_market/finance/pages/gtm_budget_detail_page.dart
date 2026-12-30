@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_budget_detail_page.dart
 //
-// SONA S.I — Go to Market · Finance / Budgets
+// NYIKA IA — Go to Market · Finance / Budgets
 // Détail d'un budget : consommation, progression temporelle, workflow complet,
 // alertes et historique des dépenses liées.
 //

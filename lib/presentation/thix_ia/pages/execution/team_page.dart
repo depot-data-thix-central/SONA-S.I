@@ -403,7 +403,7 @@ class _TeamPageState extends ConsumerState<TeamPage> {
       child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 30), children: [
         Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(10)))),
         const SizedBox(height: 20),
-        const Row(children: [Icon(Icons.auto_awesome, color: _gold), SizedBox(width: 9), Text('SONA IA', style: TextStyle(color: _primary, fontWeight: FontWeight.bold, letterSpacing: 1))]),
+        const Row(children: [Icon(Icons.auto_awesome, color: _gold), SizedBox(width: 9), Text('NYIKA IA', style: TextStyle(color: _primary, fontWeight: FontWeight.bold, letterSpacing: 1))]),
         const SizedBox(height: 12),
         Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _primary)),
         const SizedBox(height: 12),
@@ -958,7 +958,7 @@ class _EmptyTeam extends StatelessWidget {
     const SizedBox(height: 20),
     const Text('Votre équipe commence ici', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF172B5C))),
     const SizedBox(height: 9),
-    Text('Ajoutez les personnes qui contribuent à votre projet et suivez leur performance dans SONA IA.',
+    Text('Ajoutez les personnes qui contribuent à votre projet et suivez leur performance dans NYIKA IA.',
       textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.6, color: Colors.grey.shade600)),
     const SizedBox(height: 22),
     FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF172B5C), padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13)),
@@ -1040,7 +1040,7 @@ class _AiAnalysisCard extends StatelessWidget {
           child: const Icon(Icons.auto_awesome, color: Color(0xFF9B783D))),
         const SizedBox(width: 10),
         const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('SONA IA', style: TextStyle(color: Color(0xFF172B5C), fontWeight: FontWeight.bold, fontSize: 14)),
+          Text('NYIKA IA', style: TextStyle(color: Color(0xFF172B5C), fontWeight: FontWeight.bold, fontSize: 14)),
           Text('Intelligence et performance RH', style: TextStyle(color: Colors.grey, fontSize: 10)),
         ])),
         const Icon(Icons.insights, color: Color(0xFFC9A45C)),

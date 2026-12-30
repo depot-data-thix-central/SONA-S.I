@@ -1,4 +1,4 @@
-// SONA S.I — Analyses (White Frosted Glass, responsive, i18n FR/EN).
+// NYIKA IA — Analyses (White Frosted Glass, responsive, i18n FR/EN).
 // Logique préservée : setActive+refresh, throttle 400ms, 4 lancements
 // (marché/juridique/finance/concurrence), navigation vers AnalysisReportPage.
 // Correctifs : .size.width, import dart:ui (ImageFilter), suppression des

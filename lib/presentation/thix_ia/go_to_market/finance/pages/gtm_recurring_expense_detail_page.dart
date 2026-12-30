@@ -1,7 +1,7 @@
 
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_recurring_expense_detail_page.dart
 //
-// SONA S.I — Go to Market · Recurring Expense Detail
+// NYIKA IA — Go to Market · Recurring Expense Detail
 // Détail, consultation et gestion d'une dépense récurrente.
 // Les occurrences et leur génération restent gérées côté serveur.
 

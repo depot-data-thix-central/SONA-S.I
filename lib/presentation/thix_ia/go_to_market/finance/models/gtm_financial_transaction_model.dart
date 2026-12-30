@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/models/gtm_financial_transaction_model.dart
 //
-// SONA S.I — GTM · Finance / Transactions (grand livre)
+// NYIKA IA — GTM · Finance / Transactions (grand livre)
 // income | expense | transfer | adjustment  ×  inflow | outflow | internal
 // status : pending | posted | reversed | cancelled
 //

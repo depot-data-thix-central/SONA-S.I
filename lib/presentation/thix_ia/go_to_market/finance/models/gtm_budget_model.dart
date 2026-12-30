@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/models/gtm_budget_model.dart
 //
-// SONA S.I — GTM · Finance / Budgets
+// NYIKA IA — GTM · Finance / Budgets
 // Contrôle budgétaire : budgets globaux, par catégorie, par département.
 //
 // Périodes : monthly | quarterly | yearly | custom

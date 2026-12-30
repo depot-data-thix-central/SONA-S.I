@@ -11,7 +11,7 @@ import '../billing_routes.dart';
 import '../providers/billing_provider.dart';
 
 /// ---------------------------------------------------------------------------
-/// SONA S.I — SUBSCRIPTION CHECKOUT
+/// NYIKA IA — SUBSCRIPTION CHECKOUT
 ///
 /// Responsabilités :
 /// - Présenter le récapitulatif du plan choisi.
@@ -145,7 +145,7 @@ class _SubscriptionCheckoutPageState
       return code;
     }
 
-    return 'Abonnement SONA S.I';
+    return 'Abonnement NYIKA IA';
   }
 
   String get _displayPeriod {

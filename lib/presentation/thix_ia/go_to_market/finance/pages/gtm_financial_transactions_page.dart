@@ -1,6 +1,6 @@
 // lib/presentation/thix_ia/go_to_market/finance/pages/gtm_financial_transactions_page.dart
 //
-// SONA S.I — Go to Market · Finance / Transactions
+// NYIKA IA — Go to Market · Finance / Transactions
 // Consultation, création et gestion des mouvements financiers (grand livre).
 // Les soldes des comptes sont maintenus côté serveur via les transactions posted.
 
