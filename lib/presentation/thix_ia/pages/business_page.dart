@@ -8,7 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/theme/sona_glass.dart';
+import 'sona_home_style.dart';
 import '../models/business_plan_config.dart';
 import '../models/project_analysis.dart';
 import '../providers/analysis_provider.dart';
