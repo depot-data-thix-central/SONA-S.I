@@ -1,4 +1,4 @@
-# NYIKA IA — BUILD QA (NON-OTA) : tests internes uniquement
+# NYIKA IA — BUILD QA (NON-OTA) : tests internes + publication APK dans Release
 name: Build QA APK (non-OTA)
 
 on:
@@ -6,13 +6,16 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 concurrency:
   group: build-apk-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   JAVA_VERSION: "17"
-  FLUTTER_VERSION: "3.47.9"
+  FLUTTER_VERSION: "3.27.4"
   SYMBOLS_DIR: "build/app/outputs/symbols"
 
 jobs:
@@ -172,6 +175,7 @@ jobs:
             echo "::error::Version invalide dans pubspec.yaml"
             exit 1
           fi
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
           echo "version=${FULL%+*}" >> "$GITHUB_OUTPUT"
           echo "build_number=${FULL#*+}" >> "$GITHUB_OUTPUT"
 
@@ -196,6 +200,20 @@ jobs:
           if [ -d "$SYMBOLS_DIR" ] && [ -n "$(ls -A "$SYMBOLS_DIR")" ]; then
             tar -czf build/app/outputs/symbols.tar.gz -C build/app/outputs symbols
           fi
+
+      - name: Attach APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.full }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" \
+              --notes "QA APK $TAG (non-OTA)"
+          gh release upload "$TAG" \
+            build/app/outputs/flutter-apk/*.apk \
+            build/app/outputs/flutter-apk/checksums.sha256 \
+            --clobber
 
       - name: Upload QA APKs
         uses: actions/upload-artifact@v4
