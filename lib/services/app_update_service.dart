@@ -1,136 +1,115 @@
-// lib/services/app_update_service.dart
-import 'dart:io';
-
+// SONA S.I — Play Update Watch : comparaison version installée vs app_releases.
+// Zéro dépendance neuve : package_info_plus, supabase_flutter, shared_preferences,
+// connectivity_plus, url_launcher (déjà au pubspec).
 import 'package:flutter/foundation.dart';
-import 'package:in_app_update/in_app_update.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Détecte une nouvelle version sur le Play Store et lance la mise à jour.
-/// Fonctionne uniquement sur Android, pour une app installée depuis le Play Store.
+
+class AppUpdateInfo {
+  const AppUpdateInfo({
+    required this.available, this.forced = false,
+    this.latestVersion = '', this.notes = '', this.currentVersion = '',
+    this.storeUrl = 'https://play.google.com/store/apps/details?id=com.sona.ai',
+  });
+  final bool available, forced;
+  final String latestVersion, notes, currentVersion, storeUrl;
+  static const none = AppUpdateInfo(available: false);
+}
+
 class AppUpdateService {
-  AppUpdateService._();
-  static final AppUpdateService instance = AppUpdateService._();
+  static const _snoozePrefix = 'update_snoozed_';
+  static const _lastCheckKey = 'update_last_check';
 
-  // ✅ Lien Play Store en dur (secours si la mise à jour intégrée est impossible)
-  static const String kPlayStorePackage = 'com.thixhub';
-  static const String kPlayStoreUrl =
-      'https://play.google.com/store/apps/details?id=com.thixhub';
-  static const String kPlayStoreMarketUrl =
-      'market://details?id=com.thixhub';
+  /// Compare deux noms de version ("1.2.3") — partie numérique uniquement.
+  static int compareSemver(String a, String b) {
+    List<int> parts(String v) => v
+        .split('+').first.split('-').first.split('.')
+        .map((e) => int.tryParse(e.trim()) ?? 0).toList();
+    final pa = parts(a), pb = parts(b);
+    for (var i = 0; i < 3; i++) {
+      final x = i < pa.length ? pa[i] : 0, y = i < pb.length ? pb[i] : 0;
+      if (x != y) return x.compareTo(y);
+    }
+    return 0;
+  }
 
-  static const String _kLastPromptKey = 'app_update_last_prompt_ms';
-  static const Duration _kPromptInterval = Duration(hours: 24);
+  Future<AppUpdateInfo> check({bool ignoreSnooze = false}) async {
+    // Play Store = Android uniquement (l'APK sideloadé est Android aussi ✅).
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return AppUpdateInfo.none;
+    final conn = await Connectivity().checkConnectivity();
+    if (conn.contains(ConnectivityResult.none)) return AppUpdateInfo.none;
 
-  /// true quand une mise à jour est disponible (écouté par le header).
-  final ValueNotifier<bool> updateAvailable = ValueNotifier<bool>(false);
+    final info = await PackageInfo.fromPlatform();
+    final currentCode = int.tryParse(info.buildNumber) ?? 0;
+    final currentName = info.version;
 
-  AppUpdateInfo? _info;
-  Future<void>? _checkFuture;
-  bool _sessionPromptHandled = false;
+    // Lecture directe (policy anon → fonctionne aussi pour les invités).
+    final rows = await Supabase.instance.client
+        .from('app_releases')
+        .select('version_name, version_code, min_version_code, release_notes, store_url')
+        .eq('package_name', 'com.sona.ai')
+        .order('detected_at', ascending: false)
+        .limit(5);
 
-  String installedVersion = '';
-  String installedBuild = '';
+    // Choisit la "meilleure" release : code connu le plus haut, sinon semver max.
+    Map<String, dynamic>? best;
+    for (final r in (rows as List).whereType<Map>()) {
+      if (best == null) { best = Map<String, dynamic>.from(r); continue; }
+      final bc = best['version_code'], rc = r['version_code'];
+      final better = (bc is num && rc is num)
+          ? rc > bc
+          : compareSemver(r['version_name'].toString(), best['version_name'].toString()) > 0;
+      if (better) best = Map<String, dynamic>.from(r);
+    }
+    if (best == null) return AppUpdateInfo.none;
 
-  int? get storeVersionCode => _info?.availableVersionCode;
+    final latestName = best['version_name'].toString();
+    final latestCode = best['version_code'] is num ? (best['version_code'] as num).toInt() : null;
+    final minCode = best['min_version_code'] is num ? (best['min_version_code'] as num).toInt() : null;
 
-  // ── DÉTECTION (une seule fois par session) ──
-  Future<void> checkForUpdate() => _checkFuture ??= _doCheck();
+    final newer = (latestCode != null && currentCode > 0)
+        ? latestCode > currentCode
+        : compareSemver(latestName, currentName) > 0;
+    final forced = minCode != null && currentCode > 0 && currentCode < minCode;
+    if (!newer && !forced) return AppUpdateInfo.none;
 
-  Future<void> _doCheck() async {
-    try {
-      final pkg = await PackageInfo.fromPlatform();
-      installedVersion = pkg.version;
-      installedBuild = pkg.buildNumber;
-
-      if (kIsWeb || !Platform.isAndroid) return;
-
-      final info = await InAppUpdate.checkForUpdate();
-      _info = info;
-
-      var available = info.updateAvailability == UpdateAvailability.updateAvailable;
-
-      // Sécurité : compare le versionCode du Play Store avec celui installé.
-      final storeCode = info.availableVersionCode;
-      final installedCode = int.tryParse(installedBuild);
-      if (available && storeCode != null && installedCode != null && storeCode <= installedCode) {
-        available = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_lastCheckKey, DateTime.now().millisecondsSinceEpoch);
+    if (!forced && !ignoreSnooze) {
+      final snoozed = prefs.getInt('$_snoozePrefix$latestName') ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch - snoozed < const Duration(hours: 24).inMilliseconds) {
+        return AppUpdateInfo.none;
       }
-
-      updateAvailable.value = available;
-    } catch (e) {
-      // Normal en debug / hors Play Store / sans réseau.
-      debugPrint('[AppUpdate] ⚠️ Check failed (non-critical): $e');
-      updateAvailable.value = false;
     }
+    return AppUpdateInfo(
+      available: true, forced: forced,
+      latestVersion: latestName, currentVersion: currentName,
+      notes: best['release_notes']?.toString() ?? '',
+      storeUrl: best['store_url']?.toString() ?? AppUpdateInfo.none.storeUrl,
+    );
   }
 
-  // ── RAPPEL : le panneau s'affiche au maximum 1 fois / 24 h ──
-  Future<bool> shouldPromptNow() async {
-    // Verrou synchrone : évite un double affichage si le header est reconstruit.
-    if (_sessionPromptHandled) return false;
-    _sessionPromptHandled = true;
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final last = prefs.getInt(_kLastPromptKey);
-      if (last == null) return true;
-      final elapsed = DateTime.now().millisecondsSinceEpoch - last;
-      return elapsed >= _kPromptInterval.inMilliseconds;
-    } catch (_) {
-      return true;
-    }
+  Future<void> snooze(String version) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('$_snoozePrefix$version', DateTime.now().millisecondsSinceEpoch);
   }
 
-  Future<void> markPromptedNow() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_kLastPromptKey, DateTime.now().millisecondsSinceEpoch);
-    } catch (e) {
-      debugPrint('[AppUpdate] ⚠️ markPromptedNow failed: $e');
-    }
+  /// Throttle : vrai si le dernier check date de plus de 6 h (ou jamais).
+  Future<bool> shouldCheck() async {
+    final prefs = await SharedPreferences.getInstance();
+    final last = prefs.getInt(_lastCheckKey) ?? 0;
+    return DateTime.now().millisecondsSinceEpoch - last > const Duration(hours: 6).inMilliseconds;
   }
 
-  // ── LANCEMENT DE LA MISE À JOUR ──
-  Future<void> startUpdate() async {
-    final info = _info;
+  Future<void> openStore(String httpsUrl) async {
+    final market = Uri.parse('market://details?id=com.sona.ai');
     try {
-      if (info != null && info.immediateUpdateAllowed) {
-        await InAppUpdate.performImmediateUpdate();
-        return;
-      }
-      if (info != null && info.flexibleUpdateAllowed) {
-        final result = await InAppUpdate.startFlexibleUpdate();
-        if (result == AppUpdateResult.success) {
-          await InAppUpdate.completeFlexibleUpdate();
-        }
-        return;
-      }
-    } catch (e) {
-      debugPrint('[AppUpdate] ⚠️ In-app update failed, opening Play Store: $e');
-    }
-    await openStore();
-  }
-
-  // ── OUVERTURE DU PLAY STORE (lien en dur) ──
-  Future<void> openStore() async {
-    try {
-      final ok = await launchUrl(
-        Uri.parse(kPlayStoreMarketUrl),
-        mode: LaunchMode.externalApplication,
-      );
-      if (ok) return;
-    } catch (e) {
-      debugPrint('[AppUpdate] ⚠️ market:// failed, fallback web: $e');
-    }
-    try {
-      await launchUrl(
-        Uri.parse(kPlayStoreUrl),
-        mode: LaunchMode.externalApplication,
-      );
-    } catch (e) {
-      debugPrint('[AppUpdate] ❌ openStore failed: $e');
-    }
+      if (await launchUrl(market, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {}
+    await launchUrl(Uri.parse(httpsUrl), mode: LaunchMode.externalApplication);
   }
 }
