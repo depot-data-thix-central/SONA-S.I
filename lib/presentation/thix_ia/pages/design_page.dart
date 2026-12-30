@@ -23,7 +23,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:sona_ai/core/theme/sona_glass.dart';
+import 'sona_home_style.dart';
 import '../models/design_spec.dart';
 import '../models/document.dart';
 import '../models/project_analysis.dart';
