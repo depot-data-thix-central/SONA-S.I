@@ -18,7 +18,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../core/theme/sona_glass.dart';
+import 'sona_home_style.dart';
 import '../models/project_memory.dart';
 import '../models/project_analysis.dart';
 import '../models/research_spec.dart';
